@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { choicesFrom, keepSound, rulesFrom, soundOn } from '../site/js/kept.js';
+
+const STANCES = ['classic', 'squat', 'open'];
+
+test('a player with nothing kept bats right, stands the first way, and sees pitches everywhere', () => {
+  assert.deepEqual(choicesFrom(null, STANCES), { hand: 'right', stance: 'classic', parts: Array(9).fill(true), best: undefined });
+  assert.equal(choicesFrom(undefined, []).stance, 'classic');
+});
+
+test('what a player kept is theirs again, and anything that doesn’t fit is the usual', () => {
+  const parts = [true, false, true, true, true, true, true, true, false];
+  const kept = choicesFrom({ hand: 'left', stance: 'open', parts, best: { fair: 7, homers: 2, longest: 210 } }, STANCES);
+  assert.deepEqual(kept, { hand: 'left', stance: 'open', parts, best: { fair: 7, homers: 2, longest: 210 } });
+
+  const odd = choicesFrom({ hand: 'both', stance: 'moonwalk', parts: 'all', best: 3 }, STANCES);
+  assert.deepEqual(odd, { hand: 'right', stance: 'classic', parts: Array(9).fill(true), best: undefined });
+});
+
+test('a grown-up sets how fast the pitches come and how many balls are in a bucket', () => {
+  assert.deepEqual(rulesFrom(undefined), { speed: 'medium', balls: 12 });
+  assert.deepEqual(rulesFrom({ 'pitch-speed': 'slow', 'balls-a-bucket': 20 }), { speed: 'slow', balls: 20 });
+  assert.deepEqual(rulesFrom({ 'pitch-speed': 'warp', 'balls-a-bucket': 400 }), { speed: 'medium', balls: 12 });
+  assert.deepEqual(rulesFrom({ 'pitch-speed': 'constructor', 'balls-a-bucket': '8' }), { speed: 'medium', balls: 8 });
+});
+
+test('sound is on until a player turns it off, and stays as they left it', () => {
+  const kept = new Map();
+  const store = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) };
+  assert.equal(soundOn(store), true);
+  keepSound(false, store);
+  assert.equal(soundOn(store), false);
+  keepSound(true, store);
+  assert.equal(soundOn(store), true);
+  // A browser that keeps nothing still plays, with sound.
+  const none = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('no'); } };
+  assert.equal(soundOn(none), true);
+  keepSound(false, none);
+});

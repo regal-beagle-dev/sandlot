@@ -1,0 +1,44 @@
+// What is kept: a player's own choices, in their save with the arcade, and what a grown-up
+// set for this game in the arcade's settings. Anything that doesn't fit is the usual.
+
+import { USUAL_BALLS } from './bucket.js';
+import { SPEEDS, USUAL_SPEED, partsFrom } from './pitch.js';
+
+const SOUND_KEPT_AS = 'sandlot:sound';
+
+export function soundOn(kept = globalThis.localStorage) {
+  try {
+    return kept.getItem(SOUND_KEPT_AS) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function keepSound(on, kept = globalThis.localStorage) {
+  try {
+    kept.setItem(SOUND_KEPT_AS, on ? 'on' : 'off');
+  } catch {
+    // A browser that keeps nothing makes sounds again next time.
+  }
+}
+
+/** A player's choices from their save: the hand they bat with, how they stand, and where pitches go. */
+export function choicesFrom(saved, stances = []) {
+  const kept = saved && typeof saved === 'object' ? saved : {};
+  return {
+    hand: kept.hand === 'left' ? 'left' : 'right',
+    stance: stances.includes(kept.stance) ? kept.stance : (stances[0] ?? 'classic'),
+    parts: partsFrom(kept.parts),
+    best: kept.best && typeof kept.best === 'object' ? kept.best : undefined,
+  };
+}
+
+/** What a grown-up set: how fast the pitches come, and how many balls are in a bucket. */
+export function rulesFrom(settings) {
+  const set = settings && typeof settings === 'object' ? settings : {};
+  const balls = Number(set['balls-a-bucket']);
+  return {
+    speed: Object.hasOwn(SPEEDS, set['pitch-speed']) ? set['pitch-speed'] : USUAL_SPEED,
+    balls: Number.isInteger(balls) && balls >= 5 && balls <= 30 ? balls : USUAL_BALLS,
+  };
+}
