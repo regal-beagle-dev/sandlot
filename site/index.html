@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6cc45a">
+  <title>Sandlot</title>
+  <link rel="icon" href="picture.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <main data-screen="loading" data-side="right">
+    <div class="stage">
+      <svg class="field" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <svg class="zone" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="pitcher"></div>
+      <div class="batter"></div>
+      <div class="shade" hidden></div>
+      <div class="ball" hidden></div>
+
+      <p class="count" role="status"></p>
+      <div class="said" aria-live="polite">
+        <strong class="call"></strong>
+        <span class="says"></span>
+      </div>
+      <svg class="map" role="img" aria-label="Where the ball went"></svg>
+      <div class="where" role="group" aria-labelledby="where-title">
+        <p id="where-title">Pitch to</p>
+        <div class="parts"></div>
+      </div>
+
+      <section class="card menu">
+        <h2>Who is batting?</h2>
+        <div class="players"></div>
+        <p class="nobody" hidden>No players yet.</p>
+        <div class="row">
+          <a class="quiet" href="/players">New player</a>
+          <button type="button" class="just-play quiet" hidden>Just play</button>
+        </div>
+      </section>
+
+      <section class="card ready">
+        <h2>Batting practice</h2>
+        <p class="who"></p>
+        <div class="pick" role="group" aria-label="Bats">
+          <span>Bats</span>
+          <button type="button" class="bats-left" aria-pressed="false">Left</button>
+          <button type="button" class="bats-right" aria-pressed="true">Right</button>
+        </div>
+        <div class="pick stands" role="group" aria-label="Stance">
+          <span>Stance</span>
+          <button type="button" class="stance-before" aria-label="The stance before">‹</button>
+          <b class="stance-name"></b>
+          <button type="button" class="stance-after" aria-label="The next stance">›</button>
+        </div>
+        <p class="best"></p>
+        <button type="button" class="play-ball big">Play ball</button>
+        <p class="hint">Tap to swing. Drag your batter to move in the box.</p>
+      </section>
+
+      <section class="card done">
+        <h2>The bucket is empty</h2>
+        <p class="tally"></p>
+        <p class="record"></p>
+        <div class="row">
+          <button type="button" class="again big">Another bucket</button>
+          <button type="button" class="change">Change things</button>
+        </div>
+      </section>
+    </div>
+
+    <footer class="foot">
+      <button type="button" class="sound quiet" aria-pressed="true">Sound</button>
+      <button type="button" class="stop quiet" hidden>Stop</button>
+      <a class="quiet" href="/">Back to the arcade</a>
+    </footer>
+  </main>
+
+  <p class="turn">Turn your screen sideways to play Sandlot.</p>
+</body>
+</html>

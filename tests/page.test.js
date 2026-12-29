@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { USUAL_BALLS } from '../site/js/bucket.js';
+import { SPEEDS, USUAL_SPEED } from '../site/js/pitch.js';
+
+const read = (path) => readFileSync(new URL(`../site/${path}`, import.meta.url), 'utf8');
+const page = read('index.html');
+const scripts = ['js/main.js', 'js/scene.js'].map(read).join('\n');
+
+// The one-word class names in a piece of text, as a selector would name them.
+const named = (text, pattern) => [...text.matchAll(pattern)].map((found) => found[1]);
+const classes = named(page, /class="([^"]+)"/g).flatMap((list) => list.split(' '));
+
+test('everything the game looks up on the page by one name is there, once', () => {
+  const looked = new Set(named(scripts, /(?:find|stage\.querySelector)\('\.([a-z-]+)'\)/g));
+  assert.ok(looked.size > 20);
+  for (const name of looked) {
+    assert.equal(classes.filter((each) => each === name).length, 1, `.${name} should be on the page once`);
+  }
+});
+
+test('a name the page gives to one thing isn’t also put on things as they change', () => {
+  const toggled = new Set(named(scripts, /classList\.(?:add|remove|toggle)\('([a-z-]+)'/g));
+  assert.ok(toggled.size > 0);
+  for (const name of toggled) {
+    assert.ok(!classes.includes(name), `.${name} is both a thing on the page and a state`);
+  }
+});
+
+test('the page uses relative links only, and every screen has the way back to the arcade', () => {
+  const links = named(page, /(?:href|src)="([^"]+)"/g);
+  // The arcade's own pages are the only addresses from the top: the shelf, and new players.
+  assert.deepEqual(links.filter((link) => link.startsWith('/')).sort(), ['/', '/players']);
+  assert.ok(links.every((link) => !/^https?:/.test(link)));
+  assert.match(page, /<footer class="foot">[\s\S]*<a class="quiet" href="\/">Back to the arcade<\/a>/);
+  assert.match(read('js/main.js'), /import\('\/jamma\.js'\)\.catch\(/);
+});
+
+test('what the game tells the arcade about itself is what it reads back', () => {
+  const about = JSON.parse(read('arcade.json'));
+  assert.equal(about.title, 'Sandlot');
+  assert.ok(read(about.picture).startsWith('<svg'));
+  const [speed, balls] = about.settings;
+  assert.equal(speed.key, 'pitch-speed');
+  assert.deepEqual(speed.choices, Object.keys(SPEEDS));
+  assert.equal(speed.default, USUAL_SPEED);
+  assert.equal(balls.key, 'balls-a-bucket');
+  assert.equal(balls.default, USUAL_BALLS);
+  assert.ok(balls.min >= 1 && balls.max >= balls.default);
+});
+
+test('the version is written the way the release reads it', () => {
+  assert.match(read('js/version.js'), /^export const VERSION = 'v\d+\.\d+\.\d+';$/m);
+});

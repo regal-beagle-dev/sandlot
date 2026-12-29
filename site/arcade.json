@@ -1,0 +1,13 @@
+{
+  "title": "Sandlot",
+  "picture": "picture.svg",
+  "settings": [
+    {
+      "key": "pitch-speed",
+      "name": "How fast the pitches come",
+      "choices": ["slow", "medium", "fast"],
+      "default": "medium"
+    },
+    { "key": "balls-a-bucket", "name": "Balls in a bucket of batting practice", "min": 5, "max": 30, "default": 12 }
+  ]
+}

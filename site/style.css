@@ -1,0 +1,274 @@
+/* Light or dark with the rest of the arcade, the way its contract says: light by default,
+   dark by the device's setting unless the shelf's switch says light, and dark when it says
+   dark. The field itself stays a sunny day: the look is for the page around it. */
+:root {
+  --bg: #eef1f8;
+  --tile: #ffffff;
+  --tile-hover: #dfe5f4;
+  --ink: #1d2136;
+  --soft: #58628a;
+  --warm: #c2410c;
+  --line: #1d2136;
+  --gold: #ffc93c;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-look="light"]) {
+    --bg: #10131f;
+    --tile: #1a2035;
+    --tile-hover: #232b47;
+    --ink: #f2f4fb;
+    --soft: #9aa3c0;
+    --warm: #ff7a59;
+    color-scheme: dark;
+  }
+}
+
+:root[data-look="dark"] {
+  --bg: #10131f;
+  --tile: #1a2035;
+  --tile-hover: #232b47;
+  --ink: #f2f4fb;
+  --soft: #9aa3c0;
+  --warm: #ff7a59;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 700 1.125rem/1.35 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+h2 { margin: 0; font-size: clamp(1.25rem, 5cqh, 1.75rem); line-height: 1.15; }
+p { margin: 0; }
+[hidden] { display: none !important; }
+
+/* The whole game is one screen, on its side: the field, and the way out under it. */
+main {
+  height: 100dvh;
+  padding: 0.5rem;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0.4rem;
+  justify-items: center;
+}
+
+.stage {
+  position: relative;
+  container-type: size;
+  height: 100%;
+  width: 100%;
+  max-width: calc((100dvh - 4rem) * 2.1);
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 3px solid var(--line);
+  background: #6cc45a;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.field, .zone { position: absolute; inset: 0; width: 100%; height: 100%; }
+.zone { pointer-events: none; }
+.zone rect { fill: none; }
+.zone .on { fill: rgb(255 255 255 / 0.16); }
+.zone .frame { stroke: rgb(255 255 255 / 0.85); stroke-width: 4; }
+
+/* A player stands where the game puts them. Only the batter can be taken hold of. */
+.pitcher, .batter { position: absolute; pointer-events: none; }
+.pitcher > *, .batter > * { display: block; width: 100%; height: 100%; }
+.pitcher::before, .batter::before {
+  content: "";
+  position: absolute;
+  left: 27%;
+  right: 27%;
+  top: 90.5%;
+  height: 6.5%;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.22);
+}
+main:is([data-screen="ready"], [data-screen="practice"]) .batter { pointer-events: auto; cursor: grab; }
+.batter.held { cursor: grabbing; }
+main[data-screen="loading"] :is(.pitcher, .batter) { visibility: hidden; }
+
+.ball, .shade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform;
+}
+.ball {
+  background: radial-gradient(circle at 35% 30%, #fff 0 55%, #d9dde8 100%);
+  border: 2px solid var(--line);
+  box-shadow: inset -0.1em -0.1em 0 rgb(229 72 77 / 0.5);
+}
+.shade { background: rgb(0 0 0 / 0.25); }
+
+.count, .said, .map, .where { position: absolute; }
+
+.count {
+  left: 2cqw;
+  top: 3cqh;
+  padding: 0.3em 0.7em;
+  border-radius: 999px;
+  background: rgb(29 33 54 / 0.72);
+  color: #fff;
+  font-size: clamp(0.8rem, 3.6cqh, 1.1rem);
+}
+
+.said {
+  left: 0;
+  right: 0;
+  top: 13cqh;
+  display: grid;
+  justify-items: center;
+  gap: 0.2em;
+  pointer-events: none;
+  color: #fff;
+  text-shadow: 0 0.08em 0 var(--line), 0 0 0.4em rgb(29 33 54 / 0.6);
+}
+.call { font-size: clamp(1.6rem, 11cqh, 4rem); line-height: 1; }
+.says { font-size: clamp(1rem, 5cqh, 1.6rem); min-height: 1.35em; }
+.said.shout .call { color: var(--gold); animation: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes pop { from { transform: scale(0.4); } }
+
+.map {
+  right: 2cqw;
+  top: 3cqh;
+  width: 24cqh;
+  border-radius: 0.6rem;
+  background: rgb(29 33 54 / 0.55);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.map.showing { opacity: 1; }
+.map .grass { fill: #6cc45a; stroke: #fff; stroke-width: 2; }
+.map .dirt { fill: #d9a86c; }
+.map .trail { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 5 4; stroke-linecap: round; }
+.map .landed { fill: #fff; stroke: #1d2136; stroke-width: 2; }
+
+/* Where the pitches come: the nine parts of the zone, as the batter sees them. */
+.where {
+  right: 2cqw;
+  bottom: 3cqh;
+  padding: 0.4rem 0.5rem 0.5rem;
+  border-radius: 0.8rem;
+  background: rgb(29 33 54 / 0.72);
+  color: #fff;
+  font-size: clamp(0.75rem, 3.4cqh, 1rem);
+  text-align: center;
+}
+.where .parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25rem; margin-top: 0.25rem; }
+.where button {
+  width: clamp(1.9rem, 8.5cqh, 2.8rem);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 0.35rem;
+  background: transparent;
+  cursor: pointer;
+}
+.where button[aria-pressed="true"] { background: #fff; }
+main:not([data-screen="ready"], [data-screen="practice"]) :is(.where, .count) { display: none; }
+main:not([data-screen="practice"]) :is(.said, .map) { display: none; }
+
+/* What is asked, on a card over the field, on the side the batter isn't. */
+.card {
+  position: absolute;
+  top: 3cqh;
+  right: 2cqw;
+  width: min(21rem, 44cqw);
+  max-height: 62cqh;
+  overflow: auto;
+  padding: clamp(0.6rem, 3cqh, 1.2rem);
+  display: none;
+  gap: clamp(0.35rem, 2cqh, 0.7rem);
+  justify-items: center;
+  text-align: center;
+  border: 3px solid var(--line);
+  border-radius: 1.1rem;
+  background: var(--tile);
+  color: var(--ink);
+  box-shadow: 0 0.35rem 0 rgb(29 33 54 / 0.35);
+}
+main[data-side="left"] .card { right: auto; left: 2cqw; }
+main[data-side="left"] .where { right: auto; left: 2cqw; }
+main[data-side="left"] .count { left: auto; right: 2cqw; }
+main[data-side="left"] .map { right: auto; left: 2cqw; }
+.card.menu { top: 50%; right: auto; left: 50%; transform: translate(-50%, -50%); width: min(34rem, 80cqw); max-height: 92cqh; }
+main[data-side="left"] .card.menu { left: 50%; }
+main[data-screen="menu"] .menu,
+main[data-screen="ready"] .ready,
+main[data-screen="done"] .done { display: grid; }
+
+.players { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
+.players button { display: grid; justify-items: center; gap: 0.2rem; width: clamp(5rem, 22cqh, 7.5rem); padding: 0.5rem; }
+.players button > :first-child { width: 100%; aspect-ratio: 3 / 4; }
+
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
+.pick { display: flex; align-items: center; gap: 0.5rem; }
+.pick span { color: var(--soft); min-width: 3.6rem; text-align: right; }
+.stance-name { min-width: 6.5rem; text-transform: capitalize; }
+.who { font-size: 1.2em; }
+.best, .record, .hint { color: var(--soft); font-size: 0.9em; }
+.tally { font-size: 1.1em; white-space: pre-line; }
+
+button, a.quiet {
+  font: inherit;
+  color: var(--ink);
+  padding: 0.45rem 0.9rem;
+  border: 3px solid var(--line);
+  border-radius: 0.8rem;
+  background: var(--tile);
+  cursor: pointer;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+button:hover, a.quiet:hover { background: var(--tile-hover); }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--warm); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--gold); color: #1d2136; }
+.big { font-size: 1.25em; padding: 0.6rem 1.4rem; background: var(--gold); color: #1d2136; box-shadow: 0 0.25rem 0 var(--line); }
+.big:hover { background: #ffd869; }
+button.quiet, a.quiet { border-color: transparent; background: transparent; color: var(--soft); font-size: 0.95rem; }
+.sound[aria-pressed="false"] { text-decoration: line-through; }
+.sound[aria-pressed="true"] { background: transparent; color: var(--soft); }
+
+.foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 1rem; }
+
+/* A player this game draws for itself, when the arcade's aren't there. */
+.stand-in svg { width: 100%; height: 100%; }
+.stand-in .arm { transform-origin: 150px 172px; }
+.stand-in[data-move="swing"] .arm { animation: swing var(--lasts) ease-out; }
+.stand-in[data-move="pitch"] .arm { animation: swing var(--lasts) ease-in reverse; }
+.stand-in[data-move="wind-up"] { animation: wind var(--lasts) ease-in-out; transform-origin: 50% 94%; }
+@keyframes swing { 30% { transform: rotate(-70deg); } 70% { transform: rotate(120deg); } }
+@keyframes wind { 50% { transform: rotate(-8deg); } }
+
+/* The game is played on its side. */
+.turn { display: none; }
+@media (orientation: portrait) {
+  main { display: none; }
+  .turn {
+    display: grid;
+    place-items: center;
+    height: 100dvh;
+    margin: 0;
+    padding: 2rem;
+    text-align: center;
+    font-size: 1.4rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .said.shout .call { animation: none; }
+  .map { transition: none; }
+}

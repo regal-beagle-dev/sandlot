@@ -1,0 +1,41 @@
+// The game's few sounds, made here so there is nothing to download: a tap, the crack of the
+// bat, a swing through the air, a ball into the backstop, and a tune for a home run.
+
+const NOTES = {
+  tap: [[660, 0, 0.05, 'triangle', 0.12]],
+  whiff: [[240, 0, 0.16, 'sawtooth', 0.05, 90]],
+  thud: [[110, 0, 0.12, 'sine', 0.3, 60]],
+  crack: [[1400, 0, 0.03, 'square', 0.25, 300], [220, 0, 0.09, 'triangle', 0.3, 120]],
+  foul: [[900, 0, 0.03, 'square', 0.15, 400]],
+  homer: [[523, 0, 0.12, 'triangle', 0.2], [659, 0.12, 0.12, 'triangle', 0.2], [784, 0.24, 0.12, 'triangle', 0.2], [1047, 0.36, 0.3, 'triangle', 0.22]],
+  done: [[523, 0, 0.14, 'triangle', 0.18], [784, 0.14, 0.24, 'triangle', 0.18]],
+};
+
+export class Sounds {
+  constructor(on = true) {
+    this.on = on;
+  }
+
+  play(name) {
+    if (!this.on || !NOTES[name]) return;
+    try {
+      this.out ??= new (globalThis.AudioContext ?? globalThis.webkitAudioContext)();
+      if (this.out.state === 'suspended') void this.out.resume();
+      const now = this.out.currentTime;
+      for (const [pitch, after, lasts, shape, loud, slidesTo] of NOTES[name]) {
+        const voice = this.out.createOscillator();
+        const level = this.out.createGain();
+        voice.type = shape;
+        voice.frequency.setValueAtTime(pitch, now + after);
+        if (slidesTo) voice.frequency.exponentialRampToValueAtTime(slidesTo, now + after + lasts);
+        level.gain.setValueAtTime(loud, now + after);
+        level.gain.exponentialRampToValueAtTime(0.001, now + after + lasts);
+        voice.connect(level).connect(this.out.destination);
+        voice.start(now + after);
+        voice.stop(now + after + lasts + 0.02);
+      }
+    } catch {
+      // A browser that won't make a sound plays on in silence.
+    }
+  }
+}
