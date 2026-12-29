@@ -1,14 +1,17 @@
 // Sandlot: batting practice. A pitcher throws strikes to the parts of the zone a player
-// picks, the player swings, and each ball is called by where it went. This file is the game
-// as it is played: who is batting, the pitch, the swing and the count. The rules of each are
-// in the files beside it.
+// picks, the player swings, and each ball is called by where it went. A ball that is hit is
+// followed by the camera while the batter runs. This file is the game as it is played: who
+// is batting, the pitch, the swing, the run and the count. The rules of each are in the
+// files beside it.
 
 import { bestWith, called, counted, empty, fresh } from './bucket.js';
+import { BEHIND_THE_PLATE, following, turned } from './camera.js';
 import { OUT_FRONT, inTheBox, swung, usualSpot } from './contact.js';
-import { BACKSTOP, MOUND, ofFigure, onTheGround, seen } from './field.js';
+import { BACKSTOP, BASES, MOUND, ofFigure, onTheGround } from './field.js';
 import { flown } from './flight.js';
 import { choicesFrom, keepSound, rulesFrom, soundOn } from './kept.js';
 import { PARTS, SPEEDS, aimedAt, arrivesAt, partPicked, thrown } from './pitch.js';
+import { RUNS, basesFor, ranTo } from './running.js';
 import { Scene } from './scene.js';
 import { Sounds } from './sounds.js';
 import { standIn } from './standin.js';
@@ -34,6 +37,8 @@ const SWING_MS = 700 / SWING_SPEED;
 const RELEASE_MS = 980 * 0.45;
 const BETWEEN_MS = 1300;
 const AFTER_A_HOMER_MS = 2600;
+// A batter who has hit one over the fence is home this long after it comes down.
+const TROT_ENDS_S = 1.5;
 const A_STEP = 0.3;
 
 const ON_THE_MOUND = { x: 0, y: MOUND.tall, z: MOUND.z };
@@ -57,6 +62,8 @@ let pitch;
 let hit;
 let swingingUntil = 0;
 let held;
+let camera = BEHIND_THE_PLATE;
+let frameAt = 0;
 
 const show = (screen) => {
   main.dataset.screen = screen;
@@ -136,13 +143,22 @@ function fillParts() {
   scene.pitchTo(choices.parts);
 }
 
+// Back behind the plate, with nothing in the air and nobody on the bases.
+function backBehindThePlate() {
+  hit = undefined;
+  camera = BEHIND_THE_PLATE;
+  scene.look(camera);
+  main.dataset.view = 'bat';
+  scene.ball(null);
+  scene.track(null);
+  scene.runner(null);
+  say('', '');
+}
+
 function quiet() {
   bucket += 1;
   pitch = undefined;
-  hit = undefined;
-  scene.ball(null);
-  scene.track(null);
-  say('', '');
+  backBehindThePlate();
 }
 
 async function whoIsPlaying() {
@@ -221,7 +237,7 @@ function handOf(figure) {
 
 function swing() {
   const now = performance.now();
-  if (now < swingingUntil) return;
+  if (hit || now < swingingUntil) return;
   swingingUntil = now + SWING_MS;
   void batter.play('swing', { speed: SWING_SPEED, next: 'bat' });
   if (!flying() || pitch.swungAt) return;
@@ -245,30 +261,57 @@ function meet(thrownThen) {
   }
   pitch = undefined;
   const flight = flown({ x: ball.x, y: ball.y, z: line }, result.velocity);
-  hit = { flight, since: performance.now(), timing: result.timing };
+  const bases = basesFor(flight.kind);
+  // A batter runs as hard as they can, except round the bases after one over the fence,
+  // when they are home a moment after it comes down.
+  const pace = bases > 1 ? Math.max(RUNS, (bases * BASES) / (flight.lasts + TROT_ENDS_S)) : RUNS;
+  hit = { flight, since: performance.now(), timing: result.timing, bases, pace, ran: 0, heading: '' };
   sounds.play(flight.kind === 'foul' ? 'foul' : 'crack');
   say('', result.timing.charAt(0).toUpperCase() + result.timing.slice(1));
+  main.dataset.view = 'field';
+  if (bases > 0) {
+    batter.hold(null);
+    void batter.play('run');
+  }
 }
 
-// A pitch is over. It is counted and called, and after a moment the next one comes.
-async function settle(result) {
-  const mine = bucket;
-  tally = counted(tally, result);
-  const { call, says } = called(result);
-  const homer = result.outcome === 'homer';
-  say(call, says, homer);
-  count();
-  if (homer) {
-    sounds.play('homer');
-    void batter.play('fist-pump', { next: 'bat' });
-    void pitcher.play('slump', { next: 'idle' });
+// The batter on their way round the bases, in the picture and on the map.
+function runOn(seconds) {
+  if (hit.bases === 0 || hit.home) return;
+  hit.ran += hit.pace * seconds;
+  const { spot: where, heading, there } = ranTo(hit.ran, hit.bases, spot);
+  if (heading !== hit.heading) {
+    hit.heading = heading;
+    batter.facing?.(heading);
   }
-  await wait(homer ? AFTER_A_HOMER_MS : BETWEEN_MS);
+  scene.stand(find('.batter'), where);
+  scene.runner(where);
+  if (!there) return;
+  hit.home = true;
+  batter.facing?.('front');
+  void batter.play(hit.bases > 1 ? 'fist-pump' : 'idle', { next: 'idle' });
+}
+
+// A pitch is over: it is counted and called.
+function call(result) {
+  tally = counted(tally, result);
+  const { call: words, says } = called(result);
+  const homer = result.outcome === 'homer';
+  say(words, says, homer);
+  count();
+  if (!homer) return;
+  sounds.play('homer');
+  void pitcher.play('slump', { next: 'idle' });
+}
+
+// After a moment the batter is back in the box, and the next pitch comes.
+async function goOn(pause) {
+  const mine = bucket;
+  await wait(pause);
   if (mine !== bucket) return;
-  hit = undefined;
-  scene.ball(null);
-  scene.track(null);
-  say('', '');
+  const ran = hit?.bases > 0;
+  backBehindThePlate();
+  if (ran) stand(spot);
   if (empty(tally)) finish();
   else void throwOne(mine);
 }
@@ -292,17 +335,28 @@ function finish() {
   show('done');
 }
 
-// Every frame: the ball is drawn where it is, and a ball that has got where it was going
-// is over.
+// Every frame: the ball is drawn where it is, the camera turns after a ball that was hit
+// while the batter runs, and a ball that has got where it was going is over.
 function frame(now) {
   requestAnimationFrame(frame);
+  const seconds = Math.min(0.1, Math.max(0, (now - frameAt) / 1000));
+  frameAt = now;
   if (hit) {
-    const seconds = (now - hit.since) / 1000;
-    scene.ball(hit.flight.at(seconds));
-    scene.track(hit.flight, seconds);
-    if (seconds >= hit.flight.lasts && !hit.over) {
+    const since = (now - hit.since) / 1000;
+    const where = hit.flight.at(since);
+    camera = turned(camera, following(where), seconds);
+    scene.look(camera);
+    scene.ball(where);
+    scene.track(hit.flight, since);
+    runOn(seconds);
+    if (since >= hit.flight.lasts && !hit.down) {
+      hit.down = true;
+      call({ outcome: hit.flight.kind, far: hit.flight.far, timing: hit.timing });
+    }
+    // The play is over when the ball is down and the batter is where they were going.
+    if (hit.down && (hit.bases === 0 || hit.home) && !hit.over) {
       hit.over = true;
-      void settle({ outcome: hit.flight.kind, far: hit.flight.far, timing: hit.timing });
+      void goOn(hit.flight.kind === 'homer' ? AFTER_A_HOMER_MS : BETWEEN_MS);
     }
   } else if (pitch && !pitch.over) {
     const where = pitch.at(now - pitch.since);
@@ -315,15 +369,16 @@ function frame(now) {
     scene.ball(null);
     sounds.play('thud');
     const missed = pitch.missed ?? (pitch.swungAt ? { why: 'late' } : undefined);
-    void settle(missed ? { outcome: 'missed', why: missed.why } : { outcome: 'taken' });
+    call(missed ? { outcome: 'missed', why: missed.why } : { outcome: 'taken' });
+    void goOn(BETWEEN_MS);
   }
 }
 
 // Moving in the box: the batter is dragged by wherever they were taken hold of.
 function take(event) {
-  if (flying()) return;
+  if (flying() || hit) return;
   event.stopPropagation();
-  const feet = seen(spot, scene.wide);
+  const feet = scene.seen(spot);
   const at = scene.shareOf(event);
   held = { x: at.x - feet.x, y: at.y - feet.y };
   find('.batter').setPointerCapture(event.pointerId);
@@ -370,7 +425,7 @@ find('.stage').addEventListener('pointerdown', (event) => {
 document.addEventListener('keydown', (event) => {
   if (event.target.closest?.('button, a')) return;
   const steps = { ArrowLeft: [-A_STEP, 0], ArrowRight: [A_STEP, 0], ArrowUp: [0, A_STEP], ArrowDown: [0, -A_STEP] }[event.key];
-  if (steps && batter && !flying() && (playing() || main.dataset.screen === 'ready')) {
+  if (steps && batter && !flying() && !hit && (playing() || main.dataset.screen === 'ready')) {
     event.preventDefault();
     move({ x: spot.x + steps[0], z: spot.z + steps[1] });
   } else if ((event.key === ' ' || event.key === 'Enter') && playing()) {

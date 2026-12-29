@@ -147,14 +147,16 @@ main[data-screen="loading"] :is(.pitcher, .batter) { visibility: hidden; }
   width: 24cqh;
   border-radius: 0.6rem;
   background: rgb(29 33 54 / 0.55);
-  opacity: 0;
-  transition: opacity 0.2s;
 }
-.map.showing { opacity: 1; }
 .map .grass { fill: #6cc45a; stroke: #fff; stroke-width: 2; }
 .map .dirt { fill: #d9a86c; }
+.map .bag { fill: #fff; }
 .map .trail { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 5 4; stroke-linecap: round; }
 .map .landed { fill: #fff; stroke: #1d2136; stroke-width: 2; }
+.map .runner { fill: var(--gold); stroke: #1d2136; stroke-width: 2.5; }
+/* While the camera is out after the ball, the zone and its picker are behind it. */
+main[data-view="field"] :is(.zone, .where) { visibility: hidden; }
+main[data-view="field"] .map { width: 34cqh; }
 
 /* Where the pitches come: the nine parts of the zone, as the batter sees them. */
 .where {
@@ -270,5 +272,4 @@ button.quiet, a.quiet { border-color: transparent; background: transparent; colo
 
 @media (prefers-reduced-motion: reduce) {
   .said.shout .call { animation: none; }
-  .map { transition: none; }
 }

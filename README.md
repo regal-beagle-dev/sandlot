@@ -20,6 +20,11 @@ home run over the fence, a foul, or a swing and a miss.
   a reach away from the batter, so standing closer puts it on an outside pitch and
   standing back puts it on an inside one. Too far away and the ball is out of reach.
 - **Bats left or right**, and stands in any of the arcade's stances.
+- **A hit is followed.** The camera leaves the plate for a seat high up behind home and
+  turns to keep the ball in the middle of the picture, while the batter runs. A small map
+  of the bases shows where the runner is and where the ball went. Until there are fielders
+  a fair ball is a single, and a ball over the fence is a trot all the way round. Then the
+  picture cuts back to the plate for the next pitch.
 - **A bucket is twelve balls**, and at the end it says how many were fair, how many went
   over the fence, and the longest.
 
@@ -31,6 +36,10 @@ size. The plate is 17 inches, a third of a batter. Each batter's box is as wide 
 batter is tall and half as long again. The mound is 46 feet out, the bases 60 feet apart
 and the fence 200 feet away, as on a field for children. `site/js/field.js` holds all of
 it, and nothing else in the game places anything.
+
+A camera is where it is, the spot it looks at and how long its lens is, and the whole
+field is drawn again through whichever one is in use, so the same measures hold when the
+camera moves.
 
 ## In the arcade
 
@@ -72,12 +81,14 @@ reuses one and a new release reaches everyone the next time they open the game.
 | `site/js/pitch.js`    | Which part of the zone a pitch is for, and the way it gets there       |
 | `site/js/contact.js`  | A swing: whether the bat meets the ball, and how the ball leaves it    |
 | `site/js/flight.js`   | Where a hit goes, and what it is called                                |
+| `site/js/camera.js`   | The camera behind the plate, and the one that follows a hit            |
+| `site/js/running.js`  | The bases, where a runner is, and how far a hit lets them go           |
 | `site/js/bucket.js`   | What a bucket counts, and the words for each pitch                     |
 | `site/js/kept.js`     | A player's choices, and the rules a grown-up set                       |
-| `site/js/scene.js`    | Everything that is drawn: the field, the players, the ball, the map    |
+| `site/js/scene.js`    | Everything that is drawn, through any camera: field, players, ball, map |
 | `site/js/standin.js`  | A player drawn here, for when the arcade's aren't there                |
 | `site/js/sounds.js`   | The sounds, made from plain tones                                      |
-| `site/js/main.js`     | The screens, the pitch and the swing, and everything said to the arcade |
+| `site/js/main.js`     | The screens, the pitch, the swing and the run, and what the arcade is told |
 
 How a swing feels is a handful of numbers at the top of `site/js/contact.js`: how far out
 the timing can be, how far along the bat a ball can be, and how hard a ball can be hit.

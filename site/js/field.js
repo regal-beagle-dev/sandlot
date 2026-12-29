@@ -22,42 +22,77 @@ export const ZONE = { low: 0.75, high: 2.15, wide: PLATE.wide, z: PLATE.deep };
 /** Where a pitch that nobody hits ends up, behind the plate. */
 export const BACKSTOP = -7;
 
-// The camera: this far behind the plate and this high, looking at a spot out past the
-// mound. `focal` is how long its lens is, and `level` is where in the picture it looks.
-const CAMERA = { back: 23, up: 6.5, aimUp: 3, aimOut: 40, focal: 2.47, level: 0.41 };
+/**
+ * The camera a batter is watched through: behind the plate and a little above it, looking
+ * out past the mound. A camera is where it is, the spot it looks at, how long its lens is,
+ * and how far down the picture the spot it looks at is.
+ */
+export const BEHIND_THE_PLATE = { at: { x: 0, y: 6.5, z: -23 }, aim: { x: 0, y: 3, z: 40 }, focal: 2.47, level: 0.41 };
 
-const toward = (() => {
-  const y = CAMERA.aimUp - CAMERA.up;
-  const z = CAMERA.aimOut + CAMERA.back;
-  const far = Math.hypot(y, z);
-  return { y: y / far, z: z / far };
-})();
+// Which way a camera looks, and which ways are across and up its picture. It never tips
+// to one side, so the horizon is always level.
+function looking({ at, aim }) {
+  const x = aim.x - at.x;
+  const y = aim.y - at.y;
+  const z = aim.z - at.z;
+  const far = Math.hypot(x, y, z);
+  const toward = { x: x / far, y: y / far, z: z / far };
+  const flat = Math.hypot(toward.x, toward.z);
+  const across = { x: toward.z / flat, y: 0, z: -toward.x / flat };
+  const up = {
+    x: toward.y * across.z - toward.z * across.y,
+    y: toward.z * across.x - toward.x * across.z,
+    z: toward.x * across.y - toward.y * across.x,
+  };
+  return { toward, across, up };
+}
+
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const from = (camera, spot) => ({ x: spot.x - camera.at.x, y: spot.y - camera.at.y, z: spot.z - camera.at.z });
 
 /**
- * Where a spot on the field is in the picture: `x` and `y` as shares of its width and its
- * height, from the top left, and `size`, how tall one foot is there as a share of the
- * picture's height. `wide` is how wide the picture is for its height.
+ * A camera's view of the field in a picture `wide` times as wide as it is tall. `seen` says
+ * where a spot is in the picture: `x` and `y` as shares of its width and its height, from
+ * the top left, and `size`, how tall one foot is there as a share of the picture's height.
+ * `deep` says how far in front of the camera a spot is: behind it, less than nothing.
  */
-export function seen({ x, y, z }, wide = 16 / 9) {
-  const up = y - CAMERA.up;
-  const out = z + CAMERA.back;
-  const deep = up * toward.y + out * toward.z;
-  const size = CAMERA.focal / deep;
+export function viewFrom(camera = BEHIND_THE_PLATE, wide = 16 / 9) {
+  const { toward, across, up } = looking(camera);
+  const deep = (spot) => dot(from(camera, spot), toward);
   return {
-    x: 0.5 + (x * size) / wide,
-    y: CAMERA.level - (up * toward.z - out * toward.y) * size,
-    size,
+    deep,
+    seen(spot) {
+      const out = from(camera, spot);
+      const size = camera.focal / dot(out, toward);
+      return { x: 0.5 + (dot(out, across) * size) / wide, y: camera.level - dot(out, up) * size, size };
+    },
   };
 }
 
+/** Where a spot on the field is in the picture. */
+export const seen = (spot, wide = 16 / 9, camera = BEHIND_THE_PLATE) => viewFrom(camera, wide).seen(spot);
+
 /** The spot on the ground under a place in the picture, or nothing where there is only sky. */
-export function onTheGround({ x, y }, wide = 16 / 9) {
-  const across = ((x - 0.5) * wide) / CAMERA.focal;
-  const above = (CAMERA.level - y) / CAMERA.focal;
-  const falls = toward.y + above * toward.z;
-  if (falls >= -1e-6) return undefined;
-  const far = -CAMERA.up / falls;
-  return { x: far * across, y: 0, z: far * (toward.z - above * toward.y) - CAMERA.back };
+export function onTheGround({ x, y }, wide = 16 / 9, camera = BEHIND_THE_PLATE) {
+  const { toward, across, up } = looking(camera);
+  const right = ((x - 0.5) * wide) / camera.focal;
+  const above = (camera.level - y) / camera.focal;
+  const ray = {
+    x: toward.x + right * across.x + above * up.x,
+    y: toward.y + right * across.y + above * up.y,
+    z: toward.z + right * across.z + above * up.z,
+  };
+  if (ray.y >= -1e-6) return undefined;
+  const far = -camera.at.y / ray.y;
+  return { x: camera.at.x + far * ray.x, y: 0, z: camera.at.z + far * ray.z };
+}
+
+/** How far down the picture the horizon is, as a share of its height. */
+export function horizonFor(camera = BEHIND_THE_PLATE) {
+  const { toward, up } = looking(camera);
+  const flat = Math.hypot(toward.x, toward.z);
+  const level = { x: toward.x / flat, y: 0, z: toward.z / flat };
+  return camera.level - (dot(level, up) / dot(level, toward)) * camera.focal;
 }
 
 // A figure is drawn on a canvas this big, standing on its `ground`, and this many of the
@@ -69,8 +104,8 @@ const A_FOOT = FIGURE.stands / PLAYER_TALL;
  * Where to put a figure that stands on a spot: its box in the picture, as shares of the
  * picture's width and height.
  */
-export function standing(spot, wide = 16 / 9) {
-  const feet = seen(spot, wide);
+export function standing(spot, wide = 16 / 9, camera = BEHIND_THE_PLATE) {
+  const feet = seen(spot, wide, camera);
   const tall = (FIGURE.tall / A_FOOT) * feet.size;
   const across = (tall * FIGURE.wide) / FIGURE.tall / wide;
   return {
