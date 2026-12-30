@@ -3,7 +3,7 @@
 // says it is, so the sizes stay true against each other, and all of it is drawn again
 // whenever the camera moves.
 
-import { BASES, BEHIND_THE_PLATE, BOX, FENCE, FIGURE, MOUND, PLATE, PLAYER_TALL, ZONE, horizonFor, viewFrom } from './field.js';
+import { BASES, BEHIND_THE_PLATE, BOX, FENCE, FIGURE, MOUND, PLATE, PLAYER_TALL, ZONE, horizonFor, ofFigure, viewFrom } from './field.js';
 import { FAIR } from './flight.js';
 import { AROUND } from './running.js';
 
@@ -271,6 +271,11 @@ export class Scene {
   /** Where a spot of the field is in the picture, as shares of its width and height. */
   seen(spot) {
     return this.view.seen(spot);
+  }
+
+  /** Where on the field a point of a figure standing on a spot is, as the camera has it. */
+  ofFigure(spot, point) {
+    return ofFigure(spot, point, this.view.across);
   }
 
   /** Where a place in the window is in the picture, as shares of its width and height. */

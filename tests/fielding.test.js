@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BASES } from '../site/js/field.js';
-import { FIELDER_RUNS, HOLDS, POSITIONS, REACTS, onTheWay, played, runnerAt } from '../site/js/fielding.js';
+import { ARM, FIELDER_RUNS, HOLDS, POSITIONS, REACTS, RELAYS, alone, onTheWay, played, runnerAt } from '../site/js/fielding.js';
 import { flown } from '../site/js/flight.js';
 import { AROUND } from '../site/js/running.js';
+import { chances } from './chance.js';
 
 const BAT = { x: 0, y: 1.5, z: 1.6 };
 const hit = (speed, loft, spray = 0) => {
@@ -11,78 +12,252 @@ const hit = (speed, loft, spray = 0) => {
   const round = (spray * Math.PI) / 180;
   return flown(BAT, { x: speed * Math.cos(up) * Math.sin(round), y: speed * Math.sin(up), z: speed * Math.cos(up) * Math.cos(round) });
 };
+const FIRST = [true, false, false];
+const LOADED = [true, true, true];
+const from = (play, base) => play.runners.find((runner) => runner.from === base);
+const outAt = (play) => play.runners.filter((runner) => runner.out).map((runner) => runner.out.base);
 
 test('a ball over the fence or foul is nobody’s', () => {
-  const gone = played(hit(108, 28));
+  const gone = played(hit(108, 28), { on: [true, false, true] });
   assert.equal(gone.bases, 4);
   assert.equal(gone.by, undefined);
+  assert.equal(gone.runs, 3);
+  assert.deepEqual(gone.on, [false, false, false]);
   assert.ok(gone.ends >= runnerAt(4));
-  const foul = played(hit(85, 30, 60));
-  assert.deepEqual({ bases: foul.bases, foul: foul.foul, by: foul.by }, { bases: 0, foul: true, by: undefined });
+  assert.ok(gone.calls < gone.ends);
+  const foul = played(hit(85, 30, 60), { on: FIRST });
+  assert.deepEqual({ bases: foul.bases, foul: foul.foul, by: foul.by, runners: foul.runners }, { bases: 0, foul: true, by: undefined, runners: [] });
+  assert.deepEqual(foul.on, FIRST);
 });
 
-test('a high fly to a fielder is caught, and the batter is out', () => {
+test('with nobody in the field a fair ball is a single and one over the fence is all four', () => {
+  assert.equal(alone(hit(78, -3, -15)).bases, 1);
+  assert.equal(alone(hit(108, 28)).bases, 4);
+  assert.deepEqual(alone(hit(85, 30, 60)).runners, []);
+  const single = alone(hit(88, 14, 24));
+  assert.deepEqual(single.runners.map(({ from: left, to }) => [left, to]), [[0, 1]]);
+  assert.ok(single.ends >= runnerAt(1));
+});
+
+test('a high fly to a fielder is caught as it comes down, and the batter is out', () => {
   // Straight at the centre fielder, and up a long time.
   const fly = hit(84, 44);
   const play = played(fly);
   assert.equal(play.by, 'centre');
   assert.equal(play.caught, true);
   assert.equal(play.out, 'caught');
-  assert.equal(play.bases, 0);
-  assert.equal(play.at, fly.downAfter);
-  assert.deepEqual(play.where, { x: fly.lands.x, z: fly.lands.z });
+  assert.deepEqual([play.bases, play.outs, play.hit], [0, 1, false]);
+  assert.ok(play.at < fly.downAfter && play.at > fly.downAfter - 0.5);
+  assert.ok(fly.at(play.at).y > 3 && fly.at(play.at).y < 6);
+  // The batter ran until then.
+  assert.equal(from(play, 0).stops, play.at);
+  assert.deepEqual(play.throws, []);
 });
 
-test('a line drive into a gap drops, and the batter is on base', () => {
+test('a line drive into a gap drops, and the ball comes in ahead of the batter', () => {
   const play = played(hit(88, 14, 24));
   assert.equal(play.caught, false);
   assert.ok(play.bases >= 1);
   assert.equal(play.out, undefined);
-  assert.ok(['right', 'centre', 'second', 'first'].includes(play.by));
-  // The ball goes to the base ahead of them.
-  assert.equal(play.to, play.bases + 1);
-  assert.ok(play.arrives > play.at);
+  assert.equal(play.hit, true);
+  assert.ok(['right', 'centre'].includes(play.by));
+  assert.equal(play.throws.at(-1).base, play.bases + 1);
+  assert.ok(play.throws[0].leaves > play.at);
+  assert.equal(play.on[play.bases - 1], true);
 });
 
 test('a ground ball at an infielder is thrown to first ahead of the batter', () => {
   const play = played(hit(78, -3, -15));
   assert.equal(play.by, 'short');
   assert.equal(play.out, 'thrown');
-  assert.equal(play.to, 1);
-  assert.equal(play.takes, 'first');
-  assert.ok(play.arrives < runnerAt(1));
+  const [thrown] = play.throws;
+  assert.deepEqual([thrown.by, thrown.takes, thrown.base], ['short', 'first', 1]);
+  assert.ok(thrown.arrives < runnerAt(1));
   // It can't be thrown before it has been picked up and held a moment.
-  assert.ok(play.arrives >= play.at + HOLDS);
+  assert.ok(thrown.leaves >= play.at + HOLDS - 1e-9);
+  assert.deepEqual(play.on, [false, false, false]);
 });
 
-test('whoever fields a ball at their own base runs it there themselves', () => {
-  const alone = { first: POSITIONS.first };
-  const play = played(hit(50, -3, 38), alone);
-  assert.equal(play.by, 'first');
-  assert.equal(play.takes, 'first');
-  assert.ok(play.arrives > play.at);
+test('with a runner on first, a grounder to short goes to second, and on to first', () => {
+  const play = played(hit(78, -3, -15), { on: FIRST });
+  assert.deepEqual(outAt(play).includes(2), true);
+  const [first, second] = play.throws;
+  assert.deepEqual([first.by, first.takes, first.base], ['short', 'second', 2]);
+  assert.ok(first.arrives < from(play, 1).sets + BASES / 17);
+  // The one who took it at second throws on to first, quicker than a ball just picked up.
+  assert.deepEqual([second.by, second.takes, second.base], ['second', 'first', 1]);
+  assert.ok(second.leaves >= first.arrives + RELAYS - 1e-9);
+  assert.ok(second.leaves < first.arrives + HOLDS);
+  // Whether that one is in time is up to how hard it was hit.
+  assert.equal(play.outs, second.arrives < runnerAt(1) ? 2 : 1);
+});
+
+test('a hard grounder right at short is two', () => {
+  const play = played(hit(104, -2, -14), { on: FIRST });
+  assert.equal(play.by, 'short');
+  assert.equal(play.outs, 2);
+  assert.deepEqual(outAt(play), [2, 1]);
+  assert.deepEqual(play.on, [false, false, false]);
+  // A slow one is only the runner at second, and the batter is on by it: no hit.
+  const slow = played(hit(62, -3, -15), { on: FIRST });
+  assert.deepEqual([slow.outs, slow.bases, slow.hit], [1, 1, false]);
+  assert.deepEqual(slow.on, [true, false, false]);
+});
+
+test('with two out the fielders take the one out, and nothing scores on it', () => {
+  const play = played(hit(104, -2, -14), { on: LOADED, outs: 2 });
+  assert.equal(play.outs, 1);
+  assert.equal(play.throws.length <= 1, true);
+  assert.equal(play.runs, 0);
+  assert.deepEqual(play.on, [false, false, false]);
+  assert.equal(play.ends, play.calls);
+});
+
+test('with the bases loaded everybody has to go, and whoever isn’t out moves up', () => {
+  const play = played(hit(78, -3, -15), { on: LOADED });
+  assert.ok(play.outs >= 1);
+  for (const runner of play.runners) assert.ok(runner.to === runner.from + 1, `the runner from ${runner.from} goes to ${runner.to}`);
+  const safe = play.runners.filter((runner) => !runner.out);
+  assert.equal(play.runs, safe.filter((runner) => runner.to === 4).length);
+  assert.deepEqual(play.on, [1, 2, 3].map((base) => safe.some((runner) => runner.to === base)));
+  // First and second, one out, and a grounder to third: nobody stays where they were.
+  const two = played(hit(80, -3, -34), { on: [true, true, false], outs: 1 });
+  assert.equal(two.by, 'third');
+  assert.ok(two.outs >= 1);
+  assert.ok(two.runners.every((runner) => runner.to === runner.from + 1));
+});
+
+test('a runner who doesn’t have to go holds on a ball hit in front of them, and goes on one behind', () => {
+  // To short, with a runner on second: the ball would be at third first, so they stay.
+  const held = played(hit(78, -3, -15), { on: [false, true, false] });
+  assert.equal(held.out, 'thrown');
+  assert.equal(from(held, 2).forced, false);
+  assert.equal(from(held, 2).to, 2);
+  assert.deepEqual(held.on, [false, true, false]);
+  // To the second baseman, they are off as it is hit, and the out is made at first.
+  const moved = played(hit(78, -3, 15), { on: [false, true, false] });
+  assert.equal(moved.by, 'second');
+  assert.equal(moved.out, 'thrown');
+  assert.equal(from(moved, 2).to, 3);
+  assert.deepEqual(moved.on, [false, false, true]);
+  // And one on third comes home on it.
+  const scored = played(hit(78, -3, 15), { on: [false, false, true] });
+  assert.deepEqual([scored.outs, scored.runs], [1, 1]);
+  assert.equal(played(hit(78, -3, 15), { on: [false, false, true], outs: 2 }).runs, 0);
+});
+
+test('a runner on third comes home on a deep fly that is caught, and not on a shallow one', () => {
+  const deep = played(hit(84, 38, 4), { on: [false, false, true] });
+  assert.equal(deep.caught, true);
+  const runner = from(deep, 3);
+  assert.equal(runner.to, 4);
+  assert.ok(runner.sets > deep.at);
+  assert.deepEqual([deep.outs, deep.runs], [1, 1]);
+  assert.equal(deep.throws.at(-1).base, 4);
+  // On a shallow one they stay, and the ball comes home ahead of them all the same.
+  const shallow = played(hit(70, 58, 0), { on: [false, false, true] });
+  assert.deepEqual([shallow.by, shallow.caught], ['centre', true]);
+  assert.equal(from(shallow, 3).to, 3);
+  assert.equal(shallow.runs, 0);
+  assert.equal(shallow.throws.at(-1).base, 4);
+  // Nobody runs on a pop to the pitcher: the third baseman has come home for it.
+  const pop = played(hit(50, 58, 0), { on: [false, false, true] });
+  assert.deepEqual([pop.by, pop.caught, pop.runs], ['pitcher', true, 0]);
+  assert.deepEqual([pop.covers[4], pop.covers[3]], ['third', 'short']);
+  // With two out already the catch ends it, and nobody goes anywhere.
+  assert.equal(played(hit(84, 38, 4), { on: [false, false, true], outs: 2 }).runs, 0);
+});
+
+test('a ball deep in the outfield comes in by way of a cutoff, and the other one takes second', () => {
+  const play = played(hit(92, 14, -20), { on: [false, true, false] });
+  assert.equal(play.by, 'left');
+  assert.equal(play.covers[2], 'second');
+  assert.equal(play.covers[4], 'pitcher');
+  assert.equal(from(play, 2).to, 4);
+  assert.equal(play.bases, 2);
+  const [out, on] = play.throws;
+  assert.equal(out.takes, 'short');
+  assert.equal(out.base, undefined);
+  assert.deepEqual([on.by, on.base], ['short', 3]);
+  assert.ok(on.leaves >= out.arrives + RELAYS - 1e-9);
+  for (const thrown of play.throws) assert.ok(Math.hypot(thrown.to.x - thrown.from.x, thrown.to.z - thrown.from.z) <= ARM + 1e-9);
+  // The cutoff goes out to where the throw is coming.
+  assert.deepEqual(play.legs.short.at(-1).to, out.to);
+});
+
+test('every base somebody could come to has a fielder going to it', () => {
+  const play = played(hit(78, -3, -15), { on: LOADED });
+  assert.deepEqual(play.covers, { 1: 'first', 2: 'second', 3: 'third', 4: 'pitcher' });
+  assert.equal(new Set(Object.values(play.covers)).size, 4);
+  for (const [base, name] of Object.entries(play.covers)) assert.deepEqual(play.legs[name][0].to, AROUND[base]);
+  // Hit to the right side, the shortstop takes second. With nobody on, the pitcher stays.
+  const right = played(hit(78, -3, 15));
+  assert.equal(right.by, 'second');
+  assert.equal(right.covers[2], 'short');
+  assert.equal(right.covers[4], undefined);
+  // Whoever fields a ball at their own base runs it there themselves.
+  const own = played(hit(50, -3, 38), { fielders: { first: POSITIONS.first } });
+  assert.equal(own.by, 'first');
+  assert.deepEqual(own.throws, []);
+  assert.deepEqual(own.legs.first.at(-1).to, AROUND[1]);
+});
+
+test('a faster runner and a weaker arm make an out into a hit', () => {
+  const grounder = hit(70, -3, -20);
+  assert.equal(played(grounder).out, 'thrown');
+  assert.equal(played(grounder, { speed: 24 }).bases, 1);
+  const weak = Object.fromEntries(Object.entries(POSITIONS).map(([name, spot]) => [name, { ...spot, throws: 30 }]));
+  assert.equal(played(grounder, { fielders: weak }).bases, 1);
+});
+
+test('whatever is hit, nobody shares a base, passes a runner, or is out twice', () => {
+  const chance = chances(3);
+  for (let each = 0; each < 1500; each += 1) {
+    const on = [chance() < 0.45, chance() < 0.35, chance() < 0.25];
+    const outs = Math.floor(chance() * 3);
+    const play = played(hit(45 + chance() * 63, -8 + chance() * 55, -50 + chance() * 100), { on, outs });
+    if (play.foul) continue;
+    const told = `${JSON.stringify(on)} with ${outs} out: ${JSON.stringify(play.runners)}`;
+    assert.equal(play.runners.length, on.filter(Boolean).length + 1, told);
+    assert.ok(outs + play.outs <= 3, told);
+    const safe = play.runners.filter((runner) => !runner.out);
+    const ends = safe.map((runner) => runner.to).filter((base) => base < 4);
+    assert.equal(new Set(ends).size, ends.length, told);
+    // The lead one first, and each ends up behind the one ahead.
+    for (let nth = 1; nth < safe.length; nth += 1) assert.ok(safe[nth].to < safe[nth - 1].to || safe[nth - 1].to === 4, told);
+    for (const runner of play.runners) assert.ok(runner.to >= runner.from && runner.to <= 4, told);
+    assert.ok(play.runs <= safe.filter((runner) => runner.to === 4).length, told);
+    assert.ok(play.ends >= play.calls && play.calls >= (play.at ?? 0), told);
+    for (const thrown of play.throws ?? []) assert.ok(thrown.arrives > thrown.leaves && thrown.leaves >= play.at, told);
+  }
 });
 
 test('nobody gets anywhere faster than they can run', () => {
   for (const [speed, loft, spray] of [[60, -4, 0], [70, 5, -30], [85, 20, 35], [95, 30, -10], [75, 50, 20], [100, 12, 0]]) {
     const flight = hit(speed, loft, spray);
-    const play = played(flight);
+    const play = played(flight, { on: LOADED });
     if (!play.by) continue;
-    const far = Math.hypot(play.where.x - POSITIONS[play.by].x, play.where.z - POSITIONS[play.by].z);
-    assert.ok(play.at + 1e-9 >= REACTS + far / FIELDER_RUNS - 0.06, `${play.by} ran ${far} feet by ${play.at}`);
+    for (const [name, legs] of Object.entries(play.legs)) {
+      const far = Math.hypot(legs[0].to.x - POSITIONS[name].x, legs[0].to.z - POSITIONS[name].z);
+      assert.ok(legs[0].by + 1e-9 >= REACTS + far / FIELDER_RUNS - 0.06, `${name} ran ${far} feet by ${legs[0].by}`);
+    }
     assert.ok(play.ends >= play.at);
-    assert.ok(play.bases >= 0 && play.bases <= 3);
   }
 });
 
-test('a runner takes about three and a half seconds to first, and a fielder on the way arrives on time', () => {
+test('a fielder on the way is where they should be, leg by leg', () => {
   assert.ok(runnerAt(1) > 3.3 && runnerAt(1) < 4.2);
   assert.ok(runnerAt(2) - runnerAt(1) === BASES / 17);
-  const from = POSITIONS.short;
-  const to = AROUND[2];
-  assert.deepEqual(onTheWay(from, to, 3, 0), { ...from, y: 0 });
-  assert.deepEqual(onTheWay(from, to, 3, REACTS), { ...from, y: 0 });
-  const there = onTheWay(from, to, 3, 3);
-  assert.ok(Math.abs(there.x - to.x) < 1e-9 && Math.abs(there.z - to.z) < 1e-9);
-  assert.deepEqual(onTheWay(from, to, 3, 9), there);
+  const stood = POSITIONS.short;
+  const legs = [{ to: AROUND[2], by: 3 }, { to: AROUND[1], from: 4, by: 6 }];
+  assert.deepEqual(onTheWay(stood, legs, 0), { ...stood, y: 0, moving: false });
+  assert.deepEqual(onTheWay(stood, legs, REACTS), { ...stood, y: 0, moving: false });
+  assert.equal(onTheWay(stood, legs, 1).moving, true);
+  const there = onTheWay(stood, legs, 3);
+  assert.ok(Math.abs(there.x - AROUND[2].x) < 1e-9 && Math.abs(there.z - AROUND[2].z) < 1e-9);
+  // Waiting there until the next leg starts, then half way along it, then there.
+  assert.deepEqual(onTheWay(stood, legs, 4), there);
+  const half = onTheWay(stood, legs, 5);
+  assert.ok(Math.abs(half.x - (AROUND[2].x + AROUND[1].x) / 2) < 1e-9 && half.moving);
+  assert.deepEqual(onTheWay(stood, legs, 9), { x: AROUND[1].x, y: 0, z: AROUND[1].z, moving: false });
 });

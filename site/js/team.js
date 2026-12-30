@@ -3,8 +3,7 @@
 // worked out in fielding.js. This shows it.
 
 import { MOUND } from './field.js';
-import { HOLDS, POSITIONS, onTheWay } from './fielding.js';
-import { AROUND } from './running.js';
+import { POSITIONS, onTheWay } from './fielding.js';
 
 // What the fielders who aren't a player of the arcade's look like: the same cap and shirt,
 // and a head of hair and a skin of their own.
@@ -30,13 +29,34 @@ const dressed = (look) => {
   };
 };
 
-// How long before the ball leaves their hand a fielder starts to throw, in seconds.
-const WINDS_UP = 0.28;
-// How high a thrown ball is let go, and how much it is lobbed for every foot it goes.
-const LET_GO_AT = 3.5;
+// A fielder does one of these at each moment of a play that is theirs: the ball into the
+// glove, or out of the hand. This is how long into each move its moment comes, and how long
+// the move lasts, in seconds, so it can be started early enough to meet the ball.
+const MOMENT = { scoop: 0.41, 'catch-high': 0.735, catch: 0.32, throw: 0.279 };
+const LASTS = { scoop: 0.82, 'catch-high': 1.05, catch: 0.64, throw: 0.62 };
+// How much a thrown ball is lobbed for every foot it goes.
 const LOBBED = 1 / 14;
+// How high a fielder with no hands to ask has the ball, in feet.
+const HELD_AT = 2;
 
-const standingAt = (name) => ({ x: POSITIONS[name].x, y: name === 'pitcher' ? MOUND.tall : 0, z: POSITIONS[name].z });
+// Anybody on the mound is up on it.
+const onTheGround = (spot) => {
+  const off = Math.hypot(spot.x, spot.z - MOUND.z) / (MOUND.wide / 2);
+  return { x: spot.x, y: MOUND.tall * Math.max(0, 1 - off), z: spot.z };
+};
+const standingAt = (name) => onTheGround(POSITIONS[name]);
+
+// The moments of a play that are each fielder's, in the order they come.
+function momentsOf(play) {
+  const moments = new Map();
+  const add = (name, at, move) => moments.set(name, [...(moments.get(name) ?? []), { at, move }]);
+  add(play.by, play.at, play.caught ? 'catch-high' : 'scoop');
+  for (const thrown of play.throws) {
+    add(thrown.by, thrown.leaves, 'throw');
+    add(thrown.takes, thrown.arrives, 'catch');
+  }
+  return moments;
+}
 
 export class Team {
   /** `field` is where their elements go, and `figureOf` makes a player with a body that moves. */
@@ -45,6 +65,8 @@ export class Team {
     this.field = field;
     this.figureOf = figureOf;
     this.players = new Map();
+    this.moments = new WeakMap();
+    this.letGo = new WeakMap();
   }
 
   /** Puts the fielders out. The pitcher is a player the game has already. */
@@ -104,85 +126,71 @@ export class Team {
     start(player.figure);
   }
 
-  // Moves a player to where they have got to, running that way, or stops them there.
-  goes(player, spot, moving) {
-    const across = spot.x - player.spot.x;
-    player.spot = spot;
-    this.scene.stand(player.element, spot);
-    if (!moving) return;
-    const way = across >= 0 ? 'right' : 'left';
-    this.does(player, `running ${way}`, (figure) => {
-      figure.facing?.(way);
-      void figure.play('run');
-    });
+  // Where a player's hand or glove is on the field.
+  reach(player, point) {
+    const at = player.figure.at?.(point);
+    return at ? this.scene.ofFigure(player.spot, at) : { ...player.spot, y: player.spot.y + HELD_AT };
   }
 
   /**
-   * Shows a play as it stands `seconds` after the ball was hit, and answers where the ball
-   * is once a fielder has it or has thrown it. Before that it is still in flight, and the
-   * answer is nothing.
+   * Shows a play as it stands `seconds` after the ball was hit: every fielder where they
+   * have got to, running, fielding, throwing or taking a throw. It answers where the ball
+   * is once one of them has it, in a glove, in a hand or on its way between two of them.
+   * Before that it is still in flight, and the answer is nothing.
    */
   show(play, seconds) {
-    const by = this.players.get(play.by);
-    if (!by) return undefined;
-    const got = seconds >= play.at;
-    const bag = play.to ? { ...AROUND[play.to], y: 0 } : undefined;
-    const carries = bag && play.takes === play.by;
-    const taker = bag && !carries ? this.players.get(play.takes) : undefined;
-    const lets = play.at + HOLDS;
-
-    if (!got) {
-      this.goes(by, onTheWay(standingAt(play.by), play.where, play.at, seconds), seconds > 0.2);
-    } else if (carries) {
-      // They have it, and take it to the base themselves.
-      const share = Math.min(1, (seconds - play.at) / Math.max(0.01, play.arrives - play.at));
-      const spot = { x: play.where.x + (bag.x - play.where.x) * share, y: 0, z: play.where.z + (bag.z - play.where.z) * share };
-      this.goes(by, spot, share < 1);
-      if (share >= 1) this.stops(by);
-    } else {
-      by.spot = { ...play.where, y: 0 };
-      this.scene.stand(by.element, by.spot);
-      if (bag && seconds >= lets - WINDS_UP) {
-        this.does(by, 'throwing', (figure) => {
+    if (!play.by) return undefined;
+    if (!this.moments.has(play)) this.moments.set(play, momentsOf(play));
+    for (const player of this.players.values()) {
+      const legs = play.legs[player.name];
+      const mine = this.moments.get(play).get(player.name) ?? [];
+      const nth = mine.findLastIndex((moment) => seconds >= moment.at - MOMENT[moment.move]);
+      const now = mine[nth];
+      const busy = Boolean(now) && seconds <= now.at - MOMENT[now.move] + LASTS[now.move];
+      const spot = legs ? onTheWay(standingAt(player.name), legs, seconds) : undefined;
+      if (spot) {
+        const across = spot.x - player.spot.x;
+        player.spot = onTheGround(spot);
+        this.scene.stand(player.element, player.spot);
+        if (spot.moving && !busy) {
+          const way = across >= 0 ? 'right' : 'left';
+          this.does(player, `running ${way}`, (figure) => {
+            figure.facing?.(way);
+            void figure.play('run');
+          });
+        }
+      }
+      if (busy) {
+        this.does(player, `moment ${nth}`, (figure) => {
           figure.facing?.('front');
-          void figure.play('throw', { next: 'idle' });
+          void figure.play(now.move, { next: 'idle' });
         });
-      } else {
-        this.does(by, 'fielding', (figure) => {
+      } else if (!spot?.moving && player.doing) {
+        this.does(player, 'stopped', (figure) => {
           figure.facing?.('front');
-          void figure.play(play.caught ? 'catch-high' : 'scoop');
+          void figure.play('idle');
         });
       }
     }
 
-    if (taker) {
-      const there = seconds >= play.arrives;
-      this.goes(taker, onTheWay(standingAt(play.takes), bag, play.arrives - 0.15, seconds), !there && seconds > 0.2);
-      if (there) {
-        this.does(taker, 'taking it', (figure) => {
-          figure.facing?.('front');
-          void figure.play('catch');
-        });
-      }
+    if (seconds < play.at) return undefined;
+    const thrown = play.throws.find((each) => seconds >= each.leaves && seconds < each.arrives);
+    if (thrown) {
+      // From the hand that let it go to the glove it is for, lobbed the further it goes.
+      if (!this.letGo.has(thrown)) this.letGo.set(thrown, this.reach(this.players.get(thrown.by), 'hand-throwing'));
+      const from = this.letGo.get(thrown);
+      const to = this.reach(this.players.get(thrown.takes), 'hand-glove');
+      const share = (seconds - thrown.leaves) / Math.max(0.01, thrown.arrives - thrown.leaves);
+      const far = Math.hypot(to.x - from.x, to.z - from.z);
+      return {
+        x: from.x + (to.x - from.x) * share,
+        y: from.y + (to.y - from.y) * share + far * LOBBED * 4 * share * (1 - share),
+        z: from.z + (to.z - from.z) * share,
+      };
     }
-
-    if (!got) return undefined;
-    const held = { x: by.spot.x, y: LET_GO_AT - 0.5, z: by.spot.z };
-    if (!bag || carries || seconds < lets) return held;
-    // On its way to the base, lobbed the further it has to go.
-    const share = Math.min(1, (seconds - lets) / Math.max(0.01, play.arrives - lets));
-    const far = Math.hypot(bag.x - play.where.x, bag.z - play.where.z);
-    return {
-      x: play.where.x + (bag.x - play.where.x) * share,
-      y: LET_GO_AT + far * LOBBED * 4 * share * (1 - share),
-      z: play.where.z + (bag.z - play.where.z) * share,
-    };
-  }
-
-  stops(player) {
-    this.does(player, 'stopped', (figure) => {
-      figure.facing?.('front');
-      void figure.play('idle');
-    });
+    // In the glove of whoever has it, until they start to throw it: then in their hand.
+    const has = this.players.get(play.throws.findLast((each) => seconds >= each.arrives)?.takes ?? play.by);
+    const next = play.throws.find((each) => each.by === has.name && each.leaves > seconds);
+    return this.reach(has, next && seconds >= next.leaves - MOMENT.throw ? 'hand-throwing' : 'hand-glove');
   }
 }

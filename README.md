@@ -6,10 +6,10 @@ play.
 
 **An inning.** A team is in the field and plays by itself. The pitcher throws strikes
 wherever they like, three strikes is an out, and a ball that is hit is a play: a fly ball
-somebody can get under is caught, a ground ball is picked up and thrown to the base ahead
-of the runner, and the batter is out, or safe at first, or on second with a double. Whoever
-is on base moves up with every hit and scores at home. Three outs and the inning is over,
-and it says how many runs came in.
+somebody can get under is caught, and a ground ball is picked up and thrown to a base. A
+runner who has to run can be forced out, two can go on one ball, and whoever isn't out
+takes the bases they can. Three outs and the inning is over, and it says how many runs
+came in.
 
 **Batting practice.** A bucket of balls and nobody in the field. Every pitch comes to one
 of the parts of the strike zone the batter has picked, and each ball is called by where it
@@ -40,20 +40,41 @@ There are eight of them: the pitcher, who is one of the other players in the arc
 infielders and three outfielders. There is no catcher, and the pitcher covers home. The
 play is worked out the moment the ball leaves the bat, in `site/js/fielding.js`:
 
-- Whoever can be under a ball in the air soonest catches it, if they can be there before
-  it comes down.
+- Whoever can be under a ball in the air soonest catches it, if they can be there as it
+  comes down.
 - Otherwise the first one who can be where the ball is picks it up, or the nearest goes
   and gets it when it has stopped.
-- It is thrown to the base ahead of the runner, to someone who has had time to get there,
-  or carried there when that is quicker.
-- The batter has to run to first, and is out if the ball is there first. After that they
-  only go on when they are sure of it.
+- **Every base is covered.** The first and third basemen take their own. On a ball to the
+  left side the second baseman takes second, and on one to the right the shortstop does.
+  With the ball in the outfield, the middle infielder on that side goes out to be the
+  cutoff. The pitcher goes home when anybody might, and the third baseman does when the
+  pitcher has the ball.
+- **A runner who has to run can be forced.** The fielders take the most outs there are,
+  each one behind the last: second and then first, or a base stepped on and a throw. With
+  as many outs either way they get the runner furthest round. After an out they throw on
+  for another if it could be close, whether or not it is in time. With two out they take
+  the one.
+- **A runner who doesn't have to run** goes when they are sure of the next base, and has
+  to be tagged, which takes a moment longer than a force. One on second goes on a ground
+  ball hit behind them. On a fly that is caught they wait on the base, and go after the
+  catch if the throw can't beat them, so a deep one scores the runner from third.
+- **With nobody to be had**, everybody takes what bases they are sure of, never past the
+  runner ahead, and the ball comes in ahead of whoever is furthest round. Nobody throws
+  further than 130 feet: a longer one goes by way of the cutoff.
+- Nothing scores on a play that makes the third out with a catch or a force.
 
-They run 14 feet a second to a runner's 17, take a moment to react and nearly a second to
-get rid of the ball, and throw 52 feet a second, and the outfielders play in, the way
-children do. Those numbers decide how many balls are hits. As they are, a batter with
-loose timing scores about two runs an inning and one with good timing about four, and a
-ball over an outfielder's head is a double.
+A fielder who has the ball has it in the glove, moves it to the hand to throw, and lets it
+go from there: `figure.at('hand-glove')` and `figure.at('hand-throwing')` say where those
+are.
+
+They run 14 feet a second to a runner's 17, take half a second to react and nearly a
+second to get rid of the ball, an outfielder a little longer, and throw 52 feet a second.
+The outfielders play in, the way children do. Those numbers decide how many balls are
+hits, and a small change in any of them is a big change in the score: a tenth of a second
+quicker to react takes a third off the runs. As they are, a batter with loose timing
+scores about two runs an inning and one with good timing about five. A fielder can have
+`runs`, `throws` and `reacts` of their own and a runner a `speed`, which is where players
+who are quicker or have a better arm will come in.
 
 A ball comes down as a ball does: it bounces less the steeper it fell, skims on when it
 came in low, rolls to a stop, and comes back off the fence when it doesn't clear it.
@@ -115,10 +136,10 @@ reuses one and a new release reaches everyone the next time they open the game.
 | `site/js/contact.js`  | A swing: whether the bat meets the ball, and how the ball leaves it    |
 | `site/js/flight.js`   | Where a hit goes, and what it is called                                |
 | `site/js/camera.js`   | The camera behind the plate, and the one that follows a hit            |
-| `site/js/running.js`  | The bases, where a runner is, and how far a hit lets them go           |
-| `site/js/fielding.js` | The fielders: who gets to a ball, and whether the runner beats it      |
+| `site/js/running.js`  | The bases, and where a runner on the way round them is                 |
+| `site/js/fielding.js` | The fielders: who gets to a ball, each throw, and how far everyone gets |
 | `site/js/inning.js`   | Strikes, outs, who is on base and the runs                             |
-| `site/js/team.js`     | The fielders on the picture, as a play happens                         |
+| `site/js/team.js`     | The fielders on the picture as a play happens, and the ball they hold  |
 | `site/js/bucket.js`   | What a bucket counts, and the words for each pitch                     |
 | `site/js/kept.js`     | A player's choices, and the rules a grown-up set                       |
 | `site/js/scene.js`    | Everything that is drawn, through any camera: field, players, ball, map |

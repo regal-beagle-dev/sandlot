@@ -9,13 +9,13 @@
 import { bestWith, called, counted, empty, fresh } from './bucket.js';
 import { BEHIND_THE_PLATE, following, turned } from './camera.js';
 import { OUT_FRONT, inTheBox, swung, usualSpot } from './contact.js';
-import { BACKSTOP, BASES, MOUND, ofFigure, onTheGround } from './field.js';
-import { played } from './fielding.js';
+import { BACKSTOP, MOUND, ofFigure, onTheGround } from './field.js';
+import { alone, played } from './fielding.js';
 import { flown } from './flight.js';
 import { OUTS, STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
 import { choicesFrom, keepSound, rulesFrom, soundOn } from './kept.js';
 import { PARTS, SPEEDS, aimedAt, arrivesAt, partPicked, thrown } from './pitch.js';
-import { AROUND, RUNS, basesFor, ranTo } from './running.js';
+import { AROUND, ranTo } from './running.js';
 import { Scene } from './scene.js';
 import { Sounds } from './sounds.js';
 import { standIn } from './standin.js';
@@ -61,6 +61,8 @@ const team = new Team(scene, find('.fielders'), figureOf);
 let player;
 let batter;
 let pitcher;
+// The batter as somebody who runs the bases, like the ones already on them.
+let atBat;
 let choices = choicesFrom(undefined, stances);
 let rules = rulesFrom(undefined);
 let spot = usualSpot(choices.hand);
@@ -115,8 +117,8 @@ const onBase = () => inning.on.flatMap((is, base) => (is ? [AROUND[base + 1]] : 
 
 // Whoever is on base is the batter again, as many times over as there are runners.
 const onTheBases = [];
-function standOnBase(spots) {
-  while (onTheBases.length < spots.length) {
+function onBaseNumber(nth) {
+  while (onTheBases.length <= nth) {
     const figure = figureOf(player);
     const element = document.createElement('div');
     element.className = 'fielder';
@@ -124,19 +126,31 @@ function standOnBase(spots) {
     find('.fielders').append(element);
     onTheBases.push({ figure, element, doing: '' });
   }
-  onTheBases.forEach((runner, nth) => {
-    const where = spots[nth];
-    runner.element.hidden = !where;
-    if (!where) return;
-    const moving = runner.spot && Math.hypot(where.x - runner.spot.x, where.z - runner.spot.z) > 0.01;
-    const doing = moving ? (where.x >= runner.spot.x ? 'right' : 'left') : 'waiting';
-    runner.spot = where;
-    scene.stand(runner.element, where);
-    if (doing === runner.doing) return;
-    runner.doing = doing;
-    runner.figure.facing?.(moving ? doing : 'front');
-    void runner.figure.play(moving ? 'run' : 'idle');
-  });
+  return onTheBases[nth];
+}
+
+// What a runner looks like doing each thing a runner does.
+const RUNNER_DOES = {
+  right: (figure) => void figure.play('run'),
+  left: (figure) => void figure.play('run'),
+  waiting: (figure) => void figure.play('idle'),
+  out: (figure) => void figure.play('slump', { next: 'idle' }),
+  home: (figure) => void figure.play('fist-pump', { next: 'idle' }),
+};
+
+// Puts a runner on a spot of the field, doing what they are doing there.
+function put(runner, where, doing) {
+  runner.element.hidden = false;
+  scene.stand(runner.element, where);
+  if (doing === runner.doing) return;
+  runner.doing = doing;
+  runner.figure.facing?.(doing === 'right' || doing === 'left' ? doing : 'front');
+  RUNNER_DOES[doing](runner.figure);
+}
+
+function standOnBase(spots) {
+  spots.forEach((where, nth) => put(onBaseNumber(nth), where, 'waiting'));
+  for (const spare of onTheBases.slice(spots.length)) spare.element.hidden = true;
 }
 
 function clearTheBases() {
@@ -155,6 +169,7 @@ function cast(others) {
   team.leave();
   clearTheBases();
   batter = figureOf(player);
+  atBat = { figure: batter, element: find('.batter'), doing: '' };
   // A brother or a sister pitches, when there is one.
   pitcher = figureOf(others[Math.floor(Math.random() * others.length)]);
   find('.batter').replaceChildren(batter.element);
@@ -168,6 +183,7 @@ function cast(others) {
 function stand(where = usualSpot(choices.hand)) {
   spot = inTheBox(where, choices.hand);
   main.dataset.side = choices.hand === 'left' ? 'left' : 'right';
+  atBat.doing = '';
   batter.facing?.('away');
   batter.hold('bat');
   void batter.play('bat', { stance: choices.stance, hand: choices.hand });
@@ -219,7 +235,7 @@ function backBehindThePlate() {
   if (team.out) team.home();
   scene.gloves(team.out ? team.spots : []);
   scene.runners(mode === 'inning' ? onBase() : []);
-  for (const runner of onTheBases) runner.spot = undefined;
+  for (const runner of onTheBases) runner.doing = '';
   standOnBase(mode === 'inning' ? onBase() : []);
   say('', '');
 }
@@ -347,49 +363,48 @@ function meet(thrownThen) {
     sounds.play('whiff');
     return;
   }
-  pitch = undefined;
-  const flight = flown({ x: ball.x, y: ball.y, z: line }, result.velocity);
-  // With a team in the field the play is theirs. In practice a fair ball is a single.
-  const play = team.out ? played(flight) : { bases: basesFor(flight.kind), foul: flight.kind === 'foul', ends: flight.lasts };
-  // A batter runs to first whatever comes of it, unless it is foul.
-  const runs = play.foul ? 0 : Math.max(1, play.bases);
-  hit = { flight, play, runs, since: performance.now(), timing: result.timing, ran: 0, heading: '', leads: [...inning.on] };
-  sounds.play(play.foul ? 'foul' : 'crack');
-  say('', capital(result.timing));
-  main.dataset.view = 'field';
-  if (runs > 0) {
-    batter.hold(null);
-    void batter.play('run');
-  }
+  putInPlay({ x: ball.x, y: ball.y, z: line }, result.velocity, result.timing);
 }
 
-// The batter on their way round the bases, with whoever was on ahead of them, in the
-// picture and on the map. Answers where the batter is.
-function runOn(seconds, since) {
-  if (hit.runs === 0) return undefined;
-  // Caught, the batter has nowhere to go.
-  const caught = hit.play.out === 'caught' && since >= hit.play.at;
-  if (!hit.home && !caught) hit.ran += RUNS * seconds;
-  const { spot: where, heading, there } = ranTo(hit.ran, hit.runs, spot);
-  if (heading !== hit.heading && !caught) {
-    hit.heading = heading;
-    batter.facing?.(heading);
+// A ball leaves the bat. With a team in the field the play is theirs, worked out now and
+// shown as it happens. In practice a fair ball is a single.
+function putInPlay(from, velocity, timing) {
+  pitch = undefined;
+  const flight = flown(from, velocity);
+  const play = team.out ? played(flight, { on: inning.on, outs: inning.outs }) : alone(flight);
+  hit = { flight, play, since: performance.now(), timing };
+  sounds.play(play.foul ? 'foul' : 'crack');
+  say('', capital(timing));
+  main.dataset.view = 'field';
+  if (play.runners.length > 0) batter.hold(null);
+}
+
+// Everybody who is running the bases, the batter and whoever was on ahead of them, in the
+// picture and on the map, `since` the ball was hit. Answers where the batter is.
+function runOn(since) {
+  const { runners } = hit.play;
+  const wereOn = runners.filter((runner) => runner.from > 0).sort((a, b) => a.from - b.from);
+  const shown = [];
+  let batterAt;
+  for (const runner of runners) {
+    const mine = runner.from === 0;
+    const ran = Math.max(0, Math.min(since, runner.stops ?? since) - runner.sets) * runner.speed;
+    const { spot: where, heading, there } = ranTo(ran, runner.to - runner.from, spot, runner.from);
+    const isOut = runner.out && since >= runner.out.when;
+    // A batter is off as the ball is hit. A runner waits on their base until they go.
+    const stopped = runner.stops !== undefined && since >= runner.stops;
+    const going = runner.to > runner.from && !there && !stopped && (mine || since >= runner.sets);
+    const doing = going ? heading : isOut ? 'out' : there && runner.to === 4 && mine ? 'home' : 'waiting';
+    const body = mine ? atBat : onBaseNumber(wereOn.indexOf(runner));
+    put(body, where, doing);
+    // Whoever has scored is off the field, and so is whoever is out, on the map.
+    const scored = there && runner.to === 4;
+    if (scored && !mine) body.element.hidden = true;
+    if (!isOut && !scored) shown.push(where);
+    if (mine) batterAt = where;
   }
-  scene.stand(find('.batter'), where);
-  // The ones ahead go as far as the batter does, when the batter gets on.
-  const moves = hit.play.out ? 0 : Math.min(hit.ran, hit.play.bases * BASES);
-  const ahead = hit.leads.flatMap((is, base) => {
-    const far = (base + 1) * BASES + moves;
-    return is && far < 4 * BASES ? [ranTo(far, 4).spot] : [];
-  });
-  scene.runners(caught || (hit.play.out === 'thrown' && hit.called) ? ahead : [where, ...ahead]);
-  standOnBase(ahead);
-  if ((there || caught) && !hit.home) {
-    hit.home = true;
-    batter.facing?.('front');
-    void batter.play(hit.runs === 4 ? 'fist-pump' : 'idle', { next: 'idle' });
-  }
-  return where;
+  scene.runners(shown);
+  return batterAt;
 }
 
 // A pitch nobody hit: a strike, or one more ball out of the bucket.
@@ -419,10 +434,10 @@ function countHit() {
     inning = after(inning, { what: 'foul' });
     say('Foul ball', inning.strikes === STRIKES_OUT - 1 ? `Strike ${inning.strikes}` : capital(timing));
   } else {
-    inning = after(inning, play.out ? { what: 'out' } : { what: 'hit', bases: play.bases, far: flight.far });
+    inning = after(inning, { what: 'play', ...play, far: flight.far });
     const { call, says } = calledOut(play, flight.far);
-    say(call, says, homer);
-    if (!homer) sounds.play(play.out ? 'out' : 'safe');
+    say(call, says, homer || play.outs > 1);
+    if (!homer) sounds.play(play.outs > 0 ? 'out' : 'safe');
   }
   if (homer) {
     sounds.play('homer');
@@ -436,7 +451,7 @@ async function goOn(pause) {
   const mine = go;
   await wait(pause);
   if (mine !== go) return;
-  const ran = hit?.runs > 0;
+  const ran = hit?.play.runners.length > 0;
   backBehindThePlate();
   if (ran) stand(spot);
   if (mode === 'inning' ? over(inning) : empty(tally)) finish();
@@ -485,9 +500,8 @@ function inPlay(now, seconds) {
   const since = (now - hit.since) / 1000;
   const { flight, play } = hit;
   // Once a fielder has it the ball is theirs. Until then it is where its flight has it.
-  const fielded = play.by ? team.show(play, since) : undefined;
-  const ball = fielded ?? flight.at(play.caught ? Math.min(since, play.at) : since);
-  const runner = runOn(seconds, since);
+  const ball = (play.by ? team.show(play, since) : undefined) ?? flight.at(since);
+  const runner = runOn(since);
   // The camera stays on the ball, and on a ball over the fence goes back for the batter.
   const gone = flight.kind === 'homer' && since >= flight.lasts && runner;
   camera = turned(camera, gone ? following(runner, ROUND_A_RUNNER) : following(ball), seconds);
@@ -496,13 +510,12 @@ function inPlay(now, seconds) {
   scene.track(flight, Math.min(since, play.by ? play.at : flight.lasts));
   if (team.out) scene.gloves(team.spots);
 
-  const down = since >= (play.by ? play.ends : flight.lasts);
-  if (down && !hit.called) {
+  if (since >= play.calls && !hit.called) {
     hit.called = true;
     countHit();
   }
-  // The play is over when it has been called and the batter is where they were going.
-  if (hit.called && (hit.runs === 0 || hit.home) && !hit.over) {
+  // The play is over when it has been called and everybody is where they were going.
+  if (hit.called && since >= play.ends && !hit.over) {
     hit.over = true;
     void goOn(flight.kind === 'homer' ? AFTER_A_HOMER_MS : BETWEEN_MS);
   }
