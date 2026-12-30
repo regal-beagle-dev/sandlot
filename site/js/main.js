@@ -66,6 +66,11 @@ let batter;
 let pitcher;
 // The batter as somebody who runs the bases, like the ones already on them.
 let atBat;
+// The batting order: the player first, then the rest of the family but whoever is
+// pitching. `up` is whose turn it is, and `turnOver` says it has just ended.
+let lineup = [];
+let up = 0;
+let turnOver = false;
 let choices = choicesFrom(undefined, stances);
 let rules = rulesFrom(undefined);
 let spot = usualSpot(choices.hand);
@@ -123,18 +128,23 @@ function count(sofar = { outs: 0, runs: 0 }) {
 // Who is on base, as spots on the field.
 const onBase = () => inning.on.flatMap((is, base) => (is ? [field.around[base + 1]] : []));
 
-// Whoever is on base is the batter again, as many times over as there are runners.
+// Whoever is on base stands there as themselves: a figure of their own for every base they
+// are on. In a short batting order somebody can be on base when their turn comes round
+// again, the way a ghost runner holds a base in the back yard.
 const onTheBases = [];
-function onBaseNumber(nth) {
-  while (onTheBases.length <= nth) {
-    const figure = figureOf(player);
+function bodyOf(who, used) {
+  let body = onTheBases.find((each) => each.who === who && !used.has(each));
+  if (!body) {
+    const figure = figureOf(who.who);
     const element = document.createElement('div');
     element.className = 'fielder';
     element.append(figure.element);
     find('.fielders').append(element);
-    onTheBases.push({ figure, element, doing: '' });
+    body = { who, figure, element, doing: '' };
+    onTheBases.push(body);
   }
-  return onTheBases[nth];
+  used.add(body);
+  return body;
 }
 
 // What a runner looks like doing each thing a runner does.
@@ -159,10 +169,22 @@ function put(runner, where, doing) {
   RUNNER_DOES[doing](runner.figure);
 }
 
-function standOnBase(spots) {
-  spots.forEach((where, nth) => put(onBaseNumber(nth), where, 'waiting'));
-  for (const spare of onTheBases.slice(spots.length)) spare.element.hidden = true;
+// Shows everybody who is on the bases, each `who` they are, `where` they are and what they
+// are `doing`. Whoever has nowhere to be, or isn't in the list, isn't shown.
+function showOnBase(runners) {
+  const used = new Set();
+  for (const { who, where, doing } of runners) {
+    const body = bodyOf(who, used);
+    // The one who is also up to bat is only holding the base.
+    body.element.style.opacity = who === lineup[up] ? '0.55' : '';
+    if (where) put(body, where, doing);
+    else body.element.hidden = true;
+  }
+  for (const body of onTheBases) if (!used.has(body)) body.element.hidden = true;
 }
+
+const standOnBase = () =>
+  showOnBase(mode === 'inning' ? inning.on.flatMap((who, base) => (who ? [{ who, where: field.around[base + 1], doing: 'waiting' }] : [])) : []);
 
 function clearTheBases() {
   for (const { figure, element } of onTheBases.splice(0)) {
@@ -183,29 +205,43 @@ function goTo(park) {
 }
 
 function cast(others) {
-  batter?.stop();
+  for (const each of lineup) each.figure.stop();
   pitcher?.stop();
   team.leave();
   clearTheBases();
-  batter = figureOf(player);
-  atBat = { figure: batter, element: find('.batter'), doing: '' };
-  // A brother or a sister pitches, when there is one.
-  pitcher = figureOf(others[Math.floor(Math.random() * others.length)]);
-  find('.batter').replaceChildren(batter.element);
+  // A brother or a sister pitches, when there is one, and the rest bat after the player.
+  const throws = others[Math.floor(Math.random() * others.length)];
+  pitcher = figureOf(throws);
+  lineup = [player, ...others.filter((each) => each !== throws)].map((who) => ({ who, figure: figureOf(who) }));
+  comeUp(0);
   find('.pitcher').replaceChildren(pitcher.element);
   pitcher.glove?.(true);
   void pitcher.play('idle');
   scene.stand(find('.pitcher'), onTheMound());
 }
 
+// Brings somebody in the batting order up to bat.
+function comeUp(nth) {
+  up = nth;
+  batter = lineup[up].figure;
+  atBat = { figure: batter, element: find('.batter'), doing: '' };
+  find('.batter').replaceChildren(batter.element);
+}
+
+// How whoever is up bats: the player the way they chose, and each of the others right
+// handed, in a stance of their own.
+const batsAs = () =>
+  up === 0 ? { hand: choices.hand, stance: choices.stance } : { hand: 'right', stance: stances[(up * 3) % stances.length] ?? 'classic' };
+
 // Stands the batter in their box, the way they like to stand.
-function stand(where = usualSpot(choices.hand)) {
-  spot = inTheBox(where, choices.hand);
-  main.dataset.side = choices.hand === 'left' ? 'left' : 'right';
+function stand(where) {
+  const { hand, stance } = batsAs();
+  spot = inTheBox(where ?? usualSpot(hand), hand);
+  main.dataset.side = hand === 'left' ? 'left' : 'right';
   atBat.doing = '';
   batter.facing?.('away');
   batter.hold('bat');
-  void batter.play('bat', { stance: choices.stance, hand: choices.hand });
+  void batter.play('bat', { stance, hand });
   scene.stand(find('.batter'), spot);
 }
 
@@ -278,7 +314,7 @@ function backBehindThePlate() {
   scene.gloves(team.out ? team.spots : []);
   scene.runners(mode === 'inning' ? onBase() : []);
   for (const runner of onTheBases) runner.doing = '';
-  standOnBase(mode === 'inning' ? onBase() : []);
+  standOnBase();
   say('', '');
 }
 
@@ -322,6 +358,7 @@ async function enter(who, players = []) {
 
 function getReady() {
   team.leave();
+  comeUp(0);
   mode = 'practice';
   main.dataset.mode = mode;
   tally = fresh(rules.balls);
@@ -339,6 +376,9 @@ function playBall(as) {
   main.dataset.mode = mode;
   tally = fresh(rules.balls);
   inning = begun();
+  turnOver = false;
+  comeUp(0);
+  stand();
   if (mode === 'inning') team.takeTheField(pitcher, find('.pitcher'), field);
   else team.leave();
   // In an inning the pitcher throws where they like. In practice the batter says.
@@ -400,7 +440,7 @@ function meet(thrownThen) {
   const line = spot.z + OUT_FRONT;
   const crosses = arrivesAt(from, to, takes, line);
   const ball = pitch.at(crosses);
-  const result = swung({ early: swungAt + CONTACT_MS - (since + crosses), ball, batter: spot, hand: choices.hand, takes });
+  const result = swung({ early: swungAt + CONTACT_MS - (since + crosses), ball, batter: spot, hand: batsAs().hand, takes });
   if (result.kind === 'missed') {
     pitch.missed = result;
     sounds.play('whiff');
@@ -416,7 +456,7 @@ function putInPlay(from, velocity, timing) {
   // A ball is as lively as the place it is hit in: a yard's doesn't carry like a ball field's.
   const off = { x: velocity.x * field.lively, y: velocity.y * field.lively, z: velocity.z * field.lively };
   const flight = flown(from, off, field);
-  const play = team.out ? played(flight, { on: inning.on, outs: inning.outs, field }) : alone(flight, { field });
+  const play = team.out ? played(flight, { on: inning.on, outs: inning.outs, field, who: lineup[up] }) : alone(flight, { field });
   hit = { flight, play, since: performance.now(), timing, outs: 0, runs: 0, pops: 0 };
   sounds.play(play.foul ? 'foul' : 'crack');
   say('', capital(timing));
@@ -428,7 +468,7 @@ function putInPlay(from, velocity, timing) {
 // picture and on the map, `since` the ball was hit. Answers where the batter is.
 function runOn(since) {
   const { runners } = hit.play;
-  const wereOn = runners.filter((runner) => runner.from > 0).sort((a, b) => a.from - b.from);
+  const onBases = [];
   const shown = [];
   let batterAt;
   for (const runner of runners) {
@@ -443,14 +483,14 @@ function runOn(since) {
     const left = ((runner.to - runner.from) * field.bases - ran) / runner.speed;
     const moving = going && runner.slides && left < SLIDES_FOR ? `slide-${heading}` : heading;
     const doing = going ? moving : isOut ? 'out' : there && runner.to === 4 && mine ? 'home' : 'waiting';
-    const body = mine ? atBat : onBaseNumber(wereOn.indexOf(runner));
-    put(body, where, doing);
     // Whoever has scored is off the field, and so is whoever is out, on the map.
     const scored = there && runner.to === 4;
-    if (scored && !mine) body.element.hidden = true;
+    if (mine) put(atBat, where, doing);
+    else onBases.push({ from: runner.from, who: runner.who, where: scored ? undefined : where, doing });
     if (!isOut && !scored) shown.push(where);
     if (mine) batterAt = where;
   }
+  showOnBase(onBases.sort((a, b) => a.from - b.from));
   scene.runners(shown);
   return batterAt;
 }
@@ -466,6 +506,7 @@ function countStrike(result) {
   const before = inning;
   inning = after(inning, { what: result.outcome });
   const struckOut = inning.outs > before.outs;
+  turnOver = struckOut;
   say(struckOut ? 'Strike three!' : `Strike ${inning.strikes}`, struckOut ? 'You’re out' : result.outcome === 'missed' ? (result.why === 'reach' ? 'Out of reach. Stand closer' : `Too ${result.why}`) : 'Tap to swing');
 }
 
@@ -483,6 +524,7 @@ function countHit() {
     say('Foul ball', inning.strikes === STRIKES_OUT - 1 ? `Strike ${inning.strikes}` : capital(timing));
   } else {
     inning = after(inning, { what: 'play', ...play, far: flight.far });
+    turnOver = true;
     const { call, says } = calledOut(play, flight.far);
     say(call, says, homer || play.outs > 1);
     // An out has been heard already, when it was made.
@@ -501,9 +543,18 @@ async function goOn(pause) {
   await wait(pause);
   if (mine !== go) return;
   const ran = hit?.play.runners.length > 0;
+  const done = mode === 'inning' ? over(inning) : empty(tally);
+  // A turn at bat that has ended brings up whoever is next, before the bases are shown.
+  const next = turnOver && !done && lineup.length > 1;
+  if (next) comeUp((up + 1) % lineup.length);
+  turnOver = false;
   backBehindThePlate();
-  if (ran) stand(spot);
-  if (mode === 'inning' ? over(inning) : empty(tally)) finish();
+  if (next) {
+    stand();
+    const name = lineup[up].who?.nickname;
+    if (name) say('', `${name} is up`);
+  } else if (ran) stand(spot);
+  if (done) finish();
   else void throwOne(mine);
 }
 
@@ -633,7 +684,7 @@ function letGo() {
 }
 
 function move(where) {
-  spot = inTheBox(where, choices.hand);
+  spot = inTheBox(where, batsAs().hand);
   scene.stand(find('.batter'), spot);
 }
 

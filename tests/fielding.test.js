@@ -210,6 +210,25 @@ test('a faster runner and a weaker arm make an out into a hit', () => {
   assert.equal(played(grounder, { fielders: weak }).bases, 1);
 });
 
+test('whoever was on base, and whoever batted, is who is on base afterward', () => {
+  const [ann, bo, cy] = [{ name: 'Ann' }, { name: 'Bo' }, { name: 'Cy', speed: 24 }];
+  // A single to right with Ann on first and Cy on third: Cy scores and Ann moves up.
+  const play = played(hit(88, 14, 24), { on: [ann, false, cy], who: bo });
+  assert.equal(play.bases, 1);
+  assert.equal(play.on[0], bo);
+  assert.ok(play.on.includes(ann));
+  assert.ok(!play.on.includes(cy));
+  assert.equal(from(play, 3).who, cy);
+  // A runner with a speed of their own runs at it.
+  assert.equal(from(play, 3).speed, 24);
+  assert.equal(from(play, 1).speed, 17);
+  // Forced at second, Ann is gone and Bo is on first.
+  const forced = played(hit(62, -3, -15), { on: [ann, false, false], who: bo });
+  assert.deepEqual(forced.on, [bo, false, false]);
+  // With nobody said, a runner is just somebody.
+  assert.deepEqual(played(hit(88, 14, 24)).on.filter(Boolean), [true]);
+});
+
 test('a fielder dives for a ball at full stretch, and a runner slides when it is close', () => {
   // A soft liner past third with a runner on first: the third baseman lays out for it, and
   // the throw and the runner get to second together.

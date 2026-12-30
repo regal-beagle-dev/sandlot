@@ -11,6 +11,13 @@ runner who has to run can be forced out, two can go on one ball, and whoever isn
 takes the bases they can. Three outs and the inning is over, and it says how many runs
 came in.
 
+**The family bats in order.** In an inning the player bats first, and then everybody else
+in the arcade takes a turn, but the one who is pitching. The player swings for all of
+them. Whoever gets on base stands there as themselves, so a grown-up on second is a head
+taller than the kid on first. In a short order somebody can still be on base when their
+turn comes round: they come in to bat, and a faint one of them holds the base, as a ghost
+runner does in the back yard.
+
 **Batting practice.** A bucket of balls and nobody in the field. Every pitch comes to one
 of the parts of the strike zone the batter has picked, and each ball is called by where it
 went: a ground ball, a line drive, a fly ball, a home run over the fence, a foul, or a
@@ -140,7 +147,8 @@ tells every game to:
 - **The batter is the player's own avatar, with a body that moves**, from `jamma.figure`:
   seen from behind, holding the arcade's bat, standing in the stance they picked, and
   swinging. **The pitcher is one of the other players**, a brother or a sister, who winds
-  up and throws. The ball leaves from where `figure.at('hand-throwing')` says the hand is.
+  up and throws. **The rest are the batting order** after the player, each right handed
+  and in a stance of their own, and each is announced as they come up. The ball leaves from where `figure.at('hand-throwing')` says the hand is.
   A home run gets a fist pump from the batter and a slump from the pitcher, and nothing
   else gets a fuss.
 - **The fielders are the arcade's players too**: `jamma.figure` with nobody to draw, in a
