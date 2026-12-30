@@ -293,6 +293,20 @@ test('a throw can be in the dirt or wide, and a wide one lets the runner off', (
   assert.equal(played(routine, { chance: () => 0, fielders: sure }).out, 'thrown');
 });
 
+test('a throw on a tight play is marked, for whoever takes it to stretch for', () => {
+  // A ground ball to short the batter only just loses to: the first baseman stretches.
+  const close = played(hit(70, -3, -15));
+  assert.equal(close.out, 'thrown');
+  const [toFirst] = close.throws;
+  assert.ok(from(close, 0).sets + 60 / 17 - toFirst.arrives < 0.35);
+  assert.equal(toFirst.tight, true);
+  // One hit hard is there in plenty of time, and is just caught.
+  assert.equal(played(hit(100, -3, -15)).throws[0].tight, undefined);
+  // With a runner forced at second by a mile, that throw isn't either.
+  const [toSecond] = played(hit(62, -3, -15), { on: FIRST }).throws;
+  assert.equal(toSecond.tight, undefined);
+});
+
 test('whoever was on base, and whoever batted, is who is on base afterward', () => {
   const [ann, bo, cy] = [{ name: 'Ann' }, { name: 'Bo' }, { name: 'Cy', speed: 24 }];
   // A single to right with Ann on first and Cy on third: Cy scores and Ann moves up.

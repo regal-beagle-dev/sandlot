@@ -32,32 +32,38 @@ const dressed = (look) => {
 // A fielder does one of these at each moment of a play that is theirs: the ball into the
 // glove, or out of the hand. This is how long into each move its moment comes, and how long
 // the move lasts, in seconds, so it can be started early enough to meet the ball.
-const MOMENT = { scoop: 0.41, 'catch-high': 0.735, catch: 0.32, throw: 0.279, dive: 0.45 };
-const LASTS = { scoop: 0.82, 'catch-high': 1.05, catch: 0.64, throw: 0.62, dive: 0.9 };
+const MOMENT = { scoop: 0.41, 'catch-high': 0.735, catch: 0.32, throw: 0.279, dive: 0.45, reach: 0.35 };
+const LASTS = { scoop: 0.82, 'catch-high': 1.05, catch: 0.64, throw: 0.62, dive: 0.9, reach: 0.78 };
 // How much a thrown ball is lobbed for every foot it goes.
 const LOBBED = 1 / 14;
 // How high a fielder with no hands to ask has the ball, in feet.
 const HELD_AT = 2;
 
-// The moments of a play that are each fielder's, in the order they come.
-function momentsOf(play) {
+// The moments of a play that are each fielder's, in the order they come. A throw on a tight
+// play is taken at full stretch, by a figure that `knows` how.
+function momentsOf(play, knows) {
   const moments = new Map();
-  const add = (name, at, move) => moments.set(name, [...(moments.get(name) ?? []), { at, move }]);
+  const add = (name, at, move, from) => moments.set(name, [...(moments.get(name) ?? []), { at, move, from }]);
   add(play.by, play.at, play.dived ? 'dive' : play.caught ? 'catch-high' : 'scoop');
   for (const thrown of play.throws) {
     add(thrown.by, thrown.leaves, 'throw');
     // One in the dirt is dug out.
-    add(thrown.takes, thrown.arrives, thrown.low ? 'scoop' : 'catch');
+    const stretched = thrown.tight && !thrown.wide && knows.includes('reach');
+    add(thrown.takes, thrown.arrives, thrown.low ? 'scoop' : stretched ? 'reach' : 'catch', thrown.from);
   }
   return moments;
 }
 
 export class Team {
-  /** `field` is where their elements go, and `figureOf` makes a player with a body that moves. */
-  constructor(scene, field, figureOf) {
+  /**
+   * `field` is where their elements go, `figureOf` makes a player with a body that moves,
+   * and `knows` is the moves such a body has.
+   */
+  constructor(scene, field, figureOf, knows = []) {
     this.scene = scene;
     this.field = field;
     this.figureOf = figureOf;
+    this.knows = knows;
     this.players = new Map();
     this.moments = new WeakMap();
     this.letGo = new WeakMap();
@@ -150,7 +156,7 @@ export class Team {
    */
   show(play, seconds) {
     if (!play.by) return undefined;
-    if (!this.moments.has(play)) this.moments.set(play, momentsOf(play));
+    if (!this.moments.has(play)) this.moments.set(play, momentsOf(play, this.knows));
     for (const player of this.players.values()) {
       const legs = play.legs[player.name];
       const mine = this.moments.get(play).get(player.name) ?? [];
@@ -174,8 +180,9 @@ export class Team {
       if (busy) {
         this.does(player, `moment ${nth}`, (figure) => {
           figure.facing?.('front');
-          // A dive is the way they were running.
-          void figure.play(now.move, { next: 'idle', ...(now.move === 'dive' && player.heading ? { to: player.heading } : {}) });
+          // A dive is the way they were running, and a reach is toward where the throw is from.
+          const to = now.move === 'dive' ? player.heading : now.move === 'reach' ? (now.from.x < player.spot.x ? 'left' : 'right') : undefined;
+          void figure.play(now.move, { next: 'idle', ...(to ? { to } : {}) });
         });
       } else if (!spot?.moving && player.doing) {
         this.does(player, 'stopped', (figure) => {

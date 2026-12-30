@@ -78,8 +78,10 @@ const WIDE = 0.04;
 const LOW_COSTS = 0.2;
 const WIDE_COSTS = 0.75;
 const PULLED_OFF = 4;
-// A runner slides when they and the ball get to a base within this long of each other.
+// A runner slides when they and the ball get to a base within this long of each other,
+// and whoever takes the throw is at full stretch for it when it is closer still.
 const CLOSE = 0.6;
+const CLOSER = 0.35;
 
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const part = (from, to, share) => ({ x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share });
@@ -116,7 +118,8 @@ export function alone(flight, { speed = RUNS, field = USUAL } = {}) {
  * - `muffed`, `low` or `wide`, when a throw that wasn't a good one let a runner off
  * - `covers`, who goes to each base, and `legs`, where every fielder who moves goes, by when
  * - `throws`, each one made: `by` whom, who `takes` it, `from` and `to`, when it `leaves`
- *   and `arrives`, the `base` it is for, and whether it was `low` or `wide`
+ *   and `arrives`, the `base` it is for, whether it was `low` or `wide`, and whether the
+ *   play it was for was `tight`
  * - `runners`, the lead one first: the base each is `from` and goes `to`, when each `sets`
  *   off and, for one who is caught out, `stops`, for one put `out`, the `base`, `when` and
  *   `how`, whether the play on them was `tight`, and whether they `slide` in for it
@@ -441,6 +444,9 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
     const ball = ways.findLast((way) => way.base === runner.to)?.arrives;
     runner.tight = runner.to > runner.from && ball !== undefined && Math.abs(ball - reaches(runner)) < CLOSE;
     runner.slides = runner.tight && runner.to > 1;
+    // Whoever takes a throw on a very tight one is at full stretch for it.
+    const thrown = ways.findLast((way) => way.base === runner.to)?.throws.at(-1);
+    if (thrown && runner.to > runner.from && Math.abs(ball - reaches(runner)) < CLOSER) thrown.tight = true;
   }
 
   // It is plain what came of it once the ball is in, and a batter who is safe is on first.
