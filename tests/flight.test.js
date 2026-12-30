@@ -26,10 +26,33 @@ test('hit as hard as can be and well up, it is over the fence', () => {
   assert.ok(gone.high > FENCE.tall * 4);
 });
 
-test('the fence stops a ball that doesn’t clear it', () => {
-  const off = hit(108, 9);
-  assert.notEqual(off.kind, 'homer');
-  assert.ok(farFromHome(off.rests) <= FENCE.far + 2);
+test('a ball that doesn’t clear the fence comes back off it and ends on the ground', () => {
+  for (const loft of [5, 9, 13]) {
+    const off = hit(108, loft);
+    assert.notEqual(off.kind, 'homer');
+    assert.ok(farFromHome(off.rests) <= FENCE.far + 0.5, `${loft} degrees up rests inside the fence`);
+    assert.equal(off.at(off.lasts).y, 0, `${loft} degrees up ends on the ground`);
+  }
+  // One that reaches it on the fly has come back in from it.
+  const banged = hit(108, 13);
+  assert.ok(farFromHome(banged.rests) < FENCE.far - 3);
+});
+
+test('a ball that comes down hard nearly stops, and one that skims keeps going', () => {
+  const dropped = hit(80, 60);
+  const skimmed = hit(80, 10);
+  // How far it went on after it first came down.
+  const on = (ball) => farFromHome(ball.rests) - farFromHome(ball.lands);
+  assert.ok(on(dropped) < 25, `a high one rolled on ${on(dropped)} feet`);
+  assert.ok(on(skimmed) > 40, `a low one rolled on ${on(skimmed)} feet`);
+  // And nothing bounces back up as high as it fell from.
+  let highestAfter = 0;
+  for (let at = dropped.downAfter + 0.05; at <= dropped.lasts; at += 0.02) {
+    highestAfter = Math.max(highestAfter, dropped.at(at).y);
+  }
+  assert.equal(dropped.at(dropped.lasts).y, 0);
+  assert.ok(highestAfter < dropped.high * 0.2, `it bounced ${highestAfter} feet after falling from ${dropped.high}`);
+  assert.ok(dropped.downAfter > 2 && dropped.downAfter < dropped.lasts);
 });
 
 test('a ball is called by how it went: on the ground, on a line, or in the air', () => {

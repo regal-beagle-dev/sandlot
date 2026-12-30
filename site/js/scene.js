@@ -118,9 +118,10 @@ function mapArt() {
     <polygon points="${[{ x: 0, z: 0 }, ...fence].map(onMap).join(' ')}" class="grass"/>
     <polygon points="${AROUND.slice(0, 4).map(onMap).join(' ')}" class="dirt"/>
     ${bases.join('')}
+    <g class="gloves"></g>
     <polyline class="trail" points=""/>
     <circle class="landed" r="4" hidden/>
-    <circle class="runner" r="6" hidden/>
+    <g class="runners"></g>
   `;
 }
 
@@ -263,6 +264,8 @@ export class Scene {
     element.style.top = `${(feet.y - (FIGURE.ground.y / FIGURE.tall) * tall) * 100}%`;
     element.style.width = `${wide * 100}%`;
     element.style.height = `${tall * 100}%`;
+    // Whoever is nearer the camera is drawn over whoever is further away.
+    element.style.zIndex = String(Math.round(5000 - this.view.deep(spot) * 10));
   }
 
   /** Where a spot of the field is in the picture, as shares of its width and height. */
@@ -313,13 +316,22 @@ export class Scene {
     landed.setAttribute('cy', y);
   }
 
-  /** Shows on the map where the runner is, or that there isn't one. */
-  runner(spot) {
-    const dot = this.mapped.querySelector('.runner');
-    dot.toggleAttribute('hidden', !spot);
-    if (!spot) return;
-    const [x, y] = onMap(spot).split(',');
-    dot.setAttribute('cx', x);
-    dot.setAttribute('cy', y);
+  /** Shows on the map where the runners are: on their bases, or on the way round. */
+  runners(spots) {
+    this.dots('.runners', spots, 6);
+  }
+
+  /** Shows on the map where the fielders are. */
+  gloves(spots) {
+    this.dots('.gloves', spots, 3.5);
+  }
+
+  dots(group, spots, big) {
+    this.mapped.querySelector(group).innerHTML = spots
+      .map((spot) => {
+        const [x, y] = onMap(spot).split(',');
+        return `<circle cx="${x}" cy="${y}" r="${big}"/>`;
+      })
+      .join('');
   }
 }

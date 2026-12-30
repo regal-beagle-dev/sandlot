@@ -1,32 +1,62 @@
 # Sandlot
 
-A baseball game for the arcade, played on its side. This first release has one thing in
-it: **batting practice**.
+A baseball game for the arcade, played on its side. The batter is seen from behind the
+plate, the way a ball game is on television, and swings by tapping. There are two ways to
+play.
 
-A pitcher stands on the mound and throws a bucket of balls. Every one is a strike. The
-batter is seen from behind the plate, the way a ball game is on television, and swings by
-tapping. Each ball is called by where it went: a ground ball, a line drive, a fly ball, a
-home run over the fence, a foul, or a swing and a miss.
+**An inning.** A team is in the field and plays by itself. The pitcher throws strikes
+wherever they like, three strikes is an out, and a ball that is hit is a play: a fly ball
+somebody can get under is caught, a ground ball is picked up and thrown to the base ahead
+of the runner, and the batter is out, or safe at first, or on second with a double. Whoever
+is on base moves up with every hit and scores at home. Three outs and the inning is over,
+and it says how many runs came in.
+
+**Batting practice.** A bucket of balls and nobody in the field. Every pitch comes to one
+of the parts of the strike zone the batter has picked, and each ball is called by where it
+went: a ground ball, a line drive, a fly ball, a home run over the fence, a foul, or a
+swing and a miss.
 
 - **Tap to swing.** Anywhere on the field, or the space bar. The bat is over the plate a
   moment after the tap, so the swing starts before the ball gets there.
 - **Timing is the game.** On time is hit square. Early pulls the ball and late sends it the
   other way, and the game says which it was after every swing. Much too early or late
   misses.
-- **Pick what comes.** The nine squares marked "Pitch to" are the nine parts of the strike
-  zone. A pitch comes to one of the parts that are on. A low pitch is hit on the ground
-  and a high one in the air, so the high ones are the ones that go over the fence.
+- **Pick what comes, in practice.** The nine squares marked "Pitch to" are the nine parts
+  of the strike zone. A low pitch is hit on the ground and a high one in the air, so the
+  high ones are the ones that go over the fence.
 - **Move in the box.** Drag the batter, or use the arrow keys. The fat part of the bat is
   a reach away from the batter, so standing closer puts it on an outside pitch and
   standing back puts it on an inside one. Too far away and the ball is out of reach.
 - **Bats left or right**, and stands in any of the arcade's stances.
 - **A hit is followed.** The camera leaves the plate for a seat high up behind home and
-  turns to keep the ball in the middle of the picture, while the batter runs. A small map
-  of the bases shows where the runner is and where the ball went. Until there are fielders
-  a fair ball is a single, and a ball over the fence is a trot all the way round. Then the
-  picture cuts back to the plate for the next pitch.
-- **A bucket is twelve balls**, and at the end it says how many were fair, how many went
-  over the fence, and the longest.
+  turns to keep the ball in the middle of the picture, while the batter runs at the speed
+  they always run. After a ball over the fence it comes back for the batter, all the way
+  round. A small map shows the bases, the runners, the fielders and where the ball went.
+  Once a play has been called, a tap goes on to the next pitch.
+
+## The fielders play by themselves
+
+There are eight of them: the pitcher, who is one of the other players in the arcade, four
+infielders and three outfielders. There is no catcher, and the pitcher covers home. The
+play is worked out the moment the ball leaves the bat, in `site/js/fielding.js`:
+
+- Whoever can be under a ball in the air soonest catches it, if they can be there before
+  it comes down.
+- Otherwise the first one who can be where the ball is picks it up, or the nearest goes
+  and gets it when it has stopped.
+- It is thrown to the base ahead of the runner, to someone who has had time to get there,
+  or carried there when that is quicker.
+- The batter has to run to first, and is out if the ball is there first. After that they
+  only go on when they are sure of it.
+
+They run 14 feet a second to a runner's 17, take a moment to react and nearly a second to
+get rid of the ball, and throw 52 feet a second, and the outfielders play in, the way
+children do. Those numbers decide how many balls are hits. As they are, a batter with
+loose timing scores about two runs an inning and one with good timing about four, and a
+ball over an outfielder's head is a double.
+
+A ball comes down as a ball does: it bounces less the steeper it fell, skims on when it
+came in low, rolls to a stop, and comes back off the fence when it doesn't clear it.
 
 ## The field is to scale
 
@@ -54,11 +84,14 @@ tells every game to:
   up and throws. The ball leaves from where `figure.at('hand-throwing')` says the hand is.
   A home run gets a fist pump from the batter and a slump from the pitcher, and nothing
   else gets a fuss.
-- **One bucket is one run.** It finishes `completed`, with how many balls were fair as the
-  score, and the swings, home runs and longest hit as its stats. There are no questions in
-  batting practice, so it earns no points.
+- **The fielders are the arcade's players too**: `jamma.figure` with nobody to draw, in a
+  cap and shirt this game puts on them with `figure.wear`.
+- **One inning, or one bucket, is one run.** It finishes `completed`, with the runs that
+  came in, or how many balls were fair, as the score. There are no questions in Sandlot, so
+  it earns no points.
 - **The save is the player's choices**: which hand they bat with, their stance, the parts
-  of the zone pitches come to, and their best bucket.
+  of the zone pitches come to, their best bucket, and the most runs they have scored in an
+  inning.
 - **Stop** ends the session and goes back to "Who is batting?". So does half an hour with
   no key press, click or tap.
 - **It says what a grown-up can adjust**, in `arcade.json`: how fast the pitches come
@@ -83,6 +116,9 @@ reuses one and a new release reaches everyone the next time they open the game.
 | `site/js/flight.js`   | Where a hit goes, and what it is called                                |
 | `site/js/camera.js`   | The camera behind the plate, and the one that follows a hit            |
 | `site/js/running.js`  | The bases, where a runner is, and how far a hit lets them go           |
+| `site/js/fielding.js` | The fielders: who gets to a ball, and whether the runner beats it      |
+| `site/js/inning.js`   | Strikes, outs, who is on base and the runs                             |
+| `site/js/team.js`     | The fielders on the picture, as a play happens                         |
 | `site/js/bucket.js`   | What a bucket counts, and the words for each pitch                     |
 | `site/js/kept.js`     | A player's choices, and the rules a grown-up set                       |
 | `site/js/scene.js`    | Everything that is drawn, through any camera: field, players, ball, map |
@@ -93,7 +129,8 @@ reuses one and a new release reaches everyone the next time they open the game.
 How a swing feels is a handful of numbers at the top of `site/js/contact.js`: how far out
 the timing can be, how far along the bat a ball can be, and how hard a ball can be hit.
 The tests check the field's scale, that every pitch is a strike, what each kind of swing
-does, where a ball goes, and that no name on the page means two things.
+does, where a ball goes and how it lands, what the fielders make of it, how an inning is
+counted, and that no name on the page means two things.
 
 ## Run it
 

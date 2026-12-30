@@ -10,10 +10,11 @@
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
-  <main data-screen="loading" data-side="right" data-view="bat">
+  <main data-screen="loading" data-side="right" data-view="bat" data-mode="practice">
     <div class="stage">
       <svg class="field" preserveAspectRatio="none" aria-hidden="true"></svg>
       <svg class="zone" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="fielders"></div>
       <div class="pitcher"></div>
       <div class="batter"></div>
       <div class="shade" hidden></div>
@@ -55,16 +56,19 @@
           <button type="button" class="stance-after" aria-label="The next stance">›</button>
         </div>
         <p class="best"></p>
-        <button type="button" class="play-ball big">Play ball</button>
+        <div class="row">
+          <button type="button" class="play-inning big">Play an inning</button>
+          <button type="button" class="play-ball">Batting practice</button>
+        </div>
         <p class="hint">Tap to swing. Drag your batter to move in the box.</p>
       </section>
 
       <section class="card done">
-        <h2>The bucket is empty</h2>
+        <h2 class="ended"></h2>
         <p class="tally"></p>
         <p class="record"></p>
         <div class="row">
-          <button type="button" class="again big">Another bucket</button>
+          <button type="button" class="again big">Play again</button>
           <button type="button" class="change">Change things</button>
         </div>
       </section>

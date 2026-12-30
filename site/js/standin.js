@@ -47,6 +47,8 @@ export function standIn() {
     facing() {},
     glove() {},
     mood() {},
+    wear() {},
+    pose() {},
     stop() {
       clearTimeout(timer);
     },
