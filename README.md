@@ -59,10 +59,10 @@ play is worked out the moment the ball leaves the bat, in `site/js/fielding.js`:
   cutoff. The pitcher goes home when anybody might, and the third baseman does when the
   pitcher has the ball.
 - **A runner who has to run can be forced.** The fielders take the most outs there are,
-  each one behind the last: second and then first, or a base stepped on and a throw. With
-  as many outs either way they get the runner furthest round. After an out they throw on
-  for another if it could be close, whether or not it is in time. With two out they take
-  the one.
+  each one behind the last. With as many either way they go the way that gives the best
+  chance of one more, which is a double play by the book: the nearest force and then
+  first. After an out they throw on for another if it could be close, whether or not it is
+  in time. With two out a routine ball is just thrown to first.
 - **A runner who doesn't have to run** goes when they are sure of the next base, and has
   to be tagged, which takes a moment longer than a force. One on second goes on a ground
   ball hit behind them. On a fly that is caught they wait on the base, and go after the
@@ -78,14 +78,30 @@ are.
 
 - **A fielder dives** for a fly they only just get under, and an infielder for a ground
   ball going by at full stretch. Having dived, they are half a second longer getting up
-  to throw, which is sometimes the difference.
+  to throw, which is sometimes the difference. An outfielder only dives at the end of a
+  long run: a few steps to a fly is a catch.
+- **An infielder laid out stops a ball that was going through.** It is knocked down, not
+  picked up, so it is a long while before it could be thrown, and with nobody to be had
+  they just hold on to it. A hit to the outfield becomes a single that goes nowhere.
+- **A ball over an outfielder's head is a double.** They have to go back for it and turn
+  round before they can throw.
+- **A throw can be a bad one**: about one in ten is in the dirt, which whoever takes it
+  digs out a moment later, and about one in twenty-five is wide, which pulls them off the
+  base. Either can let a runner off. A fielder can have rates of their own, `low` and
+  `wide`, for when players have arms of their own.
 - **A runner slides** when they and the ball get to a base within about half a second of
   each other, safe or out. Nobody slides into first.
 - **The count moves as the play does.** An out shows, and sounds, the moment it is made,
   and a run the moment it comes home. A ball into a glove pops.
+- **A call pops up over the base**: OUT! in red wherever somebody is put out, and SAFE! in
+  green where a runner gets in on a tight one. The words in the middle of the picture
+  still say what came of the whole play.
+- **After a ball over the fence**, whoever scores ahead of the batter waits beside the
+  plate, clapping, and cheers when the batter gets home.
 
 They run 14 feet a second to a runner's 17, take half a second to react and nearly a
 second to get rid of the ball, an outfielder a little longer, and throw 52 feet a second.
+That wait before a throw is on purpose, and is where a sure-handed fielder will be quicker.
 The outfielders play in, the way children do. Those numbers decide how many balls are
 hits, and a small change in any of them is a big change in the score: a tenth of a second
 quicker to react takes a third off the runs. As they are, a batter with loose timing
