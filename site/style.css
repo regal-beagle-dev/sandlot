@@ -200,7 +200,7 @@ main:not([data-screen="practice"]) :is(.said, .map) { display: none; }
   top: 3cqh;
   right: 2cqw;
   width: min(21rem, 44cqw);
-  max-height: 62cqh;
+  max-height: 67cqh;
   overflow: auto;
   padding: clamp(0.6rem, 3cqh, 1.2rem);
   z-index: 8000;
@@ -232,6 +232,9 @@ main[data-screen="done"] .done { display: grid; }
 .pick { display: flex; align-items: center; gap: 0.5rem; }
 .pick span { color: var(--soft); min-width: 3.6rem; text-align: right; }
 .stance-name { min-width: 6.5rem; text-transform: capitalize; }
+.parks { display: flex; gap: 0.4rem; }
+.parks button { padding: 0.2rem 0.45rem; }
+.parks svg { display: block; width: clamp(1.6rem, 7cqh, 2.3rem); height: clamp(1.6rem, 7cqh, 2.3rem); }
 .who { font-size: 1.2em; }
 .best, .record, .hint { color: var(--soft); font-size: 0.9em; }
 .tally { font-size: 1.1em; white-space: pre-line; }

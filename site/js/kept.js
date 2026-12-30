@@ -2,6 +2,7 @@
 // set for this game in the arcade's settings. Anything that doesn't fit is the usual.
 
 import { USUAL_BALLS } from './bucket.js';
+import { parkCalled } from './parks.js';
 import { SPEEDS, USUAL_SPEED, partsFrom } from './pitch.js';
 
 const SOUND_KEPT_AS = 'sandlot:sound';
@@ -23,8 +24,9 @@ export function keepSound(on, kept = globalThis.localStorage) {
 }
 
 /**
- * A player's choices from their save: the hand they bat with, how they stand and where
- * pitches go, with their best bucket and the most runs they have scored in an inning.
+ * A player's choices from their save: the hand they bat with, how they stand, where pitches
+ * go and which park they play in, with their best bucket and the most runs they have scored
+ * in an inning.
  */
 export function choicesFrom(saved, stances = []) {
   const kept = saved && typeof saved === 'object' ? saved : {};
@@ -32,6 +34,7 @@ export function choicesFrom(saved, stances = []) {
     hand: kept.hand === 'left' ? 'left' : 'right',
     stance: stances.includes(kept.stance) ? kept.stance : (stances[0] ?? 'classic'),
     parts: partsFrom(kept.parts),
+    park: parkCalled(kept.park).id,
     best: kept.best && typeof kept.best === 'object' ? kept.best : undefined,
     mostRuns: Number.isInteger(kept.mostRuns) && kept.mostRuns > 0 ? kept.mostRuns : 0,
   };

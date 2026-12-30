@@ -28,6 +28,8 @@ swing and a miss.
   a reach away from the batter, so standing closer puts it on an outside pitch and
   standing back puts it on an inside one. Too far away and the ball is out of reach.
 - **Bats left or right**, and stands in any of the arcade's stances.
+- **Three places to play**, picked on the card before the first pitch by a small picture
+  of each. They are three sizes: see "Three parks".
 - **A hit is followed.** The camera leaves the plate for a seat high up behind home and
   turns to keep the ball in the middle of the picture, while the batter runs at the speed
   they always run. After a ball over the fence it comes back for the batter, all the way
@@ -79,14 +81,42 @@ who are quicker or have a better arm will come in.
 A ball comes down as a ball does: it bounces less the steeper it fell, skims on when it
 came in low, rolls to a stop, and comes back off the fence when it doesn't clear it.
 
+## Three parks
+
+A park is a size of its own, and so the game plays differently in each. They are data, in
+`site/js/parks.js`:
+
+| Park | Bases | Pitcher | Fence | What is there |
+| --- | --- | --- | --- | --- |
+| Travis field | 60 ft | 46 ft | 200 ft, 4 ft tall | A ball field: a skinned infield, chalk, a scoreboard, lights |
+| The barn | 52 ft | 40 ft | 146 to 176 ft of rails | The barn is the wall in right, 20 feet tall, with a silo beyond it |
+| Oma's front yard | 45 ft | 34 ft | 118 to 132 ft | The house is the wall in left, 17 feet tall, with a hedge, pickets and the road |
+
+- **A fence is as far and as tall as it is wherever the ball gets to it.** A park says it
+  as a run of spots round from left to right, and a ball over a low part of it is a home
+  run where the same ball comes back off the barn.
+- **A smaller park has a less lively ball**, at 92 and 82 hundredths of the speed off the
+  bat, the way a yard is played with a softer one. Without it the yard would be all home
+  runs. With it, a batter with loose timing scores about two runs an inning in every
+  park, and the yard has more home runs and fewer doubles.
+- **The fielders stand where the park puts them**: the infield by how far apart its bases
+  are, and each outfielder about three quarters of the way to the fence behind them.
+- **What a park looks like is drawn from the same measures**, in `site/js/scenery.js`: the
+  fence, a wall that is the side of a building, the ground inside the bases (skinned, worn
+  into paths, or bare patches at the bases), and the things around it, each standing where
+  the park says. A new park is a new entry in the list.
+
+These three are a first drawing of each, from their names alone.
+
 ## The field is to scale
 
 Everything on the field is measured in feet against a player four feet tall, and drawn by
 one camera 23 feet behind the plate, so a thing three times as far away is a third of the
 size. The plate is 17 inches, a third of a batter. Each batter's box is as wide as a
-batter is tall and half as long again. The mound is 46 feet out, the bases 60 feet apart
-and the fence 200 feet away, as on a field for children. `site/js/field.js` holds all of
-it, and nothing else in the game places anything.
+batter is tall and half as long again. On the biggest field the mound is 46 feet out, the
+bases 60 feet apart and the fence 200 feet away, as on a field for children.
+`site/js/field.js` lays a park out as a field, and nothing else in the game places
+anything.
 
 A camera is where it is, the spot it looks at and how long its lens is, and the whole
 field is drawn again through whichever one is in use, so the same measures hold when the
@@ -111,8 +141,8 @@ tells every game to:
   came in, or how many balls were fair, as the score. There are no questions in Sandlot, so
   it earns no points.
 - **The save is the player's choices**: which hand they bat with, their stance, the parts
-  of the zone pitches come to, their best bucket, and the most runs they have scored in an
-  inning.
+  of the zone pitches come to, the park they play in, their best bucket, and the most runs
+  they have scored in an inning.
 - **Stop** ends the session and goes back to "Who is batting?". So does half an hour with
   no key press, click or tap.
 - **It says what a grown-up can adjust**, in `arcade.json`: how fast the pitches come
@@ -131,7 +161,9 @@ reuses one and a new release reaches everyone the next time they open the game.
 
 | Path                  | What it is                                                             |
 | --------------------- | ---------------------------------------------------------------------- |
-| `site/js/field.js`    | The field's measures, and where anything on it is in the picture       |
+| `site/js/parks.js`    | The places to play: each one's size, fence, look and what stands there |
+| `site/js/field.js`    | A park laid out as a field, and where anything on it is in the picture |
+| `site/js/scenery.js`  | What a field is drawn from: ground, fence, buildings, trees            |
 | `site/js/pitch.js`    | Which part of the zone a pitch is for, and the way it gets there       |
 | `site/js/contact.js`  | A swing: whether the bat meets the ball, and how the ball leaves it    |
 | `site/js/flight.js`   | Where a hit goes, and what it is called                                |

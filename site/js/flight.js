@@ -1,7 +1,9 @@
 // Where a ball that has been hit goes: through the air, down, along the ground, and what
 // to call it when it stops.
 
-import { BASES, FENCE, farFromHome, sprayOf } from './field.js';
+import { FAIR, USUAL, farFromHome, sprayOf } from './field.js';
+
+export { FAIR };
 
 const GRAVITY = 32.2;
 // How much the air slows a ball, for each foot a second it is going.
@@ -17,11 +19,11 @@ const ROLLS_UNDER = 4;
 const ROLLS = 18;
 // How much of its speed a ball comes back off the fence with.
 const OFF_THE_FENCE = 0.3;
+// A ball hit high that comes down within this many bases' lengths of home is a pop-up.
+const POPPED = 110 / 60;
 const STEP = 1 / 120;
 const LONGEST = 9;
 
-/** A ball is fair inside the lines, which are this many degrees each side of second base. */
-export const FAIR = 45;
 // The fence goes on round past the lines, this many degrees each side.
 const FENCED = 100;
 
@@ -30,8 +32,11 @@ const FENCED = 100;
  * the ball is at any moment with `at(seconds)`, how long it `lasts`, what `kind` of hit it
  * was, and how `far` it went: to where it came down, or for a ball on the ground to where it
  * stopped. A ball that first comes down before it is past the bases is on the ground.
+ * `field` is the one it is hit on: its bases, and its fence, which is as far and as tall as
+ * it is wherever the ball gets to it.
  */
-export function flown(from, velocity) {
+export function flown(from, velocity, field = USUAL) {
+  const BASES = field.bases;
   const path = [];
   const ball = { ...from };
   const going = { ...velocity };
@@ -63,8 +68,10 @@ export function flown(from, velocity) {
     high = Math.max(high, ball.y);
 
     const out = farFromHome(ball);
-    const inside = Math.abs(sprayOf(ball)) <= FAIR;
-    if (!landed && !over && out >= FENCE.far && inside && ball.y > FENCE.tall) over = true;
+    const spray = sprayOf(ball);
+    const inside = Math.abs(spray) <= FAIR;
+    const wall = field.fenceAt(spray);
+    if (!landed && !over && out >= wall.far && inside && ball.y > wall.tall) over = true;
     if (ball.y <= 0) {
       ball.y = 0;
       if (!landed) {
@@ -90,18 +97,18 @@ export function flown(from, velocity) {
     // A ball on the ground is fair or foul where it passes the bases.
     if (!judged && landed && out >= BASES) judged = { x: ball.x, z: ball.z };
     // What doesn't clear the fence comes back off it, and drops.
-    if (!over && out >= FENCE.far && ball.y <= FENCE.tall && Math.abs(sprayOf(ball)) <= FENCED) {
+    if (!over && out >= wall.far && ball.y <= wall.tall && Math.abs(spray) <= FENCED) {
       const [x, z] = [ball.x / out, ball.z / out];
       const outward = going.x * x + going.z * z;
       if (outward > 0) {
         going.x -= (1 + OFF_THE_FENCE) * outward * x;
         going.z -= (1 + OFF_THE_FENCE) * outward * z;
       }
-      ball.x = x * FENCE.far;
-      ball.z = z * FENCE.far;
+      ball.x = x * wall.far;
+      ball.z = z * wall.far;
     }
     // Nothing is followed forever.
-    if (out >= FENCE.far * 1.6) break;
+    if (out >= field.furthest * 1.6) break;
   }
   path.push({ ...ball });
 
@@ -109,7 +116,7 @@ export function flown(from, velocity) {
   landed ??= rests;
   const first = farFromHome(landed);
   const fair = Math.abs(sprayOf(first >= BASES ? landed : (judged ?? rests))) <= FAIR;
-  const kind = over ? 'homer' : !fair ? 'foul' : first < BASES ? 'grounder' : high > 30 && first < 110 ? 'pop' : high <= 14 ? 'liner' : 'fly';
+  const kind = over ? 'homer' : !fair ? 'foul' : first < BASES ? 'grounder' : high > 30 && first < POPPED * BASES ? 'pop' : high <= 14 ? 'liner' : 'fly';
   const lasts = (path.length - 1) * 2 * STEP;
 
   return {
