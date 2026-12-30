@@ -53,6 +53,15 @@ const SURE_BY = 0.3;
 const TAG_TAKES = 0.35;
 // A throw is still made at a runner who will beat it by less than this.
 const WORTH_A_THROW = 1.1;
+// A fielder dives for a ball they have run this far for: in the air, when they get under it
+// with less than this to spare, and on the ground, when it is going by this fast across the
+// way they are running. They are that much longer getting up to throw.
+const DIVES_PAST = 12;
+const DIVES_WITHIN = 0.14;
+const DIVES_AT = 30;
+const GETS_UP = 0.5;
+// A runner slides when they and the ball get to a base within this long of each other.
+const CLOSE = 0.6;
 
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const part = (from, to, share) => ({ x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share });
@@ -83,13 +92,14 @@ export function alone(flight, { speed = RUNS, field = USUAL } = {}) {
  * runs, and `field` the one it is played on, whose `fielders` these are unless others are
  * given. A runner can be anything with a `speed` of their own, or just `true`. It answers:
  *
- * - `by`, who fields it, `at`, when they have it, and `where`, and whether it was `caught`
+ * - `by`, who fields it, `at`, when they have it, and `where`, whether it was `caught`,
+ *   and whether they `dived` for it
  * - `covers`, who goes to each base, and `legs`, where every fielder who moves goes, by when
  * - `throws`, each one made: `by` whom, who `takes` it, `from` and `to`, when it `leaves`
  *   and `arrives`, and the `base` it is for
  * - `runners`, the lead one first: the base each is `from` and goes `to`, when each `sets`
- *   off and, for one who is caught out, `stops`, and for one put `out`, the `base`, `when`
- *   and `how`
+ *   off and, for one who is caught out, `stops`, for one put `out`, the `base`, `when` and
+ *   `how`, and whether each `slides` in, which they do when it is close
  * - `outs` made, `runs` scored, who is `on` afterward, and the `bases` the batter got
  * - `out`, how the batter was put out, and `hit`, whether they got on with nobody out
  * - `calls`, when it is plain what came of it, and `ends`, when everybody has stopped
@@ -169,6 +179,17 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
     got = { by: goes, at: Math.max(flight.lasts, getsTo(goes, rests)), where: rests, caught: false };
   }
 
+  // At full stretch is a dive: a fly only just got under, or a ball on the ground cut off
+  // by an infielder as it goes by.
+  const ran = apart(fielders[got.by], got.where);
+  const [was, will] = [flight.at(got.at - 0.03), flight.at(got.at + 0.03)];
+  const going = { x: (will.x - was.x) / 0.06, z: (will.z - was.z) / 0.06 };
+  const fast = Math.hypot(going.x, going.z);
+  const along = ran > 0 && fast > 0 ? ((got.where.x - fielders[got.by].x) * going.x + (got.where.z - fielders[got.by].z) * going.z) / (ran * fast) : 1;
+  const dived =
+    ran > DIVES_PAST &&
+    (got.caught ? got.at - getsTo(got.by, got.where) < DIVES_WITHIN : !OUTFIELD.includes(got.by) && fast > DIVES_AT && Math.abs(along) < 0.5);
+
   // Who goes where. With the ball in the outfield, the middle infielder on that side goes
   // out to meet the throw and the other one takes second. Home is the pitcher's, when
   // anybody might come home, or the third baseman's when the pitcher has the ball, and
@@ -244,7 +265,7 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
     return best;
   };
 
-  const first = { name: got.by, where: got.where, since: got.at, hold: deep ? HOLDS_DEEP : HOLDS };
+  const first = { name: got.by, where: got.where, since: got.at, hold: (deep ? HOLDS_DEEP : HOLDS) + (dived ? GETS_UP : 0) };
   let holder = first;
   const ways = [];
   const goes = (way) => {
@@ -330,9 +351,15 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
     legs[behind] = [{ to: backs, by: getsTo(behind, backs) }];
   }
 
+  // Anybody the ball is at a base about when they are slides in. Nobody slides into first.
+  for (const runner of runners) {
+    const ball = ways.findLast((way) => way.base === runner.to)?.arrives;
+    runner.slides = runner.to > Math.max(1, runner.from) && ball !== undefined && Math.abs(ball - reaches(runner)) < CLOSE;
+  }
+
   // It is plain what came of it once the ball is in, and a batter who is safe is on first.
   const calls = Math.max(got.at, ...ways.map((way) => way.arrives), batter.out ? 0 : reaches(batter, 1)) + 0.3;
-  return settled({ by: got.by, at: got.at, where: got.where, caught: got.caught, covers, legs, throws, calls });
+  return settled({ by: got.by, at: got.at, where: got.where, caught: got.caught, dived, covers, legs, throws, calls });
 }
 
 /**

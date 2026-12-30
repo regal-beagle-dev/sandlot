@@ -32,8 +32,8 @@ const dressed = (look) => {
 // A fielder does one of these at each moment of a play that is theirs: the ball into the
 // glove, or out of the hand. This is how long into each move its moment comes, and how long
 // the move lasts, in seconds, so it can be started early enough to meet the ball.
-const MOMENT = { scoop: 0.41, 'catch-high': 0.735, catch: 0.32, throw: 0.279 };
-const LASTS = { scoop: 0.82, 'catch-high': 1.05, catch: 0.64, throw: 0.62 };
+const MOMENT = { scoop: 0.41, 'catch-high': 0.735, catch: 0.32, throw: 0.279, dive: 0.45 };
+const LASTS = { scoop: 0.82, 'catch-high': 1.05, catch: 0.64, throw: 0.62, dive: 0.9 };
 // How much a thrown ball is lobbed for every foot it goes.
 const LOBBED = 1 / 14;
 // How high a fielder with no hands to ask has the ball, in feet.
@@ -43,7 +43,7 @@ const HELD_AT = 2;
 function momentsOf(play) {
   const moments = new Map();
   const add = (name, at, move) => moments.set(name, [...(moments.get(name) ?? []), { at, move }]);
-  add(play.by, play.at, play.caught ? 'catch-high' : 'scoop');
+  add(play.by, play.at, play.dived ? 'dive' : play.caught ? 'catch-high' : 'scoop');
   for (const thrown of play.throws) {
     add(thrown.by, thrown.leaves, 'throw');
     add(thrown.takes, thrown.arrives, 'catch');
@@ -163,6 +163,7 @@ export class Team {
         this.scene.stand(player.element, player.spot);
         if (spot.moving && !busy) {
           const way = across >= 0 ? 'right' : 'left';
+          player.heading = way;
           this.does(player, `running ${way}`, (figure) => {
             figure.facing?.(way);
             void figure.play('run');
@@ -172,7 +173,8 @@ export class Team {
       if (busy) {
         this.does(player, `moment ${nth}`, (figure) => {
           figure.facing?.('front');
-          void figure.play(now.move, { next: 'idle' });
+          // A dive is the way they were running.
+          void figure.play(now.move, { next: 'idle', ...(now.move === 'dive' && player.heading ? { to: player.heading } : {}) });
         });
       } else if (!spot?.moving && player.doing) {
         this.does(player, 'stopped', (figure) => {

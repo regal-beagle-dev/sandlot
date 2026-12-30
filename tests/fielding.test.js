@@ -210,6 +210,46 @@ test('a faster runner and a weaker arm make an out into a hit', () => {
   assert.equal(played(grounder, { fielders: weak }).bases, 1);
 });
 
+test('a fielder dives for a ball at full stretch, and a runner slides when it is close', () => {
+  // A soft liner past third with a runner on first: the third baseman lays out for it, and
+  // the throw and the runner get to second together.
+  const play = played(hit(48, 25, -21), { on: FIRST });
+  assert.deepEqual([play.by, play.dived], ['third', true]);
+  assert.equal(from(play, 1).slides, true);
+  assert.equal(from(play, 0).slides, false);
+  // They are longer getting rid of it than a fielder who stayed on their feet.
+  assert.ok(play.throws[0].leaves >= play.at + HOLDS + 0.5 - 1e-9);
+  // A ground ball hit at somebody is neither.
+  const routine = played(hit(78, -3, -15));
+  assert.equal(routine.dived, false);
+  assert.ok(routine.runners.every((runner) => !runner.slides));
+
+  const chance = chances(5);
+  const seen = { dives: 0, catches: 0, slides: 0, plays: 0 };
+  for (let each = 0; each < 1500; each += 1) {
+    const on = [chance() < 0.4, chance() < 0.3, chance() < 0.2];
+    const made = played(hit(45 + chance() * 63, -8 + chance() * 50, -44 + chance() * 88), { on });
+    if (!made.by) continue;
+    seen.plays += 1;
+    if (made.dived) {
+      seen.dives += 1;
+      if (made.caught) seen.catches += 1;
+      const ran = Math.hypot(made.where.x - POSITIONS[made.by].x, made.where.z - POSITIONS[made.by].z);
+      assert.ok(ran > 12, `${made.by} dived after ${ran} feet`);
+    }
+    for (const runner of made.runners) {
+      if (!runner.slides) continue;
+      seen.slides += 1;
+      // Never into first, and never on a base they were standing on.
+      assert.ok(runner.to > Math.max(1, runner.from), JSON.stringify(runner));
+    }
+  }
+  // Both happen, and neither on every play.
+  assert.ok(seen.dives > 20 && seen.dives < seen.plays / 8, JSON.stringify(seen));
+  assert.ok(seen.catches > 5, JSON.stringify(seen));
+  assert.ok(seen.slides > 20 && seen.slides < seen.plays / 6, JSON.stringify(seen));
+});
+
 test('whatever is hit, nobody shares a base, passes a runner, or is out twice', () => {
   const chance = chances(3);
   for (let each = 0; each < 1500; each += 1) {
