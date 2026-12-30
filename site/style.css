@@ -126,6 +126,13 @@ main[data-screen="loading"] :is(.pitcher, .batter, .fielders) { visibility: hidd
   font-size: clamp(0.8rem, 3.6cqh, 1.1rem);
 }
 
+/* The count in marks: outs and strikes as dots that fill in. */
+.pips { display: inline-flex; gap: 0.22em; margin: 0 0.5em 0 0.1em; vertical-align: -0.08em; }
+.pips i { width: 0.72em; height: 0.72em; border-radius: 50%; border: 2px solid #fff; }
+.pips.outs .made { background: #ff7a59; border-color: #ff7a59; }
+.pips.strikes .made { background: var(--gold); border-color: var(--gold); }
+.count b { font-size: 1.15em; }
+
 .said {
   left: 0;
   right: 0;

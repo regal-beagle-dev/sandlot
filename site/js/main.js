@@ -12,7 +12,7 @@ import { OUT_FRONT, inTheBox, swung, usualSpot } from './contact.js';
 import { BACKSTOP, BASES, MOUND, ofFigure, onTheGround } from './field.js';
 import { played } from './fielding.js';
 import { flown } from './flight.js';
-import { STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
+import { OUTS, STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
 import { choicesFrom, keepSound, rulesFrom, soundOn } from './kept.js';
 import { PARTS, SPEEDS, aimedAt, arrivesAt, partPicked, thrown } from './pitch.js';
 import { AROUND, RUNS, basesFor, ranTo } from './running.js';
@@ -91,11 +91,19 @@ function say(call, says, big = false) {
   find('.said').classList.toggle('shout', big);
 }
 
+// A row of marks for a count that somebody too small to read can follow: so many of them,
+// and so many of those filled in.
+const pips = (name, of, filled) =>
+  `<span class="pips ${name}">${Array.from({ length: of }, (_, nth) => `<i${nth < filled ? ' class="made"' : ''}></i>`).join('')}</span>`;
+
 function count() {
   if (mode === 'inning') {
-    find('.count').textContent = `Outs ${inning.outs} · Strikes ${inning.strikes} · Runs ${inning.runs}`;
+    const board = find('.count');
+    board.setAttribute('aria-label', `Outs ${inning.outs}, strikes ${inning.strikes}, runs ${inning.runs}`);
+    board.innerHTML = `Outs ${pips('outs', OUTS, inning.outs)} Strikes ${pips('strikes', STRIKES_OUT, inning.strikes)} Runs <b>${inning.runs}</b>`;
     return;
   }
+  find('.count').removeAttribute('aria-label');
   const ball = Math.min(tally.balls + 1, tally.of);
   const more = [`Fair ${tally.fair}`, `Home runs ${tally.homers}`];
   if (tally.longest) more.push(`Longest ${tally.longest} ft`);
@@ -105,6 +113,39 @@ function count() {
 // Who is on base, as spots on the field.
 const onBase = () => inning.on.flatMap((is, base) => (is ? [AROUND[base + 1]] : []));
 
+// Whoever is on base is the batter again, as many times over as there are runners.
+const onTheBases = [];
+function standOnBase(spots) {
+  while (onTheBases.length < spots.length) {
+    const figure = figureOf(player);
+    const element = document.createElement('div');
+    element.className = 'fielder';
+    element.append(figure.element);
+    find('.fielders').append(element);
+    onTheBases.push({ figure, element, doing: '' });
+  }
+  onTheBases.forEach((runner, nth) => {
+    const where = spots[nth];
+    runner.element.hidden = !where;
+    if (!where) return;
+    const moving = runner.spot && Math.hypot(where.x - runner.spot.x, where.z - runner.spot.z) > 0.01;
+    const doing = moving ? (where.x >= runner.spot.x ? 'right' : 'left') : 'waiting';
+    runner.spot = where;
+    scene.stand(runner.element, where);
+    if (doing === runner.doing) return;
+    runner.doing = doing;
+    runner.figure.facing?.(moving ? doing : 'front');
+    void runner.figure.play(moving ? 'run' : 'idle');
+  });
+}
+
+function clearTheBases() {
+  for (const { figure, element } of onTheBases.splice(0)) {
+    figure.stop();
+    element.remove();
+  }
+}
+
 const keep = () =>
   jamma?.save({ hand: choices.hand, stance: choices.stance, parts: choices.parts, best: choices.best, mostRuns: choices.mostRuns });
 
@@ -112,6 +153,7 @@ function cast(others) {
   batter?.stop();
   pitcher?.stop();
   team.leave();
+  clearTheBases();
   batter = figureOf(player);
   // A brother or a sister pitches, when there is one.
   pitcher = figureOf(others[Math.floor(Math.random() * others.length)]);
@@ -177,6 +219,8 @@ function backBehindThePlate() {
   if (team.out) team.home();
   scene.gloves(team.out ? team.spots : []);
   scene.runners(mode === 'inning' ? onBase() : []);
+  for (const runner of onTheBases) runner.spot = undefined;
+  standOnBase(mode === 'inning' ? onBase() : []);
   say('', '');
 }
 
@@ -338,7 +382,8 @@ function runOn(seconds, since) {
     const far = (base + 1) * BASES + moves;
     return is && far < 4 * BASES ? [ranTo(far, 4).spot] : [];
   });
-  scene.runners(caught || hit.play.out === 'thrown' && hit.called ? ahead : [where, ...ahead]);
+  scene.runners(caught || (hit.play.out === 'thrown' && hit.called) ? ahead : [where, ...ahead]);
+  standOnBase(ahead);
   if ((there || caught) && !hit.home) {
     hit.home = true;
     batter.facing?.('front');
@@ -377,6 +422,7 @@ function countHit() {
     inning = after(inning, play.out ? { what: 'out' } : { what: 'hit', bases: play.bases, far: flight.far });
     const { call, says } = calledOut(play, flight.far);
     say(call, says, homer);
+    if (!homer) sounds.play(play.out ? 'out' : 'safe');
   }
   if (homer) {
     sounds.play('homer');
