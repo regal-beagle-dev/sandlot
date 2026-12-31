@@ -1,0 +1,57 @@
+// An inning at bat: the count, the outs, who is on base and the runs, and what each pitch
+// does to them.
+
+export const STRIKES_OUT = 3;
+export const OUTS = 3;
+
+/** An inning nobody has batted in yet. `on` is who is on first, second and third. */
+export const begun = () => ({ strikes: 0, outs: 0, runs: 0, on: [false, false, false], hits: 0, homers: 0, longest: 0 });
+
+export const over = (inning) => inning.outs >= OUTS;
+
+const out = (inning) => ({ ...inning, strikes: 0, outs: inning.outs + 1 });
+
+/**
+ * The inning after one pitch. `result` is what happened: `taken` or `missed` is a strike,
+ * and a `foul` is a strike unless it would be the third. Anything else is a ball in play, as
+ * the fielders made of it: the `outs` they got, the `runs` that scored, who is `on` now, and
+ * whether it was a `hit`, of how many `bases` and how `far`.
+ */
+export function after(inning, result) {
+  if (over(inning)) return inning;
+  if (result.what === 'taken' || result.what === 'missed') {
+    return inning.strikes + 1 >= STRIKES_OUT ? out(inning) : { ...inning, strikes: inning.strikes + 1 };
+  }
+  if (result.what === 'foul') return { ...inning, strikes: Math.min(STRIKES_OUT - 1, inning.strikes + 1) };
+
+  return {
+    ...inning,
+    strikes: 0,
+    outs: inning.outs + result.outs,
+    on: result.on,
+    runs: inning.runs + result.runs,
+    hits: inning.hits + (result.hit ? 1 : 0),
+    homers: inning.homers + (result.bases === 4 ? 1 : 0),
+    longest: result.hit ? Math.max(inning.longest, result.far ?? 0) : inning.longest,
+  };
+}
+
+const HITS = ['', 'Single', 'Double', 'Triple', 'Home run!'];
+const BASE = ['', 'first', 'second', 'third', 'home'];
+const AT = { first: 'first', second: 'second', short: 'shortstop', third: 'third', pitcher: 'the pitcher', left: 'left field', centre: 'centre field', right: 'right field' };
+const scored = (runs) => (runs > 1 ? `${runs} runs score` : runs === 1 ? 'A run scores' : '');
+
+/** What to say about a ball that was put in play: the call, and a few words under it. */
+export function calledOut(play, far) {
+  const who = AT[play.by] ?? 'a fielder';
+  if (play.bases === 4) return { call: 'Home run!', says: play.runs > 1 ? scored(play.runs) : `${far} feet` };
+  if (play.outs >= 3) return { call: 'Triple play!', says: 'Three outs' };
+  if (play.outs === 2) return { call: 'Double play!', says: 'Two outs' };
+  if (play.out === 'caught') return { call: 'Caught!', says: scored(play.runs) || `Out, by ${who}` };
+  if (play.out === 'thrown') return { call: 'Out at first', says: scored(play.runs) || `Thrown out by ${who}` };
+  if (play.outs === 1) {
+    const put = play.runners.find((runner) => runner.out);
+    return { call: `Out at ${BASE[put.out.base]}`, says: 'You’re safe at first' };
+  }
+  return { call: HITS[play.bases], says: scored(play.runs) || 'Safe!' };
+}

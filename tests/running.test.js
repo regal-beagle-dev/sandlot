@@ -1,13 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BASES } from '../site/js/field.js';
-import { AROUND, RUNS, basesFor, ranTo } from '../site/js/running.js';
-
-test('a fair ball is a single, a ball over the fence is all four, and nobody runs on a foul', () => {
-  for (const kind of ['grounder', 'liner', 'fly', 'pop']) assert.equal(basesFor(kind), 1);
-  assert.equal(basesFor('homer'), 4);
-  assert.equal(basesFor('foul'), 0);
-});
+import { AROUND, RUNS, ranTo } from '../site/js/running.js';
 
 test('the bases are sixty feet apart, in the order they are run', () => {
   for (let base = 0; base < 4; base += 1) {
@@ -37,4 +31,14 @@ test('a home run goes all the way round, turning left at first', () => {
   assert.deepEqual(ranTo(BASES * 4, 4), { spot: AROUND[4], heading: 'right', there: true });
   assert.equal(ranTo(BASES * 3.9, 4).there, false);
   assert.equal(ranTo(0, 0).there, true);
+});
+
+test('a runner who was on base starts from it', () => {
+  assert.deepEqual(ranTo(0, 1, undefined, 2), { spot: AROUND[2], heading: 'left', there: false });
+  assert.deepEqual(ranTo(BASES, 1, undefined, 2), { spot: AROUND[3], heading: 'left', there: true });
+  const home = ranTo(BASES * 2, 2, undefined, 2);
+  assert.deepEqual([home.spot, home.there], [AROUND[4], true]);
+  assert.equal(ranTo(BASES * 1.5, 2, undefined, 2).heading, 'right');
+  // One who stays is where they were.
+  assert.deepEqual(ranTo(40, 0, undefined, 3), { spot: AROUND[3], heading: 'right', there: true });
 });

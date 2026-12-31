@@ -1,5 +1,6 @@
 // The game's few sounds, made here so there is nothing to download: a tap, the crack of the
-// bat, a swing through the air, a ball into the backstop, and a tune for a home run.
+// bat, a swing through the air, a ball into the backstop, two notes down for an out and two
+// up for safe, and a tune for a home run.
 
 const NOTES = {
   tap: [[660, 0, 0.05, 'triangle', 0.12]],
@@ -9,6 +10,8 @@ const NOTES = {
   foul: [[900, 0, 0.03, 'square', 0.15, 400]],
   homer: [[523, 0, 0.12, 'triangle', 0.2], [659, 0.12, 0.12, 'triangle', 0.2], [784, 0.24, 0.12, 'triangle', 0.2], [1047, 0.36, 0.3, 'triangle', 0.22]],
   done: [[523, 0, 0.14, 'triangle', 0.18], [784, 0.14, 0.24, 'triangle', 0.18]],
+  out: [[330, 0, 0.16, 'triangle', 0.2], [220, 0.14, 0.26, 'triangle', 0.2]],
+  safe: [[523, 0, 0.1, 'triangle', 0.18], [659, 0.1, 0.18, 'triangle', 0.18]],
 };
 
 export class Sounds {

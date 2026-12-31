@@ -12,12 +12,15 @@ const SHOWS = 90;
 const AND_FOR_HEIGHT = 0.6;
 const LEVEL = 0.6;
 
-/** The camera that follows a ball: looking at a spot half way between it and its shadow. */
-export function following(ball) {
-  const up = Math.max(0, ball.y);
+/**
+ * The camera that follows a ball, or a runner: looking at a spot half way between it and
+ * its shadow, and showing `shows` feet of the field round it from top to bottom.
+ */
+export function following(ball, shows = SHOWS) {
+  const up = Math.max(0, ball.y ?? 0);
   const aim = { x: ball.x, y: up / 2, z: ball.z };
   const far = Math.hypot(aim.x - UP_HIGH.x, aim.y - UP_HIGH.y, aim.z - UP_HIGH.z);
-  return { at: UP_HIGH, aim, focal: far / (SHOWS + AND_FOR_HEIGHT * up), level: LEVEL };
+  return { at: UP_HIGH, aim, focal: far / (shows + AND_FOR_HEIGHT * up), level: LEVEL };
 }
 
 const part = (from, to, share) => from + (to - from) * share;

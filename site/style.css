@@ -82,9 +82,9 @@ main {
 .zone .frame { stroke: rgb(255 255 255 / 0.85); stroke-width: 4; }
 
 /* A player stands where the game puts them. Only the batter can be taken hold of. */
-.pitcher, .batter { position: absolute; pointer-events: none; }
-.pitcher > *, .batter > * { display: block; width: 100%; height: 100%; }
-.pitcher::before, .batter::before {
+.pitcher, .batter, .fielder { position: absolute; pointer-events: none; }
+.pitcher > *, .batter > *, .fielder > * { display: block; width: 100%; height: 100%; }
+.pitcher::before, .batter::before, .fielder::before {
   content: "";
   position: absolute;
   left: 27%;
@@ -96,12 +96,13 @@ main {
 }
 main:is([data-screen="ready"], [data-screen="practice"]) .batter { pointer-events: auto; cursor: grab; }
 .batter.held { cursor: grabbing; }
-main[data-screen="loading"] :is(.pitcher, .batter) { visibility: hidden; }
+main[data-screen="loading"] :is(.pitcher, .batter, .fielders) { visibility: hidden; }
 
 .ball, .shade {
   position: absolute;
   left: 0;
   top: 0;
+  z-index: 6000;
   border-radius: 50%;
   pointer-events: none;
   will-change: transform;
@@ -113,7 +114,7 @@ main[data-screen="loading"] :is(.pitcher, .batter) { visibility: hidden; }
 }
 .shade { background: rgb(0 0 0 / 0.25); }
 
-.count, .said, .map, .where { position: absolute; }
+.count, .said, .map, .where { position: absolute; z-index: 7000; }
 
 .count {
   left: 2cqw;
@@ -124,6 +125,13 @@ main[data-screen="loading"] :is(.pitcher, .batter) { visibility: hidden; }
   color: #fff;
   font-size: clamp(0.8rem, 3.6cqh, 1.1rem);
 }
+
+/* The count in marks: outs and strikes as dots that fill in. */
+.pips { display: inline-flex; gap: 0.22em; margin: 0 0.5em 0 0.1em; vertical-align: -0.08em; }
+.pips i { width: 0.72em; height: 0.72em; border-radius: 50%; border: 2px solid #fff; }
+.pips.outs .made { background: #ff7a59; border-color: #ff7a59; }
+.pips.strikes .made { background: var(--gold); border-color: var(--gold); }
+.count b { font-size: 1.15em; }
 
 .said {
   left: 0;
@@ -153,7 +161,10 @@ main[data-screen="loading"] :is(.pitcher, .batter) { visibility: hidden; }
 .map .bag { fill: #fff; }
 .map .trail { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 5 4; stroke-linecap: round; }
 .map .landed { fill: #fff; stroke: #1d2136; stroke-width: 2; }
-.map .runner { fill: var(--gold); stroke: #1d2136; stroke-width: 2.5; }
+.map .runners circle { fill: var(--gold); stroke: #1d2136; stroke-width: 2.5; }
+.map .gloves circle { fill: #2a6f97; stroke: #fff; stroke-width: 1.2; }
+/* In an inning the pitcher picks where the pitches go, so the picker is put away. */
+main[data-mode="inning"][data-screen="practice"] .where { display: none; }
 /* While the camera is out after the ball, the zone and its picker are behind it. */
 main[data-view="field"] :is(.zone, .where) { visibility: hidden; }
 main[data-view="field"] .map { width: 34cqh; }
@@ -192,6 +203,7 @@ main:not([data-screen="practice"]) :is(.said, .map) { display: none; }
   max-height: 62cqh;
   overflow: auto;
   padding: clamp(0.6rem, 3cqh, 1.2rem);
+  z-index: 8000;
   display: none;
   gap: clamp(0.35rem, 2cqh, 0.7rem);
   justify-items: center;

@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { after, begun, calledOut, over } from '../site/js/inning.js';
+
+const plays = (results, from = begun()) => results.reduce(after, from);
+
+test('three strikes is an out, and a foul is never the third', () => {
+  assert.equal(plays([{ what: 'missed' }, { what: 'taken' }]).strikes, 2);
+  assert.deepEqual(plays([{ what: 'foul' }, { what: 'foul' }, { what: 'foul' }, { what: 'foul' }]).strikes, 2);
+  const struckOut = plays([{ what: 'missed' }, { what: 'foul' }, { what: 'taken' }]);
+  assert.equal(struckOut.outs, 1);
+  assert.equal(struckOut.strikes, 0);
+});
+
+const single = { what: 'play', outs: 0, runs: 0, on: [true, false, false], hit: true, bases: 1, far: 90 };
+
+test('a ball in play counts what the fielders made of it', () => {
+  const on = plays([{ what: 'missed' }, single]);
+  assert.deepEqual(on.on, [true, false, false]);
+  assert.deepEqual([on.hits, on.strikes, on.longest], [1, 0, 90]);
+  const scored = after(on, { what: 'play', outs: 0, runs: 1, on: [false, true, false], hit: true, bases: 2, far: 150 });
+  assert.deepEqual([scored.runs, scored.hits, scored.longest], [1, 2, 150]);
+  assert.deepEqual(scored.on, [false, true, false]);
+  // A runner forced at second with the batter safe is an out and no hit.
+  const forced = after(on, { what: 'play', outs: 1, runs: 0, on: [true, false, false], hit: false, bases: 1, far: 70 });
+  assert.deepEqual([forced.outs, forced.hits, forced.longest], [1, 1, 90]);
+  assert.deepEqual(forced.on, [true, false, false]);
+});
+
+test('a home run scores everybody', () => {
+  const loaded = { ...begun(), on: [true, true, true], strikes: 2 };
+  const slam = after(loaded, { what: 'play', outs: 0, runs: 4, on: [false, false, false], hit: true, bases: 4, far: 230 });
+  assert.equal(slam.runs, 4);
+  assert.deepEqual(slam.on, [false, false, false]);
+  assert.equal(slam.homers, 1);
+  assert.equal(slam.strikes, 0);
+});
+
+test('a double play is two outs, and three outs end it', () => {
+  const on = { ...begun(), on: [true, false, true], strikes: 1 };
+  const two = after(on, { what: 'play', outs: 2, runs: 1, on: [false, false, false], hit: false, bases: 0 });
+  assert.deepEqual([two.outs, two.runs, two.strikes], [2, 1, 0]);
+  const done = after(two, { what: 'play', outs: 1, runs: 0, on: [false, false, false], hit: false, bases: 0 });
+  assert.equal(over(done), true);
+  // Nothing more happens once it is over.
+  assert.deepEqual(after(done, single), done);
+});
+
+test('a ball in play is called by what came of it', () => {
+  assert.deepEqual(calledOut({ out: 'caught', by: 'centre', outs: 1, runs: 0 }), { call: 'Caught!', says: 'Out, by centre field' });
+  assert.deepEqual(calledOut({ out: 'caught', by: 'centre', outs: 1, runs: 1 }), { call: 'Caught!', says: 'A run scores' });
+  assert.deepEqual(calledOut({ out: 'thrown', by: 'short', outs: 1, runs: 0 }), { call: 'Out at first', says: 'Thrown out by shortstop' });
+  assert.deepEqual(calledOut({ out: 'thrown', by: 'short', outs: 2, runs: 0 }), { call: 'Double play!', says: 'Two outs' });
+  const forced = { bases: 1, by: 'third', outs: 1, runs: 0, runners: [{ from: 1, to: 2, out: { base: 2 } }, { from: 0, to: 1 }] };
+  assert.deepEqual(calledOut(forced), { call: 'Out at second', says: 'You’re safe at first' });
+  assert.deepEqual(calledOut({ bases: 2, by: 'left', outs: 0, runs: 0 }), { call: 'Double', says: 'Safe!' });
+  assert.deepEqual(calledOut({ bases: 1, by: 'left', outs: 0, runs: 2 }), { call: 'Single', says: '2 runs score' });
+  assert.deepEqual(calledOut({ bases: 4, outs: 0, runs: 1 }, 231), { call: 'Home run!', says: '231 feet' });
+  assert.deepEqual(calledOut({ bases: 4, outs: 0, runs: 4 }, 231), { call: 'Home run!', says: '4 runs score' });
+});

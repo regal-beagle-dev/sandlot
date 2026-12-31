@@ -6,28 +6,37 @@ import { BASES, FENCE, farFromHome, sprayOf } from './field.js';
 const GRAVITY = 32.2;
 // How much the air slows a ball, for each foot a second it is going.
 const AIR = 0.0012;
-// How much of its speed a ball keeps when it lands: up, and along.
-const BOUNCES = 0.42;
-const GRIPS = 0.7;
+// How much of its speed downward a ball comes back up with when it lands on grass.
+const BOUNCES = 0.36;
+// How much the ground takes off a ball's speed along it, for each foot a second it came
+// down at: a ball dropping steeply all but stops, and one skimming keeps going.
+const GRIPS = 0.3;
+// A ball coming up slower than this has stopped bouncing, and rolls.
+const ROLLS_UNDER = 4;
 // How fast a rolling ball slows, in feet a second every second.
-const ROLLS = 16;
+const ROLLS = 18;
+// How much of its speed a ball comes back off the fence with.
+const OFF_THE_FENCE = 0.3;
 const STEP = 1 / 120;
 const LONGEST = 9;
 
 /** A ball is fair inside the lines, which are this many degrees each side of second base. */
 export const FAIR = 45;
+// The fence goes on round past the lines, this many degrees each side.
+const FENCED = 100;
 
 /**
  * The flight of a ball that leaves `from` at `velocity`, in feet a second. It answers where
  * the ball is at any moment with `at(seconds)`, how long it `lasts`, what `kind` of hit it
  * was, and how `far` it went: to where it came down, or for a ball on the ground to where it
- * stopped.
+ * stopped. A ball that first comes down before it is past the bases is on the ground.
  */
 export function flown(from, velocity) {
   const path = [];
   const ball = { ...from };
   const going = { ...velocity };
   let landed;
+  let downAfter;
   let judged;
   let high = from.y;
   let over = false;
@@ -58,20 +67,40 @@ export function flown(from, velocity) {
     if (!landed && !over && out >= FENCE.far && inside && ball.y > FENCE.tall) over = true;
     if (ball.y <= 0) {
       ball.y = 0;
-      landed ??= { x: ball.x, z: ball.z };
+      if (!landed) {
+        landed = { x: ball.x, z: ball.z };
+        downAfter = time;
+      }
       // A ball over the fence is gone where it comes down.
       if (over) break;
       if (!rolling) {
-        if (going.y > -6) rolling = true;
-        going.y = rolling ? 0 : -going.y * BOUNCES;
-        going.x *= GRIPS;
-        going.z *= GRIPS;
+        // The ground takes more off a ball that comes down hard on it.
+        const hard = -going.y;
+        const along = Math.hypot(going.x, going.z);
+        const kept = along > 0 ? Math.max(0, along - GRIPS * (1 + BOUNCES) * hard) / along : 0;
+        going.x *= kept;
+        going.z *= kept;
+        going.y = hard * BOUNCES;
+        if (going.y < ROLLS_UNDER) {
+          rolling = true;
+          going.y = 0;
+        }
       }
     }
     // A ball on the ground is fair or foul where it passes the bases.
     if (!judged && landed && out >= BASES) judged = { x: ball.x, z: ball.z };
-    // The fence stops what doesn't clear it, and nothing is followed forever.
-    if (!over && inside && out >= FENCE.far) break;
+    // What doesn't clear the fence comes back off it, and drops.
+    if (!over && out >= FENCE.far && ball.y <= FENCE.tall && Math.abs(sprayOf(ball)) <= FENCED) {
+      const [x, z] = [ball.x / out, ball.z / out];
+      const outward = going.x * x + going.z * z;
+      if (outward > 0) {
+        going.x -= (1 + OFF_THE_FENCE) * outward * x;
+        going.z -= (1 + OFF_THE_FENCE) * outward * z;
+      }
+      ball.x = x * FENCE.far;
+      ball.z = z * FENCE.far;
+    }
+    // Nothing is followed forever.
     if (out >= FENCE.far * 1.6) break;
   }
   path.push({ ...ball });
@@ -80,13 +109,15 @@ export function flown(from, velocity) {
   landed ??= rests;
   const first = farFromHome(landed);
   const fair = Math.abs(sprayOf(first >= BASES ? landed : (judged ?? rests))) <= FAIR;
-  const kind = over ? 'homer' : !fair ? 'foul' : first < 35 ? 'grounder' : high > 30 && first < 110 ? 'pop' : high <= 14 ? 'liner' : 'fly';
+  const kind = over ? 'homer' : !fair ? 'foul' : first < BASES ? 'grounder' : high > 30 && first < 110 ? 'pop' : high <= 14 ? 'liner' : 'fly';
   const lasts = (path.length - 1) * 2 * STEP;
 
   return {
     kind,
     far: Math.round(kind === 'grounder' ? farFromHome(rests) : first),
     lasts,
+    /** How long it is in the air before it first comes down, in seconds. */
+    downAfter: downAfter ?? lasts,
     high,
     lands: landed,
     rests,

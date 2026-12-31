@@ -54,13 +54,15 @@ const from = (camera, spot) => ({ x: spot.x - camera.at.x, y: spot.y - camera.at
  * A camera's view of the field in a picture `wide` times as wide as it is tall. `seen` says
  * where a spot is in the picture: `x` and `y` as shares of its width and its height, from
  * the top left, and `size`, how tall one foot is there as a share of the picture's height.
- * `deep` says how far in front of the camera a spot is: behind it, less than nothing.
+ * `deep` says how far in front of the camera a spot is: behind it, less than nothing, and
+ * `across` is the way along the ground that goes to the right of the picture.
  */
 export function viewFrom(camera = BEHIND_THE_PLATE, wide = 16 / 9) {
   const { toward, across, up } = looking(camera);
   const deep = (spot) => dot(from(camera, spot), toward);
   return {
     deep,
+    across,
     seen(spot) {
       const out = from(camera, spot);
       const size = camera.focal / dot(out, toward);
@@ -116,12 +118,17 @@ export function standing(spot, wide = 16 / 9, camera = BEHIND_THE_PLATE) {
   };
 }
 
-/** Where a point on the canvas of a figure that stands on a spot and faces the plate is. */
-export function ofFigure(spot, point) {
+/**
+ * Where a point on the canvas of a figure that stands on a spot is. A figure faces whoever
+ * is looking, so `across` is the way that goes to the right of their picture: for a camera
+ * behind the plate, along the plate.
+ */
+export function ofFigure(spot, point, across = { x: 1, z: 0 }) {
+  const aside = (point.x - FIGURE.ground.x) / A_FOOT;
   return {
-    x: spot.x + (point.x - FIGURE.ground.x) / A_FOOT,
+    x: spot.x + across.x * aside,
     y: spot.y + (FIGURE.ground.y - point.y) / A_FOOT,
-    z: spot.z,
+    z: spot.z + across.z * aside,
   };
 }
 

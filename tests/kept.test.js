@@ -5,17 +5,17 @@ import { choicesFrom, keepSound, rulesFrom, soundOn } from '../site/js/kept.js';
 const STANCES = ['classic', 'squat', 'open'];
 
 test('a player with nothing kept bats right, stands the first way, and sees pitches everywhere', () => {
-  assert.deepEqual(choicesFrom(null, STANCES), { hand: 'right', stance: 'classic', parts: Array(9).fill(true), best: undefined });
+  assert.deepEqual(choicesFrom(null, STANCES), { hand: 'right', stance: 'classic', parts: Array(9).fill(true), best: undefined, mostRuns: 0 });
   assert.equal(choicesFrom(undefined, []).stance, 'classic');
 });
 
 test('what a player kept is theirs again, and anything that doesn’t fit is the usual', () => {
   const parts = [true, false, true, true, true, true, true, true, false];
-  const kept = choicesFrom({ hand: 'left', stance: 'open', parts, best: { fair: 7, homers: 2, longest: 210 } }, STANCES);
-  assert.deepEqual(kept, { hand: 'left', stance: 'open', parts, best: { fair: 7, homers: 2, longest: 210 } });
+  const kept = choicesFrom({ hand: 'left', stance: 'open', parts, best: { fair: 7, homers: 2, longest: 210 }, mostRuns: 6 }, STANCES);
+  assert.deepEqual(kept, { hand: 'left', stance: 'open', parts, best: { fair: 7, homers: 2, longest: 210 }, mostRuns: 6 });
 
-  const odd = choicesFrom({ hand: 'both', stance: 'moonwalk', parts: 'all', best: 3 }, STANCES);
-  assert.deepEqual(odd, { hand: 'right', stance: 'classic', parts: Array(9).fill(true), best: undefined });
+  const odd = choicesFrom({ hand: 'both', stance: 'moonwalk', parts: 'all', best: 3, mostRuns: 'lots' }, STANCES);
+  assert.deepEqual(odd, { hand: 'right', stance: 'classic', parts: Array(9).fill(true), best: undefined, mostRuns: 0 });
 });
 
 test('a grown-up sets how fast the pitches come and how many balls are in a bucket', () => {
