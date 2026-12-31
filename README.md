@@ -69,6 +69,14 @@ A fielder who has the ball has it in the glove, moves it to the hand to throw, a
 go from there: `figure.at('hand-glove')` and `figure.at('hand-throwing')` say where those
 are.
 
+- **A fielder dives** for a fly they only just get under, and an infielder for a ground
+  ball going by at full stretch. Having dived, they are half a second longer getting up
+  to throw, which is sometimes the difference.
+- **A runner slides** when they and the ball get to a base within about half a second of
+  each other, safe or out. Nobody slides into first.
+- **The count moves as the play does.** An out shows, and sounds, the moment it is made,
+  and a run the moment it comes home. A ball into a glove pops.
+
 They run 14 feet a second to a runner's 17, take half a second to react and nearly a
 second to get rid of the ball, an outfielder a little longer, and throw 52 feet a second.
 The outfielders play in, the way children do. Those numbers decide how many balls are

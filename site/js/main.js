@@ -44,6 +44,10 @@ const RELEASE_MS = 980 * 0.45;
 const BETWEEN_MS = 1300;
 const AFTER_A_HOMER_MS = 2200;
 const A_STEP = 0.3;
+// How long before the base a runner who slides goes down, in seconds, and how much quicker
+// than the arcade plays it, so that they are on the ground for the last of the way.
+const SLIDES_FOR = 0.6;
+const SLIDE_SPEED = 1.25;
 // How much of the field the camera shows round a runner it is following, in feet.
 const ROUND_A_RUNNER = 50;
 
@@ -100,11 +104,13 @@ function say(call, says, big = false) {
 const pips = (name, of, filled) =>
   `<span class="pips ${name}">${Array.from({ length: of }, (_, nth) => `<i${nth < filled ? ' class="made"' : ''}></i>`).join('')}</span>`;
 
-function count() {
+// While a play is on, the outs and runs it has made so far show before it is called.
+function count(sofar = { outs: 0, runs: 0 }) {
   if (mode === 'inning') {
     const board = find('.count');
-    board.setAttribute('aria-label', `Outs ${inning.outs}, strikes ${inning.strikes}, runs ${inning.runs}`);
-    board.innerHTML = `Outs ${pips('outs', OUTS, inning.outs)} Strikes ${pips('strikes', STRIKES_OUT, inning.strikes)} Runs <b>${inning.runs}</b>`;
+    const [outs, runs] = [Math.min(OUTS, inning.outs + sofar.outs), inning.runs + sofar.runs];
+    board.setAttribute('aria-label', `Outs ${outs}, strikes ${inning.strikes}, runs ${runs}`);
+    board.innerHTML = `Outs ${pips('outs', OUTS, outs)} Strikes ${pips('strikes', STRIKES_OUT, inning.strikes)} Runs <b>${runs}</b>`;
     return;
   }
   find('.count').removeAttribute('aria-label');
@@ -135,6 +141,8 @@ function onBaseNumber(nth) {
 const RUNNER_DOES = {
   right: (figure) => void figure.play('run'),
   left: (figure) => void figure.play('run'),
+  'slide-right': (figure) => void figure.play('slide', { speed: SLIDE_SPEED }),
+  'slide-left': (figure) => void figure.play('slide', { speed: SLIDE_SPEED }),
   waiting: (figure) => void figure.play('idle'),
   out: (figure) => void figure.play('slump', { next: 'idle' }),
   home: (figure) => void figure.play('fist-pump', { next: 'idle' }),
@@ -146,7 +154,8 @@ function put(runner, where, doing) {
   scene.stand(runner.element, where);
   if (doing === runner.doing) return;
   runner.doing = doing;
-  runner.figure.facing?.(doing === 'right' || doing === 'left' ? doing : 'front');
+  const way = doing.split('-').at(-1);
+  runner.figure.facing?.(way === 'right' || way === 'left' ? way : 'front');
   RUNNER_DOES[doing](runner.figure);
 }
 
@@ -408,7 +417,7 @@ function putInPlay(from, velocity, timing) {
   const off = { x: velocity.x * field.lively, y: velocity.y * field.lively, z: velocity.z * field.lively };
   const flight = flown(from, off, field);
   const play = team.out ? played(flight, { on: inning.on, outs: inning.outs, field }) : alone(flight, { field });
-  hit = { flight, play, since: performance.now(), timing };
+  hit = { flight, play, since: performance.now(), timing, outs: 0, runs: 0, pops: 0 };
   sounds.play(play.foul ? 'foul' : 'crack');
   say('', capital(timing));
   main.dataset.view = 'field';
@@ -430,7 +439,10 @@ function runOn(since) {
     // A batter is off as the ball is hit. A runner waits on their base until they go.
     const stopped = runner.stops !== undefined && since >= runner.stops;
     const going = runner.to > runner.from && !there && !stopped && (mine || since >= runner.sets);
-    const doing = going ? heading : isOut ? 'out' : there && runner.to === 4 && mine ? 'home' : 'waiting';
+    // On a close play the last few steps are a slide.
+    const left = ((runner.to - runner.from) * field.bases - ran) / runner.speed;
+    const moving = going && runner.slides && left < SLIDES_FOR ? `slide-${heading}` : heading;
+    const doing = going ? moving : isOut ? 'out' : there && runner.to === 4 && mine ? 'home' : 'waiting';
     const body = mine ? atBat : onBaseNumber(wereOn.indexOf(runner));
     put(body, where, doing);
     // Whoever has scored is off the field, and so is whoever is out, on the map.
@@ -473,7 +485,8 @@ function countHit() {
     inning = after(inning, { what: 'play', ...play, far: flight.far });
     const { call, says } = calledOut(play, flight.far);
     say(call, says, homer || play.outs > 1);
-    if (!homer) sounds.play(play.outs > 0 ? 'out' : 'safe');
+    // An out has been heard already, when it was made.
+    if (!homer && play.outs === 0 && play.runs === 0) sounds.play('safe');
   }
   if (homer) {
     sounds.play('homer');
@@ -530,6 +543,21 @@ function finish() {
   show('done');
 }
 
+// What a play sounds like as it happens, and the count as it stands: a ball into a glove,
+// each out as it is made, and each run as it comes home.
+function hear(since) {
+  const { play } = hit;
+  const pops = (since >= play.at ? 1 : 0) + play.throws.filter((thrown) => since >= thrown.arrives).length;
+  const outs = play.runners.filter((runner) => runner.out && since >= runner.out.when).length;
+  const home = play.runners.filter((runner) => !runner.out && runner.to === 4 && since >= runner.sets + ((4 - runner.from) * field.bases) / runner.speed);
+  const runs = Math.min(play.runs, home.length);
+  if (pops > hit.pops && outs === hit.outs) sounds.play('pop');
+  if (outs > hit.outs) sounds.play('out');
+  else if (runs > hit.runs) sounds.play('run');
+  if (outs !== hit.outs || runs !== hit.runs) count({ outs, runs });
+  Object.assign(hit, { pops, outs, runs });
+}
+
 // Every frame while a ball that was hit is in play: the ball, the fielders, the batter and
 // the camera, and the call when it has come to something.
 function inPlay(now, seconds) {
@@ -545,6 +573,7 @@ function inPlay(now, seconds) {
   scene.ball(ball);
   scene.track(flight, Math.min(since, play.by ? play.at : flight.lasts));
   if (team.out) scene.gloves(team.spots);
+  if (play.by && !hit.called) hear(since);
 
   if (since >= play.calls && !hit.called) {
     hit.called = true;
