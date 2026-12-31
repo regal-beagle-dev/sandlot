@@ -90,7 +90,8 @@ export function alone(flight, { speed = RUNS, field = USUAL } = {}) {
  * What the fielders make of a hit. `flight` is the ball's, from flight.js. `on` is who is on
  * first, second and third, `outs` how many are out already, `speed` how fast the batter
  * runs, and `field` the one it is played on, whose `fielders` these are unless others are
- * given. A runner can be anything with a `speed` of their own, or just `true`. It answers:
+ * given. A runner can be anything with a `speed` of their own, or just `true`, and `who` is
+ * the same for the batter: whoever ends up on a base is that same thing in `on`. It answers:
  *
  * - `by`, who fields it, `at`, when they have it, and `where`, whether it was `caught`,
  *   and whether they `dived` for it
@@ -106,20 +107,20 @@ export function alone(flight, { speed = RUNS, field = USUAL } = {}) {
  *
  * A ball over the fence or foul is nobody's: it has no fielder.
  */
-export function played(flight, { on = [false, false, false], outs = 0, field = USUAL, fielders = field.positions, speed = RUNS } = {}) {
+export function played(flight, { on = [false, false, false], outs = 0, field = USUAL, fielders = field.positions, speed = RUNS, who = true } = {}) {
   const BASES = field.bases;
   const AROUND = field.around;
   const reaches = reachesOn(BASES);
   if (flight.kind === 'foul') return { bases: 0, foul: true, runners: [], outs: 0, runs: 0, on, calls: flight.lasts, ends: flight.lasts };
 
-  const batter = { from: 0, to: 1, speed, sets: GETS_GOING, forced: true };
+  const batter = { from: 0, to: 1, who, speed, sets: GETS_GOING, forced: true };
   const quick = flight.kind === 'grounder' || outs === OUTS - 1;
   const runners = [3, 2, 1]
     .filter((base) => on[base - 1])
     .map((base) => {
       // A runner has to go when every base behind them is taken.
       const forced = on.slice(0, base - 1).every(Boolean);
-      return { from: base, to: forced ? base + 1 : base, speed: on[base - 1].speed ?? RUNS, sets: quick ? JUMPS : WATCHES, forced };
+      return { from: base, to: forced ? base + 1 : base, who: on[base - 1], speed: on[base - 1].speed ?? RUNS, sets: quick ? JUMPS : WATCHES, forced };
     });
   runners.push(batter);
 
@@ -134,7 +135,7 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
       outs: put.length,
       // Nothing scores on a play that ends the inning with a catch or a force.
       runs: over ? 0 : home.length,
-      on: [1, 2, 3].map((base) => !over && runners.some((runner) => !runner.out && runner.to === base)),
+      on: [1, 2, 3].map((base) => (!over && runners.find((runner) => !runner.out && runner.to === base)?.who) || false),
       bases: batter.out ? 0 : batter.to,
       ...(batter.out ? { out: batter.out.how } : {}),
       hit: !batter.out && put.length === 0,
