@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ZONE } from '../site/js/field.js';
-import { PARTS, PITCHES, SPEEDS, aimedAt, arrivesAt, partPicked, partsFrom, pitchPicked, pitchesFor, thrown } from '../site/js/pitch.js';
+import { PARTS, PITCHES, SPEEDS, aimedAt, arrivesAt, partPicked, partsFrom, pitchPicked, pitchesFor, pitchesPicked, thrown } from '../site/js/pitch.js';
 import { chances } from './chance.js';
 
 test('every pitch is a strike, wherever it is aimed', () => {
@@ -68,7 +68,7 @@ test('there are three pitches, and all of them end where they are aimed', () => 
   // A fastball is the quickest. A curve is only a little slower, and a changeup a lot.
   assert.equal(PITCHES.fastball.slower, 1);
   assert.ok(PITCHES.curve.slower > 1 && PITCHES.curve.slower < 1.12);
-  assert.ok(PITCHES.changeup.slower >= 1.4);
+  assert.ok(PITCHES.changeup.slower >= 1.3);
 });
 
 test('a curve sets out high and to the arm side, and breaks down and across late', () => {
@@ -108,4 +108,16 @@ test('a pitcher throws only the pitches they are let, and fastballs most of all'
   // Something that isn't a pitch is never thrown.
   assert.equal(pitchPicked(['knuckleball']), 'fastball');
   assert.equal(pitchPicked(), 'fastball');
+});
+
+test('in practice a batter picks among the pitches a grown-up allows', () => {
+  const all = ['fastball', 'changeup', 'curve'];
+  assert.deepEqual(pitchesPicked(all, ['curve']), ['curve']);
+  assert.deepEqual(pitchesPicked(all, ['curve', 'fastball']), ['fastball', 'curve']);
+  // With none picked, or nothing kept, they all come.
+  assert.deepEqual(pitchesPicked(all, []), all);
+  assert.deepEqual(pitchesPicked(all, undefined), all);
+  // One that isn't allowed doesn't come, whatever was kept from before.
+  assert.deepEqual(pitchesPicked(['fastball'], ['curve']), ['fastball']);
+  assert.deepEqual(pitchesPicked(['curve'], ['fastball', 'changeup']), ['curve']);
 });

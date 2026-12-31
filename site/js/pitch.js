@@ -52,7 +52,7 @@ export function aimedAt(part, chance = Math.random) {
  */
 export const PITCHES = {
   fastball: { slower: 1, down: 0, across: 0, often: 5 },
-  changeup: { slower: 1.45, down: 0.45, across: 0, often: 3 },
+  changeup: { slower: 1.38, down: 0.45, across: 0, often: 3 },
   curve: { slower: 1.07, down: 1.9, across: 0.9, often: 2 },
 };
 
@@ -60,6 +60,15 @@ export const PITCHES = {
 export function pitchesFor(setting) {
   const named = Object.keys(PITCHES).filter((name) => Array.isArray(setting) && setting.includes(name));
   return named.length > 0 ? named : ['fastball'];
+}
+
+/**
+ * The pitches that come in practice: the ones a player has picked out of those a grown-up
+ * allows, and all of those when they have picked none of them.
+ */
+export function pitchesPicked(allowed, picked) {
+  const both = allowed.filter((name) => Array.isArray(picked) && picked.includes(name));
+  return both.length > 0 ? both : allowed;
 }
 
 /** One of the pitches allowed, by chance, the commoner ones more often. */

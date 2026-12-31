@@ -11,7 +11,7 @@
     { "key": "balls-a-bucket", "name": "Balls in a bucket of batting practice", "min": 5, "max": 30, "default": 12 },
     {
       "key": "pitches",
-      "name": "Pitches thrown in an inning",
+      "name": "Pitches that are thrown",
       "choices": ["fastball", "changeup", "curve"],
       "several": true,
       "default": ["fastball"]

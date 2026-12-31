@@ -15,7 +15,7 @@ import { flown } from './flight.js';
 import { OUTS, STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
 import { PARKS, parkCalled } from './parks.js';
 import { choicesFrom, keepSound, rulesFrom, soundOn } from './kept.js';
-import { PARTS, PITCHES, SPEEDS, aimedAt, arrivesAt, partPicked, pitchPicked, thrown } from './pitch.js';
+import { PARTS, PITCHES, SPEEDS, aimedAt, arrivesAt, partPicked, pitchPicked, pitchesPicked, thrown } from './pitch.js';
 import { ranTo } from './running.js';
 import { Scene } from './scene.js';
 import { Sounds } from './sounds.js';
@@ -209,7 +209,7 @@ function clearTheBases() {
 }
 
 const keep = () =>
-  jamma?.save({ hand: choices.hand, stance: choices.stance, parts: choices.parts, park: choices.park, best: choices.best, mostRuns: choices.mostRuns });
+  jamma?.save({ hand: choices.hand, stance: choices.stance, parts: choices.parts, throws: choices.throws, park: choices.park, best: choices.best, mostRuns: choices.mostRuns });
 
 // Goes to a park: the field is laid out, and the pitcher stands on its mound.
 function goTo(park) {
@@ -314,6 +314,31 @@ function fillParts() {
     }),
   );
   scene.pitchTo(choices.parts);
+  fillKinds();
+}
+
+// Which pitches come in practice: a button for each one a grown-up allows, when that is
+// more than fastballs. With none picked they all come, so all of them are.
+function fillKinds() {
+  const allowed = rules.pitches;
+  const coming = pitchesPicked(allowed, choices.throws);
+  find('.where').dataset.kinds = allowed.length < 2 ? 'none' : 'some';
+  find('.kinds').replaceChildren(
+    ...(allowed.length < 2 ? [] : allowed).map((name) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = name;
+      button.setAttribute('aria-pressed', String(coming.includes(name)));
+      button.addEventListener('click', () => {
+        const picked = coming.includes(name) ? coming.filter((each) => each !== name) : [...coming, name];
+        choices.throws = pitchesPicked(allowed, picked);
+        sounds.play('tap');
+        fillKinds();
+        keep();
+      });
+      return button;
+    }),
+  );
 }
 
 // Back behind the plate: nothing in the air, the fielders where they stand, and whoever is
@@ -391,6 +416,7 @@ async function playBall(as) {
   // What a grown-up has set is asked for each time, so a change is there for the next go.
   const settings = await jamma?.settings?.();
   if (settings) rules = rulesFrom(settings);
+  fillKinds();
   mode = as;
   main.dataset.mode = mode;
   tally = fresh(rules.balls);
@@ -424,9 +450,9 @@ async function throwOne(mine) {
   from ??= handOf(pitcher) ?? { x: 0.9, y: field.mound.tall + 3.3, z: field.mound.z };
   pitcher.hold(null);
   const to = aimedAt(partPicked(mode === 'inning' ? ANYWHERE : choices.parts));
-  // In an inning the pitcher throws whichever pitches a grown-up has let them. Practice is
-  // fastballs.
-  const kind = mode === 'inning' ? pitchPicked(rules.pitches) : 'fastball';
+  // The pitcher throws whichever pitches a grown-up has let them. In practice the batter
+  // picks among those.
+  const kind = pitchPicked(mode === 'inning' ? rules.pitches : pitchesPicked(rules.pitches, choices.throws));
   const takes = SPEEDS[rules.speed] * PITCHES[kind].slower;
   pitch = { from, to, takes, kind, since: performance.now(), at: thrown(from, to, takes, PITCHES[kind]), over: false };
 }
@@ -562,7 +588,9 @@ function countStrike(result) {
   if (mode !== 'inning') {
     tally = counted(tally, result);
     const { call, says } = called(result);
-    say(call, says);
+    // A pitch that wasn't a fastball is named, in practice as in an inning.
+    const named = result.kind && result.kind !== 'fastball' ? (result.outcome === 'taken' ? `That was a ${result.kind}` : `${says}, on a ${result.kind}`) : says;
+    say(call, named);
     return;
   }
   const before = inning;

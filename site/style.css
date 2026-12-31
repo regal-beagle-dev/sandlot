@@ -191,6 +191,16 @@ main[data-view="field"] .map { width: 34cqh; }
   cursor: pointer;
 }
 .where button[aria-pressed="true"] { background: #fff; }
+/* Which pitches come, in practice, when a grown-up has let in more than fastballs: a button
+   for each beside the squares, so the picker is no taller than it was. */
+.where[data-kinds="some"] { display: grid; grid-template-columns: auto auto; column-gap: 0.35rem; }
+.where[data-kinds="some"] p { grid-column: 1 / -1; }
+.where .kinds { display: grid; grid-auto-rows: 1fr; gap: 0.25rem; margin-top: 0.25rem; }
+.where .kinds:empty { display: none; }
+.where .kinds button { width: auto; aspect-ratio: auto; padding: 0 0.4rem; color: #fff; font: inherit; font-size: 0.7em; text-transform: capitalize; }
+.where .kinds button:hover { background: rgb(255 255 255 / 0.2); }
+.where .kinds button[aria-pressed="true"],
+.where .kinds button[aria-pressed="true"]:hover { background: #fff; color: #1d2136; }
 main:not([data-screen="ready"], [data-screen="practice"]) :is(.where, .count) { display: none; }
 main:not([data-screen="practice"]) :is(.said, .map) { display: none; }
 
