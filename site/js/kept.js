@@ -3,7 +3,7 @@
 
 import { USUAL_BALLS } from './bucket.js';
 import { parkCalled } from './parks.js';
-import { SPEEDS, USUAL_SPEED, partsFrom } from './pitch.js';
+import { SPEEDS, USUAL_SPEED, partsFrom, pitchesFor } from './pitch.js';
 
 const SOUND_KEPT_AS = 'sandlot:sound';
 
@@ -40,12 +40,16 @@ export function choicesFrom(saved, stances = []) {
   };
 }
 
-/** What a grown-up set: how fast the pitches come, and how many balls are in a bucket. */
+/**
+ * What a grown-up set: how fast the pitches come, how many balls are in a bucket, and which
+ * pitches are thrown in an inning.
+ */
 export function rulesFrom(settings) {
   const set = settings && typeof settings === 'object' ? settings : {};
   const balls = Number(set['balls-a-bucket']);
   return {
     speed: Object.hasOwn(SPEEDS, set['pitch-speed']) ? set['pitch-speed'] : USUAL_SPEED,
     balls: Number.isInteger(balls) && balls >= 5 && balls <= 30 ? balls : USUAL_BALLS,
+    pitches: pitchesFor(set.pitches),
   };
 }
