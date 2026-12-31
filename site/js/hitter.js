@@ -13,7 +13,7 @@ import { edgeOf, outside } from './mound.js';
 
 // How often a batter swings: at a pitch in the middle, at one in a corner, and at anything
 // in the zone with two strikes on them.
-const SWINGS = { middle: 0.86, corner: 0.52, protecting: 0.95 };
+const SWINGS = { middle: 0.92, corner: 0.7, protecting: 0.95 };
 // How often a batter chases a pitch that is only just a ball, how far out a pitch is, in
 // feet, for that to be a third as often, and how much more often with two strikes.
 const CHASES = { just: 0.42, fades: 0.3, protecting: 1.4 };

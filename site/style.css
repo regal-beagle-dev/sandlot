@@ -124,7 +124,7 @@ main[data-view="bat"] .fielder[data-plays="catcher"] { display: none; }
 }
 .shade { background: rgb(0 0 0 / 0.25); }
 
-.count, .said, .map, .where, .meter, .throws { position: absolute; z-index: 7000; }
+.count, .said, .map, .where, .meter, .arm, .throws { position: absolute; z-index: 7000; }
 
 .count {
   left: 2cqw;
@@ -147,13 +147,28 @@ main[data-view="bat"] .fielder[data-plays="catcher"] { display: none; }
 .count .side.us, .line .us th { background: #2a6f97; }
 .count .side:last-of-type { margin-right: 0.7em; }
 
-/* A game's score inning by inning, when it is over. */
-.line { border-collapse: separate; border-spacing: 0.2rem; font-size: 0.95em; }
-.line th, .line td { min-width: 1.6em; padding: 0.1rem 0.35rem; border-radius: 0.35rem; text-align: center; }
-.line thead th { color: var(--soft); font-weight: 700; }
-.line tbody th { color: #fff; text-align: left; }
-.line td { background: var(--tile-hover); }
-.line td:last-child { background: var(--gold); color: #1d2136; }
+/* While the sides change over nobody is at bat. */
+main[data-changing] .batter { display: none; }
+
+/* A game's box score, when it is over: the card is in the middle and as big as it needs
+   to be. The score inning by inning, then each side's batters, then the pitching. */
+.card.done[data-of="game"] { top: 50%; right: auto; left: 50%; transform: translate(-50%, -50%); width: min(46rem, 94cqw); max-height: 94cqh; }
+.box { display: grid; gap: clamp(0.4rem, 2cqh, 0.8rem); justify-items: center; width: 100%; }
+.box table { border-collapse: separate; border-spacing: 0.2rem; }
+.box th, .box td { min-width: 1.7em; padding: 0.1rem 0.4rem; border-radius: 0.35rem; text-align: center; }
+.box thead th { color: var(--soft); font-weight: 700; }
+.box tbody th, .box tfoot th { text-align: left; }
+.box td { background: var(--tile-hover); }
+.line { font-size: 1.15em; }
+.line tbody th { color: #fff; }
+.line .sum { background: var(--gold); color: #1d2136; }
+.lines { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 1.2rem; }
+.batting { font-size: 0.85em; }
+.batting caption { padding-bottom: 0.15rem; border-radius: 0.35rem; color: #fff; font-weight: 700; }
+.batting.us caption { background: #2a6f97; }
+.batting.them caption { background: #c2410c; }
+.batting tfoot td, .batting tfoot th { border-top: 2px solid var(--line); border-radius: 0; background: transparent; }
+.pitched { color: var(--soft); font-size: 0.85em; }
 .pips.outs .made { background: #ff7a59; border-color: #ff7a59; }
 .pips.strikes .made { background: var(--gold); border-color: var(--gold); }
 .count b { font-size: 1.15em; }
@@ -271,6 +286,33 @@ main[data-mode="pitching"][data-screen="practice"][data-step="aim"] .stage { cur
 .meter[data-made="red"] i { background: #ff9a9d; }
 main:not([data-mode="pitching"][data-screen="practice"]:is([data-step="aim"], [data-step="meter"])) .meter { display: none; }
 
+/* How much is left in a pitcher's arm, under the meter: a bar that empties as they throw,
+   and how many they have thrown. */
+.arm {
+  --left: 1;
+  left: 56%;
+  top: calc(60cqh + clamp(1rem, 5cqh, 1.7rem) + 0.9rem);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: rgb(29 33 54 / 0.72);
+  color: #fff;
+  font-size: clamp(0.7rem, 3cqh, 0.9rem);
+  pointer-events: none;
+}
+.arm i {
+  width: clamp(4rem, 14cqw, 8rem);
+  height: 0.55rem;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--fill, #6fdc9a) calc(var(--left) * 100%), transparent calc(var(--left) * 100%));
+}
+.arm[data-is="tiring"] { --fill: #ffc93c; }
+.arm[data-is="tired"] { --fill: #ff7a59; }
+main:not([data-mode="pitching"][data-screen="practice"]:is([data-step="aim"], [data-step="meter"])) .arm { display: none; }
+
 /* What a pitcher throws. */
 .throws {
   right: 2cqw;
@@ -327,6 +369,11 @@ main[data-screen="done"] .done { display: grid; }
 .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
 .pick { display: flex; align-items: center; gap: 0.5rem; }
 .pick span { color: var(--soft); min-width: 3.6rem; text-align: right; }
+/* With a game or stats to choose about, the card has more on it: its rows are closer, and
+   the word about swinging gives up its place. */
+.ready:has(:is(.shirts, .statted):not([hidden])) { gap: clamp(0.25rem, 1.3cqh, 0.5rem); }
+.ready:has(:is(.shirts, .statted):not([hidden])) .pick button { padding-block: 0.3rem; }
+.ready:has(:is(.shirts, .statted):not([hidden])) .hint { display: none; }
 .stance-name { min-width: 6.5rem; text-transform: capitalize; }
 .parks { display: flex; gap: 0.4rem; }
 .parks button { padding: 0.2rem 0.45rem; }

@@ -17,6 +17,12 @@
       "default": ["fastball"]
     },
     { "key": "pitching", "name": "Players can pitch an inning", "choices": ["off", "on"], "default": "off" },
+    {
+      "key": "pitching-level",
+      "name": "How hard it is to pitch: how much of the meter is green",
+      "choices": ["easy", "medium", "hard"],
+      "default": "medium"
+    },
     { "key": "games", "name": "Players can play a whole game", "choices": ["off", "on"], "default": "off" },
     { "key": "run-rule", "name": "An inning at bat ends at five runs", "choices": ["off", "on"], "default": "off" },
     { "key": "stats", "name": "Players have stats", "choices": ["off", "on"], "default": "off" },

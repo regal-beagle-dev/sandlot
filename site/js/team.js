@@ -38,6 +38,9 @@ export const uniform = (shirt = SHIRT, number = undefined) => ({
   top: { item: 'top.jersey', color: shirt, ...(number === undefined ? {} : { number }) },
 });
 
+/** A plain shirt in a side's color, for a game that isn't played in jerseys. */
+export const plainShirt = (shirt = SHIRT) => ({ top: { item: 'top.tee', color: shirt } });
+
 /**
  * What one of them wears, by which of the looks they have and the color of their shirt,
  * with their number on it.
@@ -118,9 +121,10 @@ export class Team {
 
   /**
    * Puts the fielders out on a field, where it has each of them stand, in their side's
-   * `shirt`. The pitcher is a player the game has already.
+   * `shirt`: a jersey with a number, or a plain one when the game isn't played in
+   * `jerseys`. The pitcher is a player the game has already.
    */
-  takeTheField(pitcher, element, laid = USUAL, shirt = SHIRT) {
+  takeTheField(pitcher, element, laid = USUAL, shirt = SHIRT, jerseys = true) {
     this.leave();
     this.laid = laid;
     this.players.set('pitcher', { name: 'pitcher', figure: pitcher, element, own: false });
@@ -128,7 +132,7 @@ export class Team {
       .filter((name) => name !== 'pitcher')
       .forEach((name, nth) => {
         const figure = this.figureOf(undefined);
-        figure.wear?.(dressed(nth, shirt));
+        figure.wear?.({ ...dressed(nth, shirt), ...(jerseys ? {} : plainShirt(shirt)) });
         figure.glove?.(true);
         const wrapped = document.createElement('div');
         wrapped.className = 'fielder';
@@ -159,11 +163,44 @@ export class Team {
     for (const player of this.players.values()) {
       player.spot = this.standingAt(player.name);
       player.doing = '';
+      player.element.hidden = false;
       this.scene.stand(player.element, player.spot);
       player.figure.facing?.(facesAs(player.name));
       if (player.own) player.figure.pose?.('ready', { over: 0 });
       else void player.figure.play('idle');
     }
+  }
+
+  /**
+   * Has everybody part of the way between where they stand and their `bench`, off the
+   * field, having jogged so many `feet`: going off to it, or `coming` on from it. Each has
+   * a place of their own at the bench, and is out of the picture once they are there.
+   */
+  jog(feet, bench, coming) {
+    [...this.players.values()].forEach((player, nth) => {
+      const stands = this.standingAt(player.name);
+      const sits = { x: bench.x + Math.sign(bench.x || 1) * nth * 2.5, y: 0, z: bench.z - 2 };
+      const [from, to] = coming ? [sits, stands] : [stands, sits];
+      const far = Math.hypot(to.x - from.x, to.z - from.z) || 1;
+      const share = Math.min(1, Math.max(0, feet) / far);
+      player.spot = this.onTheGround({ x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share });
+      this.scene.stand(player.element, player.spot);
+      // Nobody is seen sitting on a bench: only on the way to one, or from it.
+      player.element.hidden = share >= 1 && !coming;
+      if (share < 1) {
+        const way = this.wayTo(player.spot, to);
+        this.does(player, `jogging ${way}`, (figure) => {
+          figure.facing?.(way);
+          void figure.play('run');
+        });
+      } else {
+        this.does(player, 'arrived', (figure) => {
+          figure.facing?.(facesAs(player.name));
+          if (player.own) figure.pose?.('ready', { over: 200 });
+          else void figure.play('idle');
+        });
+      }
+    });
   }
 
   /** Where they all are, for the map. */

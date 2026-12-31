@@ -3,6 +3,7 @@
 
 import { USUAL_BALLS } from './bucket.js';
 import { parkCalled } from './parks.js';
+import { LEVELS, USUAL_LEVEL } from './mound.js';
 import { SPEEDS, USUAL_SPEED, partsFrom, pitchesFor } from './pitch.js';
 import { pointsFrom } from './stats.js';
 
@@ -28,7 +29,8 @@ export function keepSound(on, kept = globalThis.localStorage) {
  * A player's choices from their save: the hand they bat with, how they stand, where pitches
  * go and which ones come in practice, and which park they play in, with their best bucket,
  * the most runs they have scored in an inning, the most batters they have struck out in
- * one, the games they have won, and the stats they have built, as they were kept.
+ * one, the games they have won, the stats they have built, as they were kept, and whether
+ * they play a game in jerseys.
  */
 export function choicesFrom(saved, stances = []) {
   const kept = saved && typeof saved === 'object' ? saved : {};
@@ -43,12 +45,14 @@ export function choicesFrom(saved, stances = []) {
     mostStruckOut: Number.isInteger(kept.mostStruckOut) && kept.mostStruckOut > 0 ? kept.mostStruckOut : 0,
     won: Number.isInteger(kept.won) && kept.won > 0 ? kept.won : 0,
     build: kept.build && typeof kept.build === 'object' ? kept.build : undefined,
+    jerseys: kept.jerseys === true,
   };
 }
 
 /**
  * What a grown-up set: how fast the pitches come, how many balls are in a bucket, which
- * pitches are thrown, whether a player can pitch an inning or play a whole game, whether
+ * pitches are thrown, whether a player can pitch an inning and how hard that is, whether
+ * they can play a whole game, whether
  * an inning at bat ends at five runs, and whether players have stats, with how many
  * points each has to place.
  */
@@ -60,6 +64,7 @@ export function rulesFrom(settings) {
     balls: Number.isInteger(balls) && balls >= 5 && balls <= 30 ? balls : USUAL_BALLS,
     pitches: pitchesFor(set.pitches),
     pitching: set.pitching === 'on',
+    level: Object.hasOwn(LEVELS, set['pitching-level']) ? set['pitching-level'] : USUAL_LEVEL,
     games: set.games === 'on',
     runRule: set['run-rule'] === 'on',
     stats: set.stats === 'on',

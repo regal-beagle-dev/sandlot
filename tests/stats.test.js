@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BOOSTED, LEAST, MOST, PLAIN, POINTS, STATS, USUAL, USUAL_POINTS, buildFrom, left, leftInTheArm, placed, playsAs, pointsFrom, stepped, usualBuild } from '../site/js/stats.js';
+import { BOOSTED, LEAST, MOST, PLAIN, POINTS, STATS, USUAL, USUAL_POINTS, buildFrom, freshness, left, leftInTheArm, placed, playsAs, pointsFrom, stepped, usualBuild } from '../site/js/stats.js';
 
 const near = (actual, expected, what) => assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} is not ${expected}`);
 const taking = STATS.filter((stat) => !stat.soon).map((stat) => stat.key);
@@ -22,9 +22,9 @@ test('the usual build is 3 all round, with a point left to place, and changes no
   const plays = playsAs(build);
   for (const key of ['room', 'pop', 'legs', 'green', 'quick']) near(plays[key], 1, key);
   assert.deepEqual([plays.heat, plays.bite], [0, 0]);
-  // Without stats nothing is changed either, and a pitcher never tires.
-  assert.deepEqual({ ...PLAIN, lasts: plays.lasts }, plays);
-  assert.equal(PLAIN.lasts, Infinity);
+  // Without stats nothing is changed either, and a pitcher tires a notch every twelve pitches.
+  assert.deepEqual(PLAIN, plays);
+  assert.equal(PLAIN.lasts, 12);
 });
 
 test('fewer points make a build that is under the usual, and more leave some over', () => {
@@ -101,17 +101,32 @@ test('every stat does more the higher it is, and a boost takes it further still'
 test('pitching is how long a pitcher lasts, and half a level of velocity with a little control and break', () => {
   const weak = playsAs({ ...usualBuild(), pitching: 1 });
   const strong = playsAs({ ...usualBuild(), pitching: 5 });
-  assert.ok(strong.lasts > weak.lasts + 20);
+  assert.deepEqual([weak.lasts, strong.lasts], [8, 16]);
+  assert.equal(playsAs({ ...usualBuild(), pitching: BOOSTED }).lasts, 20);
   assert.equal(strong.heat, 1);
   assert.equal(weak.heat, -1);
   assert.ok(strong.green > 1 && strong.green < playsAs({ ...usualBuild(), control: 5 }).green);
   assert.equal(strong.bite, 0.5);
 });
 
-test('a pitcher is fresh until they have thrown as many as they last, and then loses a little with each', () => {
-  assert.equal(leftInTheArm(0, 24), 1);
-  assert.equal(leftInTheArm(24, 24), 1);
-  near(leftInTheArm(26, 24), 0.94, 'two over');
-  assert.equal(leftInTheArm(200, 24), 0.6);
-  assert.equal(leftInTheArm(500, Infinity), 1);
+test('a pitcher tires a notch at a time, and the green shrinks with each, to half at the least', () => {
+  assert.equal(leftInTheArm(0, 12), 1);
+  assert.equal(leftInTheArm(11, 12), 1);
+  near(leftInTheArm(12, 12), 0.88, 'one notch');
+  near(leftInTheArm(23, 12), 0.88, 'still one');
+  near(leftInTheArm(24, 12), 0.88 ** 2, 'two notches');
+  assert.equal(leftInTheArm(500, 12), 0.5);
+  // One who lasts longer is fresher after as many pitches.
+  assert.ok(leftInTheArm(30, 16) > leftInTheArm(30, 12));
+  assert.ok(leftInTheArm(30, 8) < leftInTheArm(30, 12));
+});
+
+test('a gauge of a pitcher’s arm goes from full to empty as they get as tired as they can', () => {
+  assert.equal(freshness(0, 12), 1);
+  assert.ok(freshness(12, 12) < 1 && freshness(12, 12) > 0.8);
+  assert.ok(freshness(36, 12) < freshness(24, 12));
+  assert.equal(freshness(72, 12), 0);
+  assert.equal(freshness(500, 12), 0);
+  // It is empty about when the green has stopped shrinking.
+  assert.equal(leftInTheArm(72, 12), 0.5);
 });

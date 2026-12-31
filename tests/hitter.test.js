@@ -38,7 +38,10 @@ test('a pitch on a corner is taken more, missed more, timed worse and hit softer
 
 test('with two strikes a batter swings at nearly anything', () => {
   assert.ok(many({ to: CORNER, strikes: 2 }).swung > 0.9);
-  assert.ok(many({ to: CORNER, strikes: 1 }).swung < 0.65);
+  assert.ok(many({ to: CORNER, strikes: 1 }).swung < 0.8);
+  // Before that, most pitches in the zone are swung at, and nearly all of those in the middle.
+  assert.ok(many({ to: CORNER }).swung > 0.6);
+  assert.ok(many({ to: MIDDLE }).swung > 0.88);
 });
 
 test('a changeup has a batter out in front, and a curve is missed more than a fastball', () => {
