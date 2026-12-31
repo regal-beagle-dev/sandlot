@@ -9,13 +9,14 @@
 import { bestWith, called, counted, empty, fresh } from './bucket.js';
 import { BEHIND_THE_PLATE, following, turned } from './camera.js';
 import { OUT_FRONT, inTheBox, swung, usualSpot } from './contact.js';
-import { BACKSTOP, MOUND, ofFigure, onTheGround } from './field.js';
+import { BACKSTOP, USUAL, laidOut, ofFigure, onTheGround } from './field.js';
 import { alone, played } from './fielding.js';
 import { flown } from './flight.js';
 import { OUTS, STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
+import { PARKS, parkCalled } from './parks.js';
 import { choicesFrom, keepSound, rulesFrom, soundOn } from './kept.js';
 import { PARTS, SPEEDS, aimedAt, arrivesAt, partPicked, thrown } from './pitch.js';
-import { AROUND, ranTo } from './running.js';
+import { ranTo } from './running.js';
 import { Scene } from './scene.js';
 import { Sounds } from './sounds.js';
 import { standIn } from './standin.js';
@@ -46,8 +47,6 @@ const A_STEP = 0.3;
 // How much of the field the camera shows round a runner it is following, in feet.
 const ROUND_A_RUNNER = 50;
 
-const ON_THE_MOUND = { x: 0, y: MOUND.tall, z: MOUND.z };
-const USUAL_RELEASE = { x: 0.9, y: MOUND.tall + 3.3, z: MOUND.z };
 const ROWS = ['High', 'Middle', 'Low'];
 const COLUMNS = ['left', 'middle', 'right'];
 const ANYWHERE = Array(PARTS).fill(true);
@@ -79,6 +78,9 @@ let swingingUntil = 0;
 let held;
 let camera = BEHIND_THE_PLATE;
 let frameAt = 0;
+// The field being played on: its bases, its mound, its fence and where everybody stands.
+let field = USUAL;
+const onTheMound = () => ({ x: 0, y: field.mound.tall, z: field.mound.z });
 
 const show = (screen) => {
   main.dataset.screen = screen;
@@ -113,7 +115,7 @@ function count() {
 }
 
 // Who is on base, as spots on the field.
-const onBase = () => inning.on.flatMap((is, base) => (is ? [AROUND[base + 1]] : []));
+const onBase = () => inning.on.flatMap((is, base) => (is ? [field.around[base + 1]] : []));
 
 // Whoever is on base is the batter again, as many times over as there are runners.
 const onTheBases = [];
@@ -161,7 +163,15 @@ function clearTheBases() {
 }
 
 const keep = () =>
-  jamma?.save({ hand: choices.hand, stance: choices.stance, parts: choices.parts, best: choices.best, mostRuns: choices.mostRuns });
+  jamma?.save({ hand: choices.hand, stance: choices.stance, parts: choices.parts, park: choices.park, best: choices.best, mostRuns: choices.mostRuns });
+
+// Goes to a park: the field is laid out, and the pitcher stands on its mound.
+function goTo(park) {
+  field = laidOut(parkCalled(park));
+  scene.lay(field);
+  scene.stand(find('.pitcher'), onTheMound());
+  main.dataset.park = field.park.id;
+}
 
 function cast(others) {
   batter?.stop();
@@ -176,7 +186,7 @@ function cast(others) {
   find('.pitcher').replaceChildren(pitcher.element);
   pitcher.glove?.(true);
   void pitcher.play('idle');
-  scene.stand(find('.pitcher'), ON_THE_MOUND);
+  scene.stand(find('.pitcher'), onTheMound());
 }
 
 // Stands the batter in their box, the way they like to stand.
@@ -190,7 +200,30 @@ function stand(where = usualSpot(choices.hand)) {
   scene.stand(find('.batter'), spot);
 }
 
+// The parks to choose from, each a small picture of itself.
+function fillParks() {
+  find('.parks').replaceChildren(
+    ...PARKS.map((park) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-label', park.name);
+      button.setAttribute('aria-pressed', String(park.id === choices.park));
+      button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${park.icon}</svg>`;
+      button.addEventListener('click', () => {
+        choices.park = park.id;
+        sounds.play('tap');
+        goTo(park.id);
+        fillReady();
+        keep();
+      });
+      return button;
+    }),
+  );
+}
+
 function fillReady() {
+  find('.place').textContent = field.park.name;
+  fillParks();
   find('.who').textContent = player?.nickname ?? '';
   find('.bats-left').setAttribute('aria-pressed', String(choices.hand === 'left'));
   find('.bats-right').setAttribute('aria-pressed', String(choices.hand === 'right'));
@@ -273,6 +306,7 @@ async function enter(who, players = []) {
   const [saved, settings] = await Promise.all([jamma?.load(), jamma?.settings?.()]);
   choices = choicesFrom(saved, stances);
   rules = rulesFrom(settings);
+  goTo(choices.park);
   cast(players.filter((each) => each.id !== player?.id));
   getReady();
 }
@@ -296,7 +330,7 @@ function playBall(as) {
   main.dataset.mode = mode;
   tally = fresh(rules.balls);
   inning = begun();
-  if (mode === 'inning') team.takeTheField(pitcher, find('.pitcher'));
+  if (mode === 'inning') team.takeTheField(pitcher, find('.pitcher'), field);
   else team.leave();
   // In an inning the pitcher throws where they like. In practice the batter says.
   scene.pitchTo(mode === 'inning' ? ANYWHERE : choices.parts);
@@ -319,7 +353,7 @@ async function throwOne(mine) {
   void pitcher.play('pitch', { next: 'idle', when: { release: () => (from = handOf(pitcher)) } });
   await wait(RELEASE_MS);
   if (mine !== go) return;
-  from ??= handOf(pitcher) ?? USUAL_RELEASE;
+  from ??= handOf(pitcher) ?? { x: 0.9, y: field.mound.tall + 3.3, z: field.mound.z };
   pitcher.hold(null);
   const to = aimedAt(partPicked(mode === 'inning' ? ANYWHERE : choices.parts));
   const takes = SPEEDS[rules.speed];
@@ -328,7 +362,7 @@ async function throwOne(mine) {
 
 function handOf(figure) {
   const hand = figure.at?.('hand-throwing');
-  return hand ? ofFigure(ON_THE_MOUND, hand) : undefined;
+  return hand ? ofFigure(onTheMound(), hand) : undefined;
 }
 
 function swing() {
@@ -370,8 +404,10 @@ function meet(thrownThen) {
 // shown as it happens. In practice a fair ball is a single.
 function putInPlay(from, velocity, timing) {
   pitch = undefined;
-  const flight = flown(from, velocity);
-  const play = team.out ? played(flight, { on: inning.on, outs: inning.outs }) : alone(flight);
+  // A ball is as lively as the place it is hit in: a yard's doesn't carry like a ball field's.
+  const off = { x: velocity.x * field.lively, y: velocity.y * field.lively, z: velocity.z * field.lively };
+  const flight = flown(from, off, field);
+  const play = team.out ? played(flight, { on: inning.on, outs: inning.outs, field }) : alone(flight, { field });
   hit = { flight, play, since: performance.now(), timing };
   sounds.play(play.foul ? 'foul' : 'crack');
   say('', capital(timing));
@@ -389,7 +425,7 @@ function runOn(since) {
   for (const runner of runners) {
     const mine = runner.from === 0;
     const ran = Math.max(0, Math.min(since, runner.stops ?? since) - runner.sets) * runner.speed;
-    const { spot: where, heading, there } = ranTo(ran, runner.to - runner.from, spot, runner.from);
+    const { spot: where, heading, there } = ranTo(ran, runner.to - runner.from, spot, runner.from, field);
     const isOut = runner.out && since >= runner.out.when;
     // A batter is off as the ball is hit. A runner waits on their base until they go.
     const stopped = runner.stops !== undefined && since >= runner.stops;

@@ -5,24 +5,16 @@
 // Nothing here is drawn. A play is worked out the moment the ball leaves the bat, as times
 // and places, and the game then shows it happening.
 
-import { BASES, MOUND } from './field.js';
-import { AROUND, RUNS } from './running.js';
+import { USUAL } from './field.js';
+import { RUNS } from './running.js';
 
 /**
- * Where each fielder stands before a pitch. There is no catcher: the pitcher covers home.
- * The outfielders play in, the way children do, so a ball hit over them is extra bases.
- * A fielder can have `runs`, `throws` and `reacts` of their own, in place of the usual.
+ * Where each fielder stands before a pitch on the usual field. Every field has its own, in
+ * its `positions`. There is no catcher: the pitcher covers home. The outfielders play in,
+ * the way children do, so a ball hit over them is extra bases. A fielder can have `runs`,
+ * `throws` and `reacts` of their own, in place of the usual.
  */
-export const POSITIONS = {
-  pitcher: { x: 0, z: MOUND.z },
-  first: { x: 37, z: 55 },
-  second: { x: 22, z: 84 },
-  short: { x: -22, z: 84 },
-  third: { x: -37, z: 55 },
-  left: { x: -72, z: 125 },
-  centre: { x: 0, z: 148 },
-  right: { x: 72, z: 125 },
-};
+export const POSITIONS = USUAL.positions;
 const OUTFIELD = ['left', 'centre', 'right'];
 
 /** How fast a fielder runs, in feet a second, and how long before they start. */
@@ -65,26 +57,31 @@ const WORTH_A_THROW = 1.1;
 const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const part = (from, to, share) => ({ x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share });
 
-/** When a batter who runs `bases` of them gets there, in seconds after the ball is hit. */
-export const runnerAt = (bases, speed = RUNS) => GETS_GOING + (bases * BASES) / speed;
+/**
+ * When a batter who runs `bases` of them gets there, in seconds after the ball is hit, on a
+ * field whose bases are `apart` by so many feet.
+ */
+export const runnerAt = (bases, speed = RUNS, apart = USUAL.bases) => GETS_GOING + (bases * apart) / speed;
 
-// When a runner gets to a base, or to the one they are going to.
-const reaches = (runner, base = runner.to) => (base > runner.from ? runner.sets + ((base - runner.from) * BASES) / runner.speed : 0);
+// When a runner gets to a base, or to the one they are going to, on bases so far apart.
+const reachesOn = (apart) => (runner, base = runner.to) =>
+  base > runner.from ? runner.sets + ((base - runner.from) * apart) / runner.speed : 0;
 
 /**
  * A ball hit with nobody in the field, as in batting practice: a fair ball is a single, and
  * one over the fence is all four.
  */
-export function alone(flight, speed = RUNS) {
+export function alone(flight, { speed = RUNS, field = USUAL } = {}) {
   if (flight.kind === 'foul') return { bases: 0, foul: true, runners: [], calls: flight.lasts, ends: flight.lasts };
   const batter = { from: 0, to: flight.kind === 'homer' ? 4 : 1, speed, sets: GETS_GOING };
-  return { bases: batter.to, runners: [batter], calls: flight.lasts, ends: Math.max(flight.lasts, reaches(batter)) };
+  return { bases: batter.to, runners: [batter], calls: flight.lasts, ends: Math.max(flight.lasts, reachesOn(field.bases)(batter)) };
 }
 
 /**
  * What the fielders make of a hit. `flight` is the ball's, from flight.js. `on` is who is on
- * first, second and third, `outs` how many are out already, and `speed` how fast the batter
- * runs. A runner can be anything with a `speed` of their own, or just `true`. It answers:
+ * first, second and third, `outs` how many are out already, `speed` how fast the batter
+ * runs, and `field` the one it is played on, whose `fielders` these are unless others are
+ * given. A runner can be anything with a `speed` of their own, or just `true`. It answers:
  *
  * - `by`, who fields it, `at`, when they have it, and `where`, and whether it was `caught`
  * - `covers`, who goes to each base, and `legs`, where every fielder who moves goes, by when
@@ -99,7 +96,10 @@ export function alone(flight, speed = RUNS) {
  *
  * A ball over the fence or foul is nobody's: it has no fielder.
  */
-export function played(flight, { on = [false, false, false], outs = 0, fielders = POSITIONS, speed = RUNS } = {}) {
+export function played(flight, { on = [false, false, false], outs = 0, field = USUAL, fielders = field.positions, speed = RUNS } = {}) {
+  const BASES = field.bases;
+  const AROUND = field.around;
+  const reaches = reachesOn(BASES);
   if (flight.kind === 'foul') return { bases: 0, foul: true, runners: [], outs: 0, runs: 0, on, calls: flight.lasts, ends: flight.lasts };
 
   const batter = { from: 0, to: 1, speed, sets: GETS_GOING, forced: true };

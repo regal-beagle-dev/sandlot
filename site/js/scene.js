@@ -3,9 +3,8 @@
 // says it is, so the sizes stay true against each other, and all of it is drawn again
 // whenever the camera moves.
 
-import { BASES, BEHIND_THE_PLATE, BOX, FENCE, FIGURE, MOUND, PLATE, PLAYER_TALL, ZONE, horizonFor, ofFigure, viewFrom } from './field.js';
-import { FAIR } from './flight.js';
-import { AROUND } from './running.js';
+import { BEHIND_THE_PLATE, FAIR, FIGURE, PLAYER_TALL, USUAL, ZONE, around, horizonFor, ofFigure, viewFrom } from './field.js';
+import { drawn } from './scenery.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const TALL = 1000;
@@ -15,66 +14,7 @@ const BALL_WIDE = 0.42;
 const NEAR = 1.5;
 
 const turned = (degrees) => (degrees * Math.PI) / 180;
-/** A spot this far from a middle, this many degrees to the right of straight out. */
-const around = (far, degrees, middle = { x: 0, z: 0 }, y = 0) => ({
-  x: middle.x + far * Math.sin(turned(degrees)),
-  y,
-  z: middle.z + far * Math.cos(turned(degrees)),
-});
-const sweep = (from, to, by, each) => {
-  const spots = [];
-  for (let degrees = from; by > 0 ? degrees <= to : degrees >= to; degrees += by) spots.push(each(degrees));
-  return spots;
-};
-const ring = (far, middle) => sweep(0, 348, 12, (degrees) => around(far, degrees, middle));
-const square = (middle, half) => [0, 90, 180, 270].map((degrees) => around(half, degrees, middle));
-
-const CORNER = BASES / Math.SQRT2;
-const MOUND_AT = { x: 0, z: MOUND.z };
-const SIDES = 100;
-const fenceFoot = sweep(-SIDES, SIDES, 4, (degrees) => around(FENCE.far, degrees));
-const fenceTop = sweep(SIDES, -SIDES, -4, (degrees) => around(FENCE.far, degrees, undefined, FENCE.tall));
-const treeTops = sweep(SIDES, -SIDES, -2, (degrees) =>
-  around(FENCE.far + 30, degrees, undefined, FENCE.tall + 5 + 4 * Math.abs(Math.sin(degrees * 0.31)) + 2 * Math.abs(Math.sin(degrees * 0.83))),
-);
-const box = (side) => [
-  { x: side * BOX.near, y: 0, z: BOX.back },
-  { x: side * BOX.near, y: 0, z: BOX.front },
-  { x: side * (BOX.near + BOX.wide), y: 0, z: BOX.front },
-  { x: side * (BOX.near + BOX.wide), y: 0, z: BOX.back },
-];
-const HALF = PLATE.wide / 2;
-const INSET = 4.2;
-
-// The field, from the back of the picture to the front. An area is filled, and a line is
-// only a line.
-const FIELD = [
-  { area: [...treeTops, ...fenceFoot], fill: '#2f8f4e' },
-  { area: sweep(0, 356, 4, (degrees) => around(FENCE.far, degrees)), fill: '#6cc45a' },
-  ...[105, 135, 165].map((far) => ({
-    area: [...sweep(-FAIR, FAIR, 5, (degrees) => around(far, degrees)), ...sweep(FAIR, -FAIR, -5, (degrees) => around(far + 15, degrees))],
-    fill: '#7fd06a',
-    opacity: 0.35,
-  })),
-  { area: [...fenceFoot, ...fenceTop], fill: '#2a6f97' },
-  { line: fenceTop, stroke: '#ffd166', width: 5 },
-  { area: ring(50, MOUND_AT), fill: '#d9a86c' },
-  { area: [{ x: 0, y: 0, z: INSET }, { x: CORNER - INSET, y: 0, z: CORNER }, { x: 0, y: 0, z: 2 * CORNER - INSET }, { x: -(CORNER - INSET), y: 0, z: CORNER }], fill: '#6cc45a' },
-  { area: ring(11, { x: 0, z: 1 }), fill: '#d9a86c' },
-  { area: ring(MOUND.wide / 2, MOUND_AT), fill: '#e3b77e' },
-  { line: [around(8.5, -45), around(FENCE.far, -45)], stroke: '#fff', width: 5, opacity: 0.9 },
-  { line: [around(8.5, 45), around(FENCE.far, 45)], stroke: '#fff', width: 5, opacity: 0.9 },
-  ...[1, 2, 3].map((base) => ({ area: square(AROUND[base], 1), fill: '#fff' })),
-  { area: [{ x: -1, y: 0, z: MOUND.z - 0.25 }, { x: 1, y: 0, z: MOUND.z - 0.25 }, { x: 1, y: 0, z: MOUND.z + 0.25 }, { x: -1, y: 0, z: MOUND.z + 0.25 }], fill: '#fff' },
-  { line: [...box(-1), box(-1)[0]], stroke: '#fff', width: 6, opacity: 0.92 },
-  { line: [...box(1), box(1)[0]], stroke: '#fff', width: 6, opacity: 0.92 },
-  {
-    area: [{ x: 0, y: 0, z: 0 }, { x: -HALF, y: 0, z: HALF }, { x: -HALF, y: 0, z: PLATE.deep }, { x: HALF, y: 0, z: PLATE.deep }, { x: HALF, y: 0, z: HALF }],
-    fill: '#fff',
-    stroke: '#1d2136',
-    width: 3,
-  },
-];
+const square = (middle, half) => [0, 90, 180, 270].map((degrees) => ({ x: middle.x + around(half, degrees).x, z: middle.z + around(half, degrees).z }));
 
 // Clouds, by how far round from straight out they are and how far up the sky, in degrees.
 const CLOUDS = [[-17, 3.9, 1], [-13, 4.3, 0.7], [9, 2.6, 1.2], [5, 3.1, 0.7], [38, 3.4, 1], [-44, 3, 1.1]];
@@ -107,23 +47,9 @@ const made = (tag, attributes = {}) => {
   return element;
 };
 
-// The map looks straight down: home at the bottom, the fence across the top.
-const MAP = { wide: 200, tall: 150, home: { x: 100, y: 138 }, foot: 0.6 };
-const onMap = ({ x, z }) => `${(MAP.home.x + x * MAP.foot).toFixed(1)},${(MAP.home.y - z * MAP.foot).toFixed(1)}`;
-
-function mapArt() {
-  const fence = sweep(-FAIR, FAIR, 5, (degrees) => around(FENCE.far, degrees));
-  const bases = [1, 2, 3].map((base) => `<polygon class="bag" points="${square(AROUND[base], 6).map(onMap).join(' ')}"/>`);
-  return `
-    <polygon points="${[{ x: 0, z: 0 }, ...fence].map(onMap).join(' ')}" class="grass"/>
-    <polygon points="${AROUND.slice(0, 4).map(onMap).join(' ')}" class="dirt"/>
-    ${bases.join('')}
-    <g class="gloves"></g>
-    <polyline class="trail" points=""/>
-    <circle class="landed" r="4" hidden/>
-    <g class="runners"></g>
-  `;
-}
+// The map looks straight down: home at the bottom, the fence across the top, and as much
+// of a field as there is fitted into it.
+const MAP = { wide: 200, tall: 150, home: { x: 100, y: 138 }, reach: 120 };
 
 export class Scene {
   constructor(stage) {
@@ -134,28 +60,33 @@ export class Scene {
     this.shade = stage.querySelector('.shade');
     this.mapped = stage.querySelector('.map');
     this.mapped.setAttribute('viewBox', `0 0 ${MAP.wide} ${MAP.tall}`);
-    this.mapped.innerHTML = mapArt();
     this.placed = new Map();
     this.parts = Array(9).fill(true);
     this.wide = 16 / 9;
     this.height = 0;
     this.camera = BEHIND_THE_PLATE;
     this.view = viewFrom(this.camera, this.wide);
-    this.build();
+    this.lay(USUAL);
   }
 
-  // The field's pieces are made once. Only where they are changes.
-  build() {
-    // The sky, and the meadows beyond the trees, which fade into the distance.
+  /**
+   * Lays out a field to be drawn. Its pieces are made once, and after that only where
+   * they are in the picture changes.
+   */
+  lay(field) {
+    this.laid = field;
+    const { look } = field.park;
+    const [high, middle, low] = look.beyond.far;
+    // The sky, and the country beyond the field, which fades into the distance.
     this.field.innerHTML = `<defs>
       <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ec1ff"/><stop offset="1" stop-color="#d4f0ff"/></linearGradient>
-      <linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe9cf"/><stop offset="0.5" stop-color="#9fd68a"/><stop offset="1" stop-color="#7fca6c"/></linearGradient>
+      <linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${high}"/><stop offset="0.5" stop-color="${middle}"/><stop offset="1" stop-color="${low}"/></linearGradient>
     </defs>`;
     this.sky = made('rect', { fill: 'url(#sky)' });
     this.clouds = CLOUDS.map(() => [made('ellipse', { fill: '#fff', opacity: 0.9 }), made('ellipse', { fill: '#fff', opacity: 0.9 })]);
     this.ground = made('rect', { fill: 'url(#far)' });
     this.field.append(this.sky, ...this.clouds.flat(), this.ground);
-    this.pieces = FIELD.map((piece) => {
+    this.pieces = drawn(field).map((piece) => {
       const element = made(piece.area ? 'polygon' : 'polyline', {
         fill: piece.area ? piece.fill : 'none',
         stroke: piece.stroke,
@@ -166,9 +97,40 @@ export class Scene {
       this.field.append(element);
       return { element, spots: piece.area ?? piece.line, shut: Boolean(piece.area) };
     });
+    // A ball field says how far it is to the fence.
+    const straight = field.fenceAt(0);
     this.sign = made('text', { 'text-anchor': 'middle', 'font-weight': 700, fill: '#fff', opacity: 0.85 });
-    this.sign.textContent = String(FENCE.far);
+    this.sign.textContent = look.sign ? String(Math.round(straight.far)) : '';
+    this.signAt = { ...around(straight.far, 0, straight.tall * 0.3), tall: straight.tall * 0.55 };
     this.field.append(this.sign);
+    this.mapped.innerHTML = this.mapArt();
+    this.draw();
+  }
+
+  // The map's scale: how many of its units a foot is, so that the deepest fence fits.
+  get foot() {
+    return MAP.reach / this.laid.furthest;
+  }
+
+  onMap({ x, z }) {
+    return `${(MAP.home.x + x * this.foot).toFixed(1)},${(MAP.home.y - z * this.foot).toFixed(1)}`;
+  }
+
+  mapArt() {
+    const { laid } = this;
+    const onMap = (spot) => this.onMap(spot);
+    const fence = [];
+    for (let degrees = -FAIR; degrees <= FAIR; degrees += 5) fence.push(around(laid.fenceAt(degrees).far, degrees));
+    const bases = [1, 2, 3].map((base) => `<polygon class="bag" points="${square(laid.around[base], 6 / (this.foot / 0.6)).map(onMap).join(' ')}"/>`);
+    return `
+      <polygon points="${[{ x: 0, z: 0 }, ...fence].map(onMap).join(' ')}" class="grass"/>
+      <polygon points="${laid.around.slice(0, 4).map(onMap).join(' ')}" class="dirt"/>
+      ${bases.join('')}
+      <g class="gloves"></g>
+      <polyline class="trail" points=""/>
+      <circle class="landed" r="4" hidden/>
+      <g class="runners"></g>
+    `;
   }
 
   /** Draws everything again for the room the picture has now. */
@@ -223,10 +185,10 @@ export class Scene {
     for (const { element, spots, shut } of this.pieces) {
       element.setAttribute('points', inFront(spots, view.deep, shut).map(at).join(' '));
     }
-    const sign = view.seen(around(FENCE.far, 0, undefined, FENCE.tall * 0.3));
+    const sign = view.seen(this.signAt);
     this.sign.setAttribute('x', (sign.x * across).toFixed(1));
     this.sign.setAttribute('y', (sign.y * TALL).toFixed(1));
-    this.sign.setAttribute('font-size', (FENCE.tall * 0.55 * sign.size * TALL).toFixed(1));
+    this.sign.setAttribute('font-size', (this.signAt.tall * sign.size * TALL).toFixed(1));
     // The zone is only looked at from behind the plate.
     if (this.camera === BEHIND_THE_PLATE) this.drawZone();
     for (const [element, spot] of this.placed) this.stand(element, spot);
@@ -314,9 +276,9 @@ export class Scene {
     const spots = [];
     for (let at = 0; at <= upTo; at += 0.08) spots.push(flight.at(at));
     spots.push(flight.at(upTo));
-    trail.setAttribute('points', spots.map(onMap).join(' '));
+    trail.setAttribute('points', spots.map((spot) => this.onMap(spot)).join(' '));
     landed.removeAttribute('hidden');
-    const [x, y] = onMap(flight.at(upTo)).split(',');
+    const [x, y] = this.onMap(flight.at(upTo)).split(',');
     landed.setAttribute('cx', x);
     landed.setAttribute('cy', y);
   }
@@ -334,7 +296,7 @@ export class Scene {
   dots(group, spots, big) {
     this.mapped.querySelector(group).innerHTML = spots
       .map((spot) => {
-        const [x, y] = onMap(spot).split(',');
+        const [x, y] = this.onMap(spot).split(',');
         return `<circle cx="${x}" cy="${y}" r="${big}"/>`;
       })
       .join('');

@@ -1,17 +1,82 @@
-// The field, and where anything on it is in the picture.
+// A field, and where anything on it is in the picture.
 //
 // Everything is in feet. Home plate's back point is the middle of it all: x is to the right
 // as the catcher sees it, y is up, and z is out toward the pitcher. The picture is what a
 // camera behind the plate sees, so a thing twice as far away is drawn half the size, and the
 // players, the plate and the fence all keep their sizes against each other.
 
+import { PARKS } from './parks.js';
+
 /** How tall a player is. Everything else is measured against this. */
 export const PLAYER_TALL = 4;
 
 export const PLATE = { wide: 17 / 12, deep: 17 / 12 };
-export const MOUND = { z: 46, tall: 0.5, wide: 9 };
-export const BASES = 60;
-export const FENCE = { far: 200, tall: 4 };
+
+/** A ball is fair inside the lines, which are this many degrees each side of second base. */
+export const FAIR = 45;
+
+const turned = (degrees) => (degrees * Math.PI) / 180;
+/** The spot this far from home, this many degrees to the right of straight out. */
+export const around = (far, degrees, y = 0) => ({ x: far * Math.sin(turned(degrees)), y, z: far * Math.cos(turned(degrees)) });
+
+// Where the fielders stand on the field the others are sized from, and how far toward the
+// fence the outfielders play: in, the way children do.
+const INFIELD = { first: [37, 55], second: [22, 84], short: [-22, 84], third: [-37, 55] };
+const OUTFIELD = { left: [-30, 0.72], centre: [0, 0.74], right: [30, 0.72] };
+const SIZED_FROM = 60;
+
+/**
+ * A park laid out as a field to play on: how far apart its `bases` are and where they are,
+ * `around` from home and back to it, its `mound`, where everybody stands in `positions`,
+ * how `lively` a ball is, and its fence: `fenceAt` says how `far` and how `tall` it is any
+ * number of degrees round, with which `run` of it that is, and `furthest` is its deepest.
+ */
+export function laidOut(park) {
+  const corner = park.bases / Math.SQRT2;
+  const home = { x: 0, y: 0, z: 0 };
+  // Each run of the fence is as tall as the one before it, and painted like it, unless it says.
+  const runs = [];
+  park.fence.slice(0, -1).forEach((from, nth) => {
+    const { tall, fill, top } = runs.at(-1) ?? {};
+    runs.push({ tall, fill, top, ...from, to: park.fence[nth + 1] });
+  });
+  const fenceAt = (degrees) => {
+    const within = Math.min(park.fence.at(-1).at, Math.max(park.fence[0].at, degrees));
+    const nth = Math.max(0, runs.findLastIndex((each) => each.at <= within));
+    const { at, far, to, tall, straight } = runs[nth];
+    const share = (within - at) / (to.at - at);
+    if (!straight) return { far: far + (to.far - far) * share, tall, run: nth };
+    // A wall is a straight line between its two ends: where the way out to it crosses that.
+    const [a, b] = [around(far, at), around(to.far, to.at)];
+    const out = around(1, within);
+    const cross = (b.x - a.x) * out.z - (b.z - a.z) * out.x;
+    return { far: ((b.x - a.x) * a.z - (b.z - a.z) * a.x) / cross, tall, run: nth };
+  };
+  const size = park.bases / SIZED_FROM;
+  const positions = { pitcher: { x: 0, z: park.mound.z } };
+  for (const [name, [x, z]] of Object.entries(INFIELD)) positions[name] = { x: x * size, z: z * size };
+  for (const [name, [degrees, share]] of Object.entries(OUTFIELD)) {
+    const { x, z } = around(fenceAt(degrees).far * share, degrees);
+    positions[name] = { x, z };
+  }
+  return {
+    park,
+    bases: park.bases,
+    around: [home, { x: corner, y: 0, z: corner }, { x: 0, y: 0, z: 2 * corner }, { x: -corner, y: 0, z: corner }, home],
+    mound: park.mound,
+    positions,
+    lively: park.lively,
+    runs,
+    fenceAt,
+    furthest: Math.max(...park.fence.map((spot) => spot.far)),
+  };
+}
+
+/** The field everything is sized from, and the one played on unless another is said. */
+export const USUAL = laidOut(PARKS[0]);
+export const MOUND = USUAL.mound;
+export const BASES = USUAL.bases;
+export const FENCE = { far: USUAL.furthest, tall: USUAL.fenceAt(0).tall };
 
 /** A batter's box each side of the plate, as wide as a batter is tall, with room to move. */
 export const BOX = { near: PLATE.wide / 2 + 0.5, wide: 4, back: -2.3, front: 3.7 };

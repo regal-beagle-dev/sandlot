@@ -2,8 +2,8 @@
 // what they are doing, and where the ball is once one of them has it. The play itself is
 // worked out in fielding.js. This shows it.
 
-import { MOUND } from './field.js';
-import { POSITIONS, onTheWay } from './fielding.js';
+import { USUAL } from './field.js';
+import { onTheWay } from './fielding.js';
 
 // What the fielders who aren't a player of the arcade's look like: the same cap and shirt,
 // and a head of hair and a skin of their own.
@@ -39,13 +39,6 @@ const LOBBED = 1 / 14;
 // How high a fielder with no hands to ask has the ball, in feet.
 const HELD_AT = 2;
 
-// Anybody on the mound is up on it.
-const onTheGround = (spot) => {
-  const off = Math.hypot(spot.x, spot.z - MOUND.z) / (MOUND.wide / 2);
-  return { x: spot.x, y: MOUND.tall * Math.max(0, 1 - off), z: spot.z };
-};
-const standingAt = (name) => onTheGround(POSITIONS[name]);
-
 // The moments of a play that are each fielder's, in the order they come.
 function momentsOf(play) {
   const moments = new Map();
@@ -67,13 +60,29 @@ export class Team {
     this.players = new Map();
     this.moments = new WeakMap();
     this.letGo = new WeakMap();
+    this.laid = USUAL;
   }
 
-  /** Puts the fielders out. The pitcher is a player the game has already. */
-  takeTheField(pitcher, element) {
+  // Anybody on the mound is up on it.
+  onTheGround(spot) {
+    const { mound } = this.laid;
+    const off = mound.wide > 0 ? Math.hypot(spot.x, spot.z - mound.z) / (mound.wide / 2) : 1;
+    return { x: spot.x, y: mound.tall * Math.max(0, 1 - off), z: spot.z };
+  }
+
+  standingAt(name) {
+    return this.onTheGround(this.laid.positions[name]);
+  }
+
+  /**
+   * Puts the fielders out on a field, where it has each of them stand. The pitcher is a
+   * player the game has already.
+   */
+  takeTheField(pitcher, element, laid = USUAL) {
     this.leave();
+    this.laid = laid;
     this.players.set('pitcher', { name: 'pitcher', figure: pitcher, element, own: false });
-    Object.keys(POSITIONS)
+    Object.keys(laid.positions)
       .filter((name) => name !== 'pitcher')
       .forEach((name, nth) => {
         const figure = this.figureOf(undefined);
@@ -105,7 +114,7 @@ export class Team {
   /** Everybody back where they stand before a pitch, waiting. */
   home() {
     for (const player of this.players.values()) {
-      player.spot = standingAt(player.name);
+      player.spot = this.standingAt(player.name);
       player.doing = '';
       this.scene.stand(player.element, player.spot);
       player.figure.facing?.('front');
@@ -147,10 +156,10 @@ export class Team {
       const nth = mine.findLastIndex((moment) => seconds >= moment.at - MOMENT[moment.move]);
       const now = mine[nth];
       const busy = Boolean(now) && seconds <= now.at - MOMENT[now.move] + LASTS[now.move];
-      const spot = legs ? onTheWay(standingAt(player.name), legs, seconds) : undefined;
+      const spot = legs ? onTheWay(this.standingAt(player.name), legs, seconds) : undefined;
       if (spot) {
         const across = spot.x - player.spot.x;
-        player.spot = onTheGround(spot);
+        player.spot = this.onTheGround(spot);
         this.scene.stand(player.element, player.spot);
         if (spot.moving && !busy) {
           const way = across >= 0 ? 'right' : 'left';
