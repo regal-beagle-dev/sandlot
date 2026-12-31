@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BOX, FENCE, MOUND, PLATE, PLAYER_TALL, ZONE, ofFigure, onTheGround, seen, standing } from '../site/js/field.js';
+import { behindTheMound } from '../site/js/camera.js';
+import { BEHIND_THE_PLATE, BOX, FENCE, MOUND, PLATE, PLAYER_TALL, USUAL, ZONE, ofFigure, onFigure, onTheGround, seen, standing, thisFarOut, viewFrom } from '../site/js/field.js';
 
 const near = (actual, expected, within, what) => assert.ok(Math.abs(actual - expected) <= within, `${what}: ${actual} is not near ${expected}`);
 
@@ -62,4 +63,32 @@ test('a figure is put with its feet on its spot, and its hand is a place on the 
   near(hand.x, 1, 1e-9, 'a foot to the right');
   near(hand.y, MOUND.tall + 2, 1e-9, 'two feet up');
   assert.equal(hand.z, MOUND.z);
+});
+
+test('a place in the picture is a spot on the strike zone, from behind the plate or from out past the mound', () => {
+  const spot = { x: 0.4, y: 1.1, z: ZONE.z };
+  for (const camera of [BEHIND_THE_PLATE, behindTheMound(USUAL)]) {
+    const { x, y } = seen(spot, 1.7, camera);
+    const back = thisFarOut({ x, y }, ZONE.z, 1.7, camera);
+    near(back.x, spot.x, 1e-6, 'across');
+    near(back.y, spot.y, 1e-6, 'up');
+    assert.equal(back.z, ZONE.z);
+  }
+  // A camera never sees a spot that is behind it.
+  assert.equal(thisFarOut({ x: 0.5, y: 0.5 }, -60, 1.7, BEHIND_THE_PLATE), undefined);
+});
+
+test('a spot of the field is a place on the canvas of a figure, where the picture has them both', () => {
+  const stood = { x: 0, y: 0, z: -2.6 };
+  const spot = { x: 0.5, y: 1.2, z: ZONE.z };
+  for (const camera of [BEHIND_THE_PLATE, behindTheMound(USUAL)]) {
+    const on = onFigure(stood, spot, viewFrom(camera, 1.7), 1.7);
+    // The figure's canvas is 240 by 320, put in the picture where it stands.
+    const box = standing(stood, 1.7, camera);
+    const there = seen(spot, 1.7, camera);
+    near(box.left + (on.x / 240) * box.wide, there.x, 1e-9, 'across the picture');
+    near(box.top + (on.y / 320) * box.tall, there.y, 1e-9, 'down the picture');
+  }
+  // A figure's own feet are where its canvas has the ground.
+  assert.deepEqual(onFigure(stood, stood, viewFrom(BEHIND_THE_PLATE, 1.7), 1.7), { x: 120, y: 300 });
 });

@@ -2,7 +2,7 @@
 
 A baseball game for the arcade, played on its side. The batter is seen from behind the
 plate, the way a ball game is on television, and swings by tapping. There are two ways to
-play.
+play, and a third once a grown-up turns it on.
 
 **An inning.** A team is in the field and plays by itself. The pitcher throws strikes
 wherever they like, three strikes is an out, and a ball that is hit is a play: a fly ball
@@ -34,6 +34,11 @@ runner does in the back yard.
 of the parts of the strike zone the batter has picked, and each ball is called by where it
 went: a ground ball, a line drive, a fly ball, a home run over the fence, a foul, or a
 swing and a miss.
+
+**An inning on the mound.** The player pitches and the computer bats: the rest of the
+family in order, with kids from down the road to make three. The player's team is in the
+field and plays by itself, as it does when they bat. It is off until a grown-up turns it
+on: see "The player pitches".
 
 - **Tap to swing.** Anywhere on the field, or the space bar. The bat is over the plate a
   moment after the tap, so the swing starts before the ball gets there.
@@ -128,6 +133,45 @@ who are quicker or have a better arm will come in.
 A ball comes down as a ball does: it bounces less the steeper it fell, skims on when it
 came in low, rolls to a stop, and comes back off the fence when it doesn't clear it.
 
+## The player pitches
+
+Off until a grown-up turns on "Players can pitch an inning". Then the card before the first
+pitch has a third button.
+
+- **Aim.** A gold ring in the strike zone is where the pitch is wanted, and the catcher
+  holds the glove there. A mouse has the ring under it. A finger slides it by as far as the
+  finger slides, so it is never under the finger. The arrow keys move it too.
+- **Wind up, and stop the meter.** A click, a tap or the space bar starts the wind-up and a
+  marker along a meter, there and back once. Another stops it. In the green the pitch goes
+  where it was aimed. In the yellow it is somewhere near. In the red, or never stopped, it
+  is a fat one over the middle, belt high or a little up.
+- **The green is a size of its own for every pitch.** It is biggest for a fastball in the
+  middle of the zone, smaller for a changeup and smaller again for a curve, and it shrinks
+  toward the corners. A pitcher's skill makes it bigger or smaller, which nothing sets yet.
+- **A changeup ends a little under where it was aimed, and a curve further under.** So
+  they are aimed high. They are picked with the buttons beside the field or the keys 1 to
+  3, from the pitches a grown-up allows.
+- **No pitch is a ball.** Whatever it does, it ends in the zone, and one the batter lets go
+  is a strike. The count still has room for balls.
+- **The computer's batter** takes a pitch on a corner more often than one in the middle,
+  misses it more often, is further out with its timing and hits it softer. A changeup has
+  it out in front and a curve is missed more, though less the second time running. A fat
+  one is seen all the way and hit as hard as the bat can. With two strikes it swings at
+  nearly anything. What the bat then does to the ball is the same as for a player's swing.
+- **The inning ends at three outs, or at five runs** if they come first. Runs past the
+  fifth don't count, unless a home run brought them in.
+- **It is watched from out past the mound**, through a long lens: the pitcher in the near
+  corner with their back to the camera, the batter facing it, and the catcher down behind
+  the plate. "See it from the plate" puts the camera where it is for batting, and the
+  choice is kept. A ball that is hit is followed from behind home, as always.
+- **It says what was thrown**: how many runs got in, how many were struck out, and how
+  many pitches it took, with the most a player has struck out in an inning kept.
+
+How the batter does is a handful of numbers at the top of `site/js/hitter.js`, and the
+meter's are at the top of `site/js/mound.js`. With these, a player who stops the meter in
+the green about half the time gives up a little under a run an inning and strikes out
+one, and one who never does gives up three or four before the inning is called.
+
 ## Three parks
 
 A park is a size of its own, and so the game plays differently in each. They are data, in
@@ -138,6 +182,9 @@ A park is a size of its own, and so the game plays differently in each. They are
 | Travis field | 60 ft | 46 ft | 200 ft, 4 ft tall | A ball field: a skinned infield, chalk, a scoreboard, lights |
 | The barn | 52 ft | 40 ft | 146 to 176 ft of rails | The barn is the wall in right, 20 feet tall, with a silo beyond it |
 | Oma's front yard | 45 ft | 34 ft | 118 to 132 ft | The house is the wall in left, 17 feet tall, with a hedge, pickets and the road |
+
+Behind home each has something for a pitcher to look in at: a green wall with a screen of
+wire over it at the ball field, boards at the barn, and a hedge in the yard.
 
 - **A fence is as far and as tall as it is wherever the ball gets to it.** A park says it
   as a run of spots round from left to right, and a ball over a low part of it is a home
@@ -185,20 +232,28 @@ tells every game to:
   else gets a fuss.
 - **The fielders are the arcade's players too**: `jamma.figure` with nobody to draw, in a
   cap and shirt this game puts on them with `figure.wear`.
+- **The catcher's glove goes where the pitch is aimed.** A figure that says how it is posed,
+  with `figure.pose()`, is given a pose of this game's own: down in a crouch, with the
+  glove hand on a spot. The game asks `figure.at('hand-glove')` where the glove is and moves
+  the hand by as much as it is short, so it needs to know nothing else about the body. A
+  figure that doesn't say only stands there, and the ring shows where to throw.
 - **One inning, or one bucket, is one run.** It finishes `completed`, with the runs that
-  came in, or how many balls were fair, as the score. There are no questions in Sandlot, so
-  it earns no points.
+  came in, or how many balls were fair, as the score. An inning pitched has no score: it
+  sends how many pitches, strikeouts, runs allowed and hits as `stats`. There are no
+  questions in Sandlot, so it earns no points.
 - **The save is the player's choices**: which hand they bat with, their stance, the parts
-  of the zone pitches come to, the park they play in, their best bucket, and the most runs
-  they have scored in an inning.
+  of the zone pitches come to, the park they play in, where they pitch from, their best
+  bucket, the most runs they have scored in an inning and the most batters they have
+  struck out in one.
 - **Stop** ends the session and goes back to "Who is batting?". So does half an hour with
   no key press, click or tap.
 - **It says what a grown-up can adjust**, in `arcade.json`: how fast the pitches come
   (slow, medium or fast), how many balls are in a bucket (5 to 30), and which pitches are
-  thrown (any of fastball, changeup and curve, and only fastballs until changed). Each can
-  be set for everyone or for one player, so the whole house can have all three while the
-  youngest still sees only fastballs. A slower pitch also leaves more room to be early or
-  late. The game asks for them every time an inning or a bucket starts.
+  thrown (any of fastball, changeup and curve, and only fastballs until changed), and
+  whether players can pitch an inning (off until changed). Each can be set for everyone or
+  for one player, so the whole house can have all three while the youngest still sees only
+  fastballs. A slower pitch also leaves more room to be early or late. The game asks for
+  them every time an inning or a bucket starts.
 - **That last one is how something new goes out before it is ready for everybody.** It
   ships turned off, as a setting, and a grown-up turns it on.
 - **It is light or dark with the rest of the arcade.** The field stays a sunny day.
@@ -220,7 +275,9 @@ reuses one and a new release reaches everyone the next time they open the game.
 | `site/js/pitch.js`    | Which part of the zone a pitch is for, and the way it gets there       |
 | `site/js/contact.js`  | A swing: whether the bat meets the ball, and how the ball leaves it    |
 | `site/js/flight.js`   | Where a hit goes, and what it is called                                |
-| `site/js/camera.js`   | The camera behind the plate, and the one that follows a hit            |
+| `site/js/camera.js`   | The cameras: behind the plate, out past the mound, and following a hit |
+| `site/js/mound.js`    | A player's pitch: the aim, the meter, and where the ball goes          |
+| `site/js/hitter.js`   | The computer's batter: whether it swings, misses, and how well it times |
 | `site/js/running.js`  | The bases, and where a runner on the way round them is                 |
 | `site/js/fielding.js` | The fielders: who gets to a ball, each throw, and how far everyone gets |
 | `site/js/inning.js`   | Strikes, outs, who is on base and the runs                             |
@@ -236,7 +293,8 @@ How a swing feels is a handful of numbers at the top of `site/js/contact.js`: ho
 the timing can be, how far along the bat a ball can be, and how hard a ball can be hit.
 The tests check the field's scale, that every pitch is a strike, what each kind of swing
 does, where a ball goes and how it lands, what the fielders make of it, how an inning is
-counted, and that no name on the page means two things.
+counted, what a pitcher's meter makes of a pitch, what the computer's batter makes of it,
+and that no name on the page means two things.
 
 ## Run it
 

@@ -139,19 +139,35 @@ export function viewFrom(camera = BEHIND_THE_PLATE, wide = 16 / 9) {
 /** Where a spot on the field is in the picture. */
 export const seen = (spot, wide = 16 / 9, camera = BEHIND_THE_PLATE) => viewFrom(camera, wide).seen(spot);
 
-/** The spot on the ground under a place in the picture, or nothing where there is only sky. */
-export function onTheGround({ x, y }, wide = 16 / 9, camera = BEHIND_THE_PLATE) {
+// The way out from a camera through a place in its picture.
+function through({ x, y }, wide, camera) {
   const { toward, across, up } = looking(camera);
   const right = ((x - 0.5) * wide) / camera.focal;
   const above = (camera.level - y) / camera.focal;
-  const ray = {
+  return {
     x: toward.x + right * across.x + above * up.x,
     y: toward.y + right * across.y + above * up.y,
     z: toward.z + right * across.z + above * up.z,
   };
+}
+
+/** The spot on the ground under a place in the picture, or nothing where there is only sky. */
+export function onTheGround(place, wide = 16 / 9, camera = BEHIND_THE_PLATE) {
+  const ray = through(place, wide, camera);
   if (ray.y >= -1e-6) return undefined;
   const far = -camera.at.y / ray.y;
   return { x: camera.at.x + far * ray.x, y: 0, z: camera.at.z + far * ray.z };
+}
+
+/**
+ * The spot behind a place in the picture that is this far out from the plate's back point:
+ * on the strike zone's own plane, for one. Nothing where the camera looks along it.
+ */
+export function thisFarOut(place, z, wide = 16 / 9, camera = BEHIND_THE_PLATE) {
+  const ray = through(place, wide, camera);
+  const far = (z - camera.at.z) / ray.z;
+  if (!Number.isFinite(far) || far <= 0) return undefined;
+  return { x: camera.at.x + far * ray.x, y: camera.at.y + far * ray.y, z };
 }
 
 /** How far down the picture the horizon is, as a share of its height. */
@@ -195,6 +211,18 @@ export function ofFigure(spot, point, across = { x: 1, z: 0 }) {
     y: spot.y + (FIGURE.ground.y - point.y) / A_FOOT,
     z: spot.z + across.z * aside,
   };
+}
+
+/**
+ * Where a spot of the field is on the canvas of a figure that stands on another spot, as a
+ * camera's `view` has them both: the other way round from `ofFigure`, for putting a hand on
+ * something.
+ */
+export function onFigure(stood, spot, view, wide = 16 / 9) {
+  const feet = view.seen(stood);
+  const at = view.seen(spot);
+  const unit = feet.size / A_FOOT;
+  return { x: FIGURE.ground.x + ((at.x - feet.x) * wide) / unit, y: FIGURE.ground.y + (at.y - feet.y) / unit };
 }
 
 /** How far a spot is from home plate, along the ground. */
