@@ -5,17 +5,17 @@ import { choicesFrom, keepSound, rulesFrom, soundOn } from '../site/js/kept.js';
 const STANCES = ['classic', 'squat', 'open'];
 
 test('a player with nothing kept bats right, stands the first way, sees pitches everywhere, and plays in the first park', () => {
-  assert.deepEqual(choicesFrom(null, STANCES), { hand: 'right', stance: 'classic', parts: Array(9).fill(true), throws: undefined, park: 'travis-field', view: 'mound', best: undefined, mostRuns: 0, mostStruckOut: 0 });
+  assert.deepEqual(choicesFrom(null, STANCES), { hand: 'right', stance: 'classic', parts: Array(9).fill(true), throws: undefined, park: 'travis-field', best: undefined, mostRuns: 0, mostStruckOut: 0 });
   assert.equal(choicesFrom(undefined, []).stance, 'classic');
 });
 
 test('what a player kept is theirs again, and anything that doesn’t fit is the usual', () => {
   const parts = [true, false, true, true, true, true, true, true, false];
-  const kept = choicesFrom({ hand: 'left', stance: 'open', parts, throws: ['curve'], park: 'the-barn', view: 'plate', best: { fair: 7, homers: 2, longest: 210 }, mostRuns: 6, mostStruckOut: 3 }, STANCES);
-  assert.deepEqual(kept, { hand: 'left', stance: 'open', parts, throws: ['curve'], park: 'the-barn', view: 'plate', best: { fair: 7, homers: 2, longest: 210 }, mostRuns: 6, mostStruckOut: 3 });
+  const kept = choicesFrom({ hand: 'left', stance: 'open', parts, throws: ['curve'], park: 'the-barn', best: { fair: 7, homers: 2, longest: 210 }, mostRuns: 6, mostStruckOut: 3 }, STANCES);
+  assert.deepEqual(kept, { hand: 'left', stance: 'open', parts, throws: ['curve'], park: 'the-barn', best: { fair: 7, homers: 2, longest: 210 }, mostRuns: 6, mostStruckOut: 3 });
 
-  const odd = choicesFrom({ hand: 'both', stance: 'moonwalk', parts: 'all', throws: 'curve', park: 'the-moon', view: 'the roof', best: 3, mostRuns: 'lots', mostStruckOut: -2 }, STANCES);
-  assert.deepEqual(odd, { hand: 'right', stance: 'classic', parts: Array(9).fill(true), throws: undefined, park: 'travis-field', view: 'mound', best: undefined, mostRuns: 0, mostStruckOut: 0 });
+  const odd = choicesFrom({ hand: 'both', stance: 'moonwalk', parts: 'all', throws: 'curve', park: 'the-moon', best: 3, mostRuns: 'lots', mostStruckOut: -2 }, STANCES);
+  assert.deepEqual(odd, { hand: 'right', stance: 'classic', parts: Array(9).fill(true), throws: undefined, park: 'travis-field', best: undefined, mostRuns: 0, mostStruckOut: 0 });
 });
 
 test('a grown-up sets how fast the pitches come and how many balls are in a bucket', () => {

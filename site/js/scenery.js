@@ -126,23 +126,6 @@ const WALLS = {
   },
 };
 
-// What stands behind home, facing the field: something solid, boards if it says how many,
-// and over a ball field's a screen of wire on posts.
-function backstop(stop) {
-  if (!stop) return [];
-  const flat = facing(stop.far, 180, stop.wide);
-  const { wide } = flat;
-  const wire = stop.wire
-    ? [
-        box(flat, 0, stop.tall, wide, stop.wire - stop.tall, '#e8eef2', { opacity: 0.22 }),
-        ...sweep(0, wide, wide / 8, (u) => stroke(flat, [[u, stop.tall], [u, stop.wire]], '#59606e', 3, { opacity: 0.7 })),
-        ...[0.5, 1].map((share) => stroke(flat, [[0, stop.tall + (stop.wire - stop.tall) * share], [wide, stop.tall + (stop.wire - stop.tall) * share]], '#59606e', 3, { opacity: 0.7 })),
-      ]
-    : [];
-  const boards = sweep(1, (stop.boards ?? 0) - 1, 1, (nth) => stroke(flat, [[0, (stop.tall * nth) / stop.boards], [wide, (stop.tall * nth) / stop.boards]], stop.top, 2, { opacity: 0.8 }));
-  return [...wire, box(flat, 0, 0, wide, stop.tall, stop.fill, outlined), ...boards, stroke(flat, [[0, stop.tall], [wide, stop.tall]], stop.top, 5)];
-}
-
 // The ground inside the bases, by what kind of place it is.
 function infield(field, look) {
   const { bases, around: bags, mound } = field;
@@ -179,9 +162,7 @@ function infield(field, look) {
 /**
  * Everything a field is drawn from, from the back of the picture to the front: what is
  * beyond the fence, the grass, the fence itself with whatever a wall of it is the side of,
- * the ground inside the bases, the lines, the bases and the plate, and then what stands
- * behind home, which is behind all of that for a camera out past the mound and in front of
- * it for one up high behind home.
+ * the ground inside the bases, the lines, the bases and the plate.
  */
 export function drawn(field) {
   const { park, runs, around: bags } = field;
@@ -253,6 +234,5 @@ export function drawn(field) {
       stroke: LINE,
       width: 3,
     },
-    ...backstop(park.backstop),
   ];
 }

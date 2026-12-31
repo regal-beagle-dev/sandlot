@@ -3,7 +3,9 @@
 // A pitch is aimed at a spot in the strike zone, and then timed. A marker runs along a
 // meter and back, and where it is stopped says how well the pitch is thrown. In the green
 // it goes where it was aimed. In the yellow it is somewhere near. In the red, or not stopped
-// at all, it is a fat one over the middle of the plate. No pitch is a ball, whatever it does.
+// at all, it is a fat one over the middle of the plate. A pitch that ends outside the zone
+// is a ball, so one aimed at a corner and thrown in the yellow often is, and so is a curve
+// aimed low.
 
 import { ZONE } from './field.js';
 
@@ -16,9 +18,21 @@ const HALF = { wide: ZONE.wide / 2, tall: (ZONE.high - ZONE.low) / 2 };
 /** A spot kept inside the strike zone, and on its plane. */
 export const inTheZone = ({ x, y }) => ({ x: clamp(x, -HALF.wide, HALF.wide), y: clamp(y, ZONE.low, ZONE.high), z: ZONE.z });
 
+// A ball is this far across, and a pitch that clips the edge of the zone is a strike.
+const BALL = 0.24;
+// No pitch ends lower than this: it would be in the dirt.
+const LOWEST = 0.15;
+
+/** How far outside the strike zone a pitch is, in feet: nothing, for a strike. */
+export function outside({ x, y }) {
+  const across = Math.max(0, Math.abs(x) - HALF.wide - BALL / 2);
+  const up = Math.max(0, y - ZONE.high - BALL / 2, ZONE.low - BALL / 2 - y);
+  return Math.hypot(across, up);
+}
+
 /**
  * How near the edge of the zone a spot is: nothing in the middle, two thirds half way along
- * an edge, and 1 in a corner.
+ * an edge, and 1 in a corner, or anywhere past one.
  */
 export function edgeOf({ x, y }) {
   const across = Math.min(1, Math.abs(x) / HALF.wide);
@@ -69,12 +83,16 @@ const TRUE = 0.06;
 const LOOSE = 0.42;
 
 /**
- * Where a pitch crosses the plate. A changeup ends a little under where it was aimed and a
- * curve further under. One thrown in the red is a fat one, over the middle and belt high
- * or a little up.
+ * Where a pitch crosses the plate, which can be outside the zone. A changeup ends a little
+ * under where it was aimed and a curve further under. One thrown in the red is a fat one,
+ * over the middle and belt high or a little up.
  */
 export function goesTo(aim, kind, made, chance = Math.random) {
   if (made === 'red') return { x: (chance() - 0.5) * 0.3, y: MIDDLE.y + chance() * 0.4, z: ZONE.z };
   const off = made === 'green' ? TRUE : LOOSE;
-  return inTheZone({ x: aim.x + (chance() - 0.5) * 2 * off, y: aim.y - (SINKS[kind] ?? 0) + (chance() - 0.5) * 2 * off });
+  return {
+    x: aim.x + (chance() - 0.5) * 2 * off,
+    y: Math.max(LOWEST, aim.y - (SINKS[kind] ?? 0) + (chance() - 0.5) * 2 * off),
+    z: ZONE.z,
+  };
 }

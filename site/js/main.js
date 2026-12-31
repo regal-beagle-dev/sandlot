@@ -8,14 +8,14 @@
 // the count. The rules of each are in the files beside it.
 
 import { bestWith, called, counted, empty, fresh } from './bucket.js';
-import { BEHIND_THE_PLATE, behindTheMound, following, turned } from './camera.js';
+import { BEHIND_THE_PLATE, following, turned } from './camera.js';
 import { OUT_FRONT, inTheBox, swung, usualSpot } from './contact.js';
-import { BACKSTOP, USUAL, laidOut, onTheGround } from './field.js';
+import { BACKSTOP, USUAL, ZONE, laidOut, onTheGround } from './field.js';
 import { alone, played } from './fielding.js';
 import { flown } from './flight.js';
 import { faced } from './hitter.js';
-import { OUTS, RUN_RULE, STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
-import { MIDDLE, YELLOW, goesTo, greenFor, inTheZone, markerAt, stoppedAt } from './mound.js';
+import { BALLS_WALK, OUTS, RUN_RULE, STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
+import { MIDDLE, YELLOW, goesTo, greenFor, inTheZone, markerAt, outside, stoppedAt } from './mound.js';
 import { PARKS, parkCalled } from './parks.js';
 import { choicesFrom, keepSound, rulesFrom, soundOn } from './kept.js';
 import { PARTS, PITCHES, SPEEDS, USUAL_SPEED, aimedAt, arrivesAt, partPicked, pitchPicked, pitchesPicked, thrown } from './pitch.js';
@@ -47,8 +47,6 @@ const RELEASE_MS = 980 * 0.45;
 const BETWEEN_MS = 1300;
 const AFTER_A_HOMER_MS = 2200;
 const A_STEP = 0.3;
-// How many balls would be a walk, if any were called.
-const BALLS_WALK = 4;
 // Where whoever scores ahead of a ball over the fence waits for the batter, beside the plate.
 const WELCOME = [{ x: 5.5, y: 0, z: 6 }, { x: 9, y: 0, z: 2 }, { x: 10, y: 0, z: 9 }];
 // How long a call at a base shows over it, in seconds, and how high over it, in feet.
@@ -61,11 +59,10 @@ const SLIDE_SPEED = 1.25;
 // How much of the field the camera shows round a runner it is following, in feet.
 const ROUND_A_RUNNER = 50;
 
-// Where a catcher is, behind the plate, and how far out a pitch is when it is in their glove.
-const CATCHER = { x: 0, y: 0, z: -2.6 };
-const CAUGHT_AT = -1.4;
-// How a catcher is down behind the plate, as the arcade's figures say a pose.
-const SQUAT = { crouch: 1, bow: 0.2, tall: 0.8, wide: 1.05, armLOver: 1, armROver: 1 };
+// A player's pitch is caught as it crosses the zone, so that where the mitt takes it is
+// where it was against the zone's frame. For a batter nobody is there, and a pitch goes on
+// to the backstop.
+const CAUGHT_AT = ZONE.z;
 // How far a finger can slide and still have only tapped, as a share of the picture.
 const A_TAP = 0.015;
 // How far outside the zone a mouse can be and still be pointing at its edge, in feet.
@@ -112,17 +109,16 @@ let spot = usualSpot(choices.hand);
 let mode = 'practice';
 let tally = fresh();
 let inning = begun();
-let pitched = { pitches: 0, struckOut: 0 };
+let pitched = { pitches: 0, struckOut: 0, walked: 0 };
 // A player who pitches: where they are aiming, the pitch they have picked, the meter while
-// it runs with the wind-up beside it, the pitch the batter saw last, a finger that is
-// moving the aim, and the catcher.
+// it runs with the wind-up beside it, the pitch the batter saw last, and a finger that is
+// moving the aim.
 let aim = MIDDLE;
 let throwing = 'fastball';
 let meter;
 let wound;
 let lastSeen;
 let sliding;
-let catcher;
 let run;
 // Which go this is. Anything still waiting from an earlier one sees it has moved on.
 let go = 0;
@@ -132,19 +128,13 @@ let swingingUntil = 0;
 let held;
 let camera = BEHIND_THE_PLATE;
 let frameAt = 0;
-// The field being played on: its bases, its mound, its fence and where everybody stands,
-// and the camera out past its mound.
+// The field being played on: its bases, its mound, its fence and where everybody stands.
 let field = USUAL;
-let pastTheMound = behindTheMound(field);
 const onTheMound = () => ({ x: 0, y: field.mound.tall, z: field.mound.z });
 
 const pitching = () => mode === 'pitching';
 // A team is in the field for an inning, whoever is pitching, and not for batting practice.
 const fielded = () => mode !== 'practice';
-// The camera a pitch is watched through: out past the mound for a player who pitches,
-// unless they would sooner be behind the plate.
-const forThePitch = () => (pitching() && choices.view === 'mound' ? pastTheMound : BEHIND_THE_PLATE);
-const other = (hand) => (hand === 'left' ? 'right' : 'left');
 
 const show = (screen) => {
   main.dataset.screen = screen;
@@ -169,9 +159,9 @@ function count(sofar = { outs: 0, runs: 0 }) {
   if (fielded()) {
     const board = find('.count');
     const [outs, runs] = [Math.min(OUTS, inning.outs + sofar.outs), inning.runs + sofar.runs];
-    // Every pitch is a strike so far, so no ball is ever called. The count has room for them.
-    board.setAttribute('aria-label', `Balls 0, strikes ${inning.strikes}, outs ${outs}, runs ${runs}`);
-    board.innerHTML = `Balls ${pips('balls', BALLS_WALK, 0)} Strikes ${pips('strikes', STRIKES_OUT, inning.strikes)} Outs ${pips('outs', OUTS, outs)} Runs <b>${runs}</b>`;
+    // Only a player who pitches throws a ball. The pitches a batter sees are all strikes.
+    board.setAttribute('aria-label', `Balls ${inning.balls}, strikes ${inning.strikes}, outs ${outs}, runs ${runs}`);
+    board.innerHTML = `Balls ${pips('balls', BALLS_WALK, inning.balls)} Strikes ${pips('strikes', STRIKES_OUT, inning.strikes)} Outs ${pips('outs', OUTS, outs)} Runs <b>${runs}</b>`;
     return;
   }
   find('.count').removeAttribute('aria-label');
@@ -261,7 +251,6 @@ const keep = () =>
     parts: choices.parts,
     throws: choices.throws,
     park: choices.park,
-    view: choices.view,
     best: choices.best,
     mostRuns: choices.mostRuns,
     mostStruckOut: choices.mostStruckOut,
@@ -270,7 +259,6 @@ const keep = () =>
 // Goes to a park: the field is laid out, and the pitcher stands on its mound.
 function goTo(park) {
   field = laidOut(parkCalled(park));
-  pastTheMound = behindTheMound(field);
   scene.lay(field);
   scene.stand(find('.pitcher'), onTheMound());
   main.dataset.park = field.park.id;
@@ -279,7 +267,6 @@ function goTo(park) {
 function cast(others) {
   for (const each of [me, arm, ...mates, ...(visitors ?? [])]) each?.figure.stop();
   team.leave();
-  standUp();
   clearTheBases();
   const made = (who) => ({ who, figure: figureOf(who) });
   me = made(player);
@@ -323,15 +310,12 @@ const batsAs = () =>
 // Stands the batter in their box, the way they like to stand.
 function stand(where) {
   const { hand, stance } = batsAs();
-  const facesUs = forThePitch() === pastTheMound;
   spot = inTheBox(where ?? usualSpot(hand), hand);
   main.dataset.side = hand === 'left' ? 'left' : 'right';
   atBat.doing = '';
-  // Seen from out past the mound a batter faces the camera, and is the other way round:
-  // a right-hander is on the right of the plate, with the bat on the right.
-  batter.facing?.(facesUs ? 'front' : 'away');
+  batter.facing?.('away');
   batter.hold('bat');
-  void batter.play('bat', { stance, hand: facesUs ? other(hand) : hand });
+  void batter.play('bat', { stance, hand });
   scene.stand(find('.batter'), spot);
 }
 
@@ -419,12 +403,13 @@ function fillKinds() {
 }
 
 // What a player who pitches can throw: a button for each pitch a grown-up allows, when
-// that is more than fastballs, and one for where they watch from.
+// that is more than fastballs.
 function fillThrows() {
   const allowed = rules.pitches;
   if (!allowed.includes(throwing)) throwing = allowed[0];
-  find('.thrown').replaceChildren(
-    ...(allowed.length < 2 ? [] : allowed).map((name, nth) => {
+  find('.throws').hidden = allowed.length < 2;
+  find('.throws').replaceChildren(
+    ...allowed.map((name, nth) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = name;
@@ -434,7 +419,6 @@ function fillThrows() {
       return button;
     }),
   );
-  find('.view').textContent = choices.view === 'mound' ? 'See it from the plate' : 'See it from the mound';
 }
 
 // Picks the pitch to throw next, while there is still time to.
@@ -448,21 +432,17 @@ function throwA(name) {
   document.activeElement?.blur?.();
 }
 
-// Back for the next pitch: nothing in the air, the fielders where they stand, and whoever
-// is on base waiting there, seen from behind the plate or from out past the mound.
+// Back behind the plate: nothing in the air, the fielders where they stand, and whoever is
+// on base waiting there.
 function backBehindThePlate() {
   for (const ruling of hit?.rulings ?? []) ruling.element?.remove();
   hit = undefined;
-  camera = forThePitch();
-  scene.look(camera, true);
+  camera = BEHIND_THE_PLATE;
+  scene.look(camera);
   main.dataset.view = 'bat';
-  main.dataset.from = camera === pastTheMound ? 'mound' : 'plate';
   scene.ball(null);
   scene.track(null);
   if (team.out) team.home();
-  // From out past the mound it is the pitcher's back that shows.
-  pitcher?.facing?.(camera === pastTheMound ? 'away' : 'front');
-  if (catcher) scene.stand(catcher.element, CATCHER);
   scene.gloves(team.out ? team.spots : []);
   scene.runners(fielded() ? onBase() : []);
   for (const runner of onTheBases) runner.doing = '';
@@ -480,52 +460,9 @@ function quiet() {
   backBehindThePlate();
 }
 
-// The catcher, for a player who pitches: down behind the plate, in the team's shirt with
-// the cap on backwards, and holding the glove where the pitch is wanted. A figure that
-// says how it is posed can have its hand put on a spot, and an older one only stands there.
-function crouch() {
-  if (catcher) return;
-  const figure = figureOf(undefined);
-  figure.wear?.({ ...dressed(4), head: { item: 'head.backwards-cap', color: '#2a6f97' } });
-  figure.glove?.(true);
-  figure.facing?.('front');
-  const element = document.createElement('div');
-  element.className = 'fielder catcher';
-  element.append(figure.element);
-  find('.fielders').append(element);
-  catcher = { figure, element };
-  const posed = figure.pose?.();
-  if (!posed || !('crouch' in posed) || !('reachL' in posed)) return;
-  figure.pose(SQUAT, { over: 0 });
-  // The glove is on one side of the picture or the other, and its hand is the one to move.
-  const glove = figure.at('hand-glove');
-  catcher.side = Math.abs(glove.x - figure.at('hand-left').x) <= Math.abs(glove.x - figure.at('hand-right').x) ? 'L' : 'R';
-  catcher.hand = { x: glove.x, y: glove.y };
-}
-
-function standUp() {
-  catcher?.figure.stop();
-  catcher?.element.remove();
-  catcher = undefined;
-}
-
-// Moves the catcher's glove toward a spot of the field, a part of the way each time, by
-// asking where the glove is and telling the hand to go as much further as it is short.
-function gloveTo(spot) {
-  if (!catcher?.hand) return;
-  const { figure, side, hand } = catcher;
-  const wanted = scene.onFigure(CATCHER, spot);
-  const has = figure.at('hand-glove');
-  if (Math.hypot(wanted.x - has.x, wanted.y - has.y) < 0.5) return;
-  hand.x += (wanted.x - has.x) * 0.5;
-  hand.y += (wanted.y - has.y) * 0.5;
-  figure.pose({ ...SQUAT, [`reach${side}`]: 1, [`hand${side}X`]: hand.x, [`hand${side}Y`]: hand.y }, { over: 0 });
-}
-
 async function whoIsPlaying() {
   mode = 'practice';
   main.dataset.mode = mode;
-  standUp();
   quiet();
   show('menu');
   const players = await jamma.players();
@@ -559,7 +496,6 @@ async function enter(who, players = []) {
 
 function getReady() {
   team.leave();
-  standUp();
   mode = 'practice';
   main.dataset.mode = mode;
   sides();
@@ -584,7 +520,7 @@ async function playBall(as) {
   tally = fresh(rules.balls);
   // An inning the player pitches ends at five runs, if they come before three outs.
   inning = begun(pitching() ? RUN_RULE : undefined);
-  pitched = { pitches: 0, struckOut: 0 };
+  pitched = { pitches: 0, struckOut: 0, walked: 0 };
   turnOver = false;
   lastSeen = undefined;
   aim = MIDDLE;
@@ -592,8 +528,6 @@ async function playBall(as) {
   stand();
   if (fielded()) team.takeTheField(pitcher, find('.pitcher'), field);
   else team.leave();
-  if (pitching()) crouch();
-  else standUp();
   // In an inning the pitcher throws where they like. In practice the batter says.
   scene.pitchTo(fielded() ? ANYWHERE : choices.parts);
   quiet();
@@ -699,7 +633,8 @@ async function deliver({ mine, made }) {
   const kind = throwing;
   const to = goesTo(aim, kind, made);
   const takes = SPEEDS[USUAL_SPEED] * PITCHES[kind].slower;
-  pitch = { from, to, takes, kind, since: performance.now(), at: thrown(from, to, takes, PITCHES[kind], choices.hand), over: false };
+  pitch = { from, to, takes, kind, since: performance.now(), at: thrown(from, to, takes, PITCHES[kind], choices.hand), over: false, ball: outside(to) > 0 };
+  // The catcher's mitt goes to where the pitch is going, and the ring stays where it was aimed.
   scene.aim(aim, to);
   swingAt(pitch, faced({ to, kind, strikes: inning.strikes, last: lastSeen, fat: made === 'red' }));
   lastSeen = kind;
@@ -710,23 +645,26 @@ async function deliver({ mine, made }) {
 function swingAt(thrownThen, plan) {
   if (!plan.swings) return;
   const crosses = arrivesAt(thrownThen.from, thrownThen.to, thrownThen.takes, spot.z + OUT_FRONT);
+  thrownThen.swing = { plan, crosses };
   setTimeout(() => {
     if (pitch === thrownThen && !pitch.over) void batter.play('swing', { speed: SWING_SPEED, next: 'bat' });
   }, Math.max(0, crosses + plan.early - CONTACT_MS));
-  setTimeout(() => {
-    if (pitch !== thrownThen || pitch.over) return;
-    const ball = pitch.at(crosses);
-    const result = plan.misses
-      ? { kind: 'missed', why: plan.early < 0 ? 'early' : 'late' }
-      : swung({ early: plan.early, ball, batter: spot, hand: batsAs().hand, takes: SPEEDS[USUAL_SPEED] });
-    if (result.kind === 'missed') {
-      pitch.missed = result;
-      sounds.play('whiff');
-      return;
-    }
-    const { x, y, z } = result.velocity;
-    putInPlay({ x: ball.x, y: ball.y, z: spot.z + OUT_FRONT }, { x: x * plan.solid, y: y * plan.solid, z: z * plan.solid }, result.timing);
-  }, crosses);
+}
+
+// The computer's swing, as the ball gets to the bat. Answers whether it was hit.
+function settle({ plan, crosses }) {
+  const ball = pitch.at(crosses);
+  const result = plan.misses
+    ? { kind: 'missed', why: plan.early < 0 ? 'early' : 'late' }
+    : swung({ early: plan.early, ball, batter: spot, hand: batsAs().hand, takes: SPEEDS[USUAL_SPEED] });
+  if (result.kind === 'missed') {
+    pitch.missed = result;
+    sounds.play('whiff');
+    return false;
+  }
+  const { x, y, z } = result.velocity;
+  putInPlay({ x: ball.x, y: ball.y, z: spot.z + OUT_FRONT }, { x: x * plan.solid, y: y * plan.solid, z: z * plan.solid }, result.timing);
+  return true;
 }
 
 // A tap, a click or a key while the player pitches: on to the next pitch once a ball is
@@ -785,9 +723,6 @@ function putInPlay(from, velocity, timing) {
   // A batter is told how their timing was. A pitcher isn't told the batter's.
   say('', pitching() ? '' : capital(timing));
   scene.aim(null);
-  // The camera that follows the ball is behind home. From out past the mound it is cut to,
-  // and not swung round the whole field.
-  if (camera === pastTheMound) camera = following(flight.at(0));
   main.dataset.view = 'field';
   if (play.runners.length > 0) batter.hold(null);
 }
@@ -867,6 +802,17 @@ function runOn(since) {
 function countStrike(result) {
   if (pitching()) {
     const before = inning;
+    // A pitch outside the zone that the batter lets go is a ball, and the fourth is a walk.
+    if (result.outcome === 'taken' && result.ball) {
+      inning = after(inning, { what: 'ball', who: lineup[up] });
+      const walks = inning.balls === 0;
+      turnOver = walks;
+      say(walks ? 'Ball four' : `Ball ${inning.balls}`, walks ? (inning.runs > before.runs ? 'A walk, and a run comes in' : 'A walk') : 'Outside the zone');
+      if (!walks) return;
+      pitched.walked += 1;
+      sounds.play('out');
+      return;
+    }
     inning = after(inning, { what: result.outcome });
     const struckOut = inning.outs > before.outs;
     turnOver = struckOut;
@@ -950,9 +896,11 @@ function finish() {
   const lines = [];
   let record = '';
   if (pitching()) {
-    const { pitches, struckOut } = pitched;
-    run?.finish({ outcome: 'completed', stats: { pitches, strikeouts: struckOut, allowed: inning.runs, hits: inning.hits } });
-    lines.push(inning.runs === 1 ? '1 run got in' : `${inning.runs || 'No'} runs got in`, `${struckOut} struck out`, pitches === 1 ? '1 pitch' : `${pitches} pitches`);
+    const { pitches, struckOut, walked } = pitched;
+    run?.finish({ outcome: 'completed', stats: { pitches, strikeouts: struckOut, walks: walked, allowed: inning.runs, hits: inning.hits } });
+    lines.push(inning.runs === 1 ? '1 run got in' : `${inning.runs || 'No'} runs got in`, `${struckOut} struck out`);
+    if (walked) lines.push(walked === 1 ? '1 walk' : `${walked} walks`);
+    lines.push(pitches === 1 ? '1 pitch' : `${pitches} pitches`);
     if (struckOut > choices.mostStruckOut) {
       record = 'Your most struck out yet!';
       choices.mostStruckOut = struckOut;
@@ -1039,32 +987,37 @@ function inPlay(now, seconds) {
 
 // A pitch on its way, until somebody hits it or it is past them.
 function inFlight(now) {
-  const where = pitch.at(now - pitch.since);
-  // A catcher has it a little behind the plate. With nobody there it goes to the backstop.
-  const caught = pitching() && camera === pastTheMound;
-  if (where.z > (caught ? CAUGHT_AT : BACKSTOP)) {
+  const since = now - pitch.since;
+  // The computer's swing is settled here, and not by a clock of its own, so that it is
+  // always before the catcher has the ball.
+  if (pitch.swing && since >= pitch.swing.crosses) {
+    const swing = pitch.swing;
+    pitch.swing = undefined;
+    if (settle(swing)) return;
+  }
+  const where = pitch.at(since);
+  // A player's pitch is caught behind the plate. With nobody there it goes to the backstop.
+  if (where.z > (pitching() ? CAUGHT_AT : BACKSTOP)) {
     scene.ball(where);
     return;
   }
   // A swing that never got there in time was too late.
   pitch.over = true;
   scene.ball(null);
-  sounds.play(caught ? 'pop' : 'thud');
+  sounds.play(pitching() ? 'pop' : 'thud');
   const missed = pitch.missed ?? (pitch.swungAt ? { why: 'late' } : undefined);
-  countStrike(missed ? { outcome: 'missed', why: missed.why, kind: pitch.kind } : { outcome: 'taken', kind: pitch.kind });
+  countStrike(missed ? { outcome: 'missed', why: missed.why, kind: pitch.kind } : { outcome: 'taken', kind: pitch.kind, ball: pitch.ball });
   count();
   void goOn(BETWEEN_MS);
 }
 
-// A player who pitches, every frame until a ball is hit: the marker along the meter, and
-// the catcher's glove where the pitch is wanted, or where it is going once it is thrown.
+// A player who pitches, every frame while the meter runs: the marker along it, and a fat
+// one once it is back where it started.
 function onTheHill(now) {
-  if (main.dataset.step === 'meter' && !meter.made) {
-    const at = markerAt(now - meter.since);
-    if (at === undefined) stopMeter(undefined);
-    else find('.meter').firstElementChild.style.left = `${at * 100}%`;
-  }
-  if (camera === pastTheMound) gloveTo(pitch?.to ?? aim);
+  if (main.dataset.step !== 'meter' || meter.made) return;
+  const at = markerAt(now - meter.since);
+  if (at === undefined) stopMeter(undefined);
+  else find('.meter').firstElementChild.style.left = `${at * 100}%`;
 }
 
 function frame(now) {
@@ -1175,10 +1128,8 @@ document.addEventListener('keydown', (event) => {
   const steps = { ArrowLeft: [-A_STEP, 0], ArrowRight: [A_STEP, 0], ArrowUp: [0, A_STEP], ArrowDown: [0, -A_STEP] }[event.key];
   if (pitching() && playing()) {
     if (steps && aiming()) {
-      // Left is the left of the picture, whichever way the camera looks.
-      const across = Math.sign(scene.view.across.x) || 1;
       event.preventDefault();
-      aimAt({ x: aim.x + Math.sign(steps[0]) * across * AIM_STEP, y: aim.y + Math.sign(steps[1]) * AIM_STEP });
+      aimAt({ x: aim.x + Math.sign(steps[0]) * AIM_STEP, y: aim.y + Math.sign(steps[1]) * AIM_STEP });
     } else if (event.key === ' ' || event.key === 'Enter') {
       event.preventDefault();
       press();
@@ -1201,18 +1152,6 @@ find('.stance-after').addEventListener('click', () => turnStance(1));
 find('.play-ball').addEventListener('click', () => playBall('practice'));
 find('.play-inning').addEventListener('click', () => playBall('inning'));
 find('.pitch-inning').addEventListener('click', () => playBall('pitching'));
-// Where a pitcher watches from can be changed between pitches.
-find('.view').addEventListener('click', () => {
-  if (!aiming()) return;
-  choices.view = choices.view === 'mound' ? 'plate' : 'mound';
-  sounds.play('tap');
-  document.activeElement?.blur?.();
-  keep();
-  fillThrows();
-  backBehindThePlate();
-  stand(spot);
-  scene.aim(aim);
-});
 find('.again').addEventListener('click', () => playBall(mode));
 find('.change').addEventListener('click', getReady);
 

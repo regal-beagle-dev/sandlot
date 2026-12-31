@@ -2,6 +2,7 @@
 // does to them.
 
 export const STRIKES_OUT = 3;
+export const BALLS_WALK = 4;
 export const OUTS = 3;
 /** How many runs end an inning that has a run rule, before three outs do. */
 export const RUN_RULE = 5;
@@ -10,16 +11,32 @@ export const RUN_RULE = 5;
  * An inning nobody has batted in yet. `on` is who is on first, second and third. One with a
  * run rule is over at that many runs at `most`, if they come before three outs.
  */
-export const begun = (most) => ({ strikes: 0, outs: 0, runs: 0, on: [false, false, false], hits: 0, homers: 0, longest: 0, ...(most ? { most } : {}) });
+export const begun = (most) => ({ balls: 0, strikes: 0, outs: 0, runs: 0, on: [false, false, false], hits: 0, homers: 0, longest: 0, ...(most ? { most } : {}) });
 
 /** Whether an inning is over: three outs, or as many runs as its run rule lets it have. */
 export const over = (inning) => inning.outs >= OUTS || inning.runs >= (inning.most ?? Infinity);
 
-const out = (inning) => ({ ...inning, strikes: 0, outs: inning.outs + 1 });
+const out = (inning) => ({ ...inning, balls: 0, strikes: 0, outs: inning.outs + 1 });
+
+// Ball four: the batter takes first, and whoever is made to move up by that does. With
+// the bases full, the one on third comes home.
+function walked(inning, who) {
+  const [first, second, third] = inning.on;
+  const home = first && second && third ? 1 : 0;
+  const room = (inning.most ?? Infinity) - inning.runs;
+  return {
+    ...inning,
+    balls: 0,
+    strikes: 0,
+    on: [who, first || second, first && second ? second : third],
+    runs: inning.runs + Math.min(home, room),
+  };
+}
 
 /**
  * The inning after one pitch. `result` is what happened: `taken` or `missed` is a strike,
- * and a `foul` is a strike unless it would be the third. Anything else is a ball in play, as
+ * and a `foul` is a strike unless it would be the third. A `ball` is one, and the fourth
+ * walks whoever is batting, `who`, to first. Anything else is a ball in play, as
  * the fielders made of it: the `outs` they got, the `runs` that scored, who is `on` now, and
  * whether it was a `hit`, of how many `bases` and how `far`. In an inning with a run rule the
  * runs past it don't count, unless a home run brought them in.
@@ -30,10 +47,12 @@ export function after(inning, result) {
     return inning.strikes + 1 >= STRIKES_OUT ? out(inning) : { ...inning, strikes: inning.strikes + 1 };
   }
   if (result.what === 'foul') return { ...inning, strikes: Math.min(STRIKES_OUT - 1, inning.strikes + 1) };
+  if (result.what === 'ball') return inning.balls + 1 >= BALLS_WALK ? walked(inning, result.who ?? true) : { ...inning, balls: inning.balls + 1 };
 
   const room = result.bases === 4 ? Infinity : (inning.most ?? Infinity) - inning.runs;
   return {
     ...inning,
+    balls: 0,
     strikes: 0,
     outs: inning.outs + result.outs,
     on: result.on,

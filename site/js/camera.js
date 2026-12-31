@@ -1,23 +1,9 @@
-// The cameras. One is behind the plate, for the pitch and the swing. One is high up behind
-// home, and turns to keep a ball that has been hit in the middle of its picture. And one is
-// out past the mound, for a player who is pitching.
+// The cameras. One is behind the plate, for the pitch and the swing. The other is high up
+// behind home, and turns to keep a ball that has been hit in the middle of its picture.
 
 import { BEHIND_THE_PLATE } from './field.js';
 
 export { BEHIND_THE_PLATE };
-
-// Out past the mound: this far behind it, this far to the left-field side and this high,
-// looking in at the plate through a long lens. So the pitcher is in the near corner with
-// their back to the camera, and the strike zone is big enough to aim at.
-const PAST_THE_MOUND = { back: 80, aside: -9, high: 9, focal: 10.8, level: 0.4 };
-
-/** The camera a pitcher is watched through, on a field. */
-export const behindTheMound = (field) => ({
-  at: { x: PAST_THE_MOUND.aside, y: PAST_THE_MOUND.high, z: field.mound.z + PAST_THE_MOUND.back },
-  aim: { x: 0, y: 1.5, z: 0 },
-  focal: PAST_THE_MOUND.focal,
-  level: PAST_THE_MOUND.level,
-});
 
 const UP_HIGH = { x: 0, y: 45, z: -60 };
 // How much of the field shows around the ball, in feet from the top of the picture to the

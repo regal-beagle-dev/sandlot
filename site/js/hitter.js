@@ -4,16 +4,22 @@
 //
 // A pitch on a corner is taken more often, missed more often and timed worse than one over
 // the middle. A changeup has a batter out in front, and a curve is missed more, but less so
-// when the pitch before was the same. A fat one is seen all the way.
+// when the pitch before was the same. A fat one is seen all the way. A pitch outside the
+// zone is mostly let go for a ball, less so the nearer it is, and one that is chased is
+// missed more and hit softer.
 
-import { edgeOf } from './mound.js';
+import { edgeOf, outside } from './mound.js';
 
 // How often a batter swings: at a pitch in the middle, at one in a corner, and at anything
-// with two strikes on them.
+// in the zone with two strikes on them.
 const SWINGS = { middle: 0.86, corner: 0.52, protecting: 0.95 };
+// How often a batter chases a pitch that is only just a ball, how far out a pitch is, in
+// feet, for that to be a third as often, and how much more often with two strikes.
+const CHASES = { just: 0.42, fades: 0.3, protecting: 1.4 };
 // How often a swing misses a fastball in the middle, how much more often one in a corner,
-// and how much more often each of the other pitches.
-const MISSES = { middle: 0.1, corner: 0.24, changeup: 0.12, curve: 0.18 };
+// how much more often each of the other pitches, and how much more often a pitch that is
+// half a foot outside or further.
+const MISSES = { middle: 0.1, corner: 0.24, changeup: 0.12, curve: 0.18, outside: 0.35 };
 // How far out a swing's timing is, in milliseconds: in the middle, in a corner, how much
 // wider on a curve, and how far out in front on a changeup.
 const TIMING = { middle: 80, corner: 125, curve: 25, changeup: -55 };
@@ -21,8 +27,10 @@ const TIMING = { middle: 80, corner: 125, curve: 25, changeup: -55 };
 const SEEN_BEFORE = 0.5;
 const FAT = 0.4;
 // How hard a ball is hit, as a share of how hard the bat could hit it: a fat one, one in the
-// middle, and how much less in a corner and when the batter was fooled.
-const SOLID = { fat: 1, middle: 0.94, corner: 0.12, fooled: 0.06 };
+// middle, and how much less in a corner, when the batter was fooled, and well outside.
+const SOLID = { fat: 1, middle: 0.94, corner: 0.12, fooled: 0.06, outside: 0.2 };
+// How far outside a pitch is, in feet, for a chase at it to be as bad as it gets.
+const WELL_OUTSIDE = 0.5;
 
 // Near enough a bell: mostly close to nothing, now and then a long way out.
 const bell = (chance) => (chance() + chance() + chance() - 1.5) * 2;
@@ -35,12 +43,17 @@ const bell = (chance) => (chance() + chance() + chance() - 1.5) * 2;
  */
 export function faced({ to, kind = 'fastball', strikes = 0, last, fat = false }, chance = Math.random) {
   const edge = edgeOf(to);
-  const swings = chance() < (strikes >= 2 ? SWINGS.protecting : SWINGS.middle + (SWINGS.corner - SWINGS.middle) * edge);
-  if (!swings) return { swings: false };
+  const out = outside(to);
+  const far = Math.min(1, out / WELL_OUTSIDE);
   const fooled = kind === 'fastball' ? 0 : (last === kind ? SEEN_BEFORE : 1) * (fat ? FAT : 1);
-  const misses = chance() < MISSES.middle + MISSES.corner * edge + (MISSES[kind] ?? 0) * fooled;
+  const protecting = strikes >= 2;
+  const inTheZone = protecting ? SWINGS.protecting : SWINGS.middle + (SWINGS.corner - SWINGS.middle) * edge;
+  // A pitch that fools them is chased further.
+  const chased = Math.min(0.9, CHASES.just * 3 ** (-out / CHASES.fades) * (1 + 0.6 * fooled) * (protecting ? CHASES.protecting : 1));
+  if (chance() >= (out > 0 ? chased : inTheZone)) return { swings: false };
+  const misses = chance() < MISSES.middle + MISSES.corner * edge + (MISSES[kind] ?? 0) * fooled + MISSES.outside * far;
   const spread = TIMING.middle + (TIMING.corner - TIMING.middle) * edge + (kind === 'curve' ? TIMING.curve * fooled : 0);
   const early = bell(chance) * spread + (kind === 'changeup' ? TIMING.changeup * fooled : 0);
-  const solid = fat ? SOLID.fat : SOLID.middle - SOLID.corner * edge - SOLID.fooled * fooled;
+  const solid = fat ? SOLID.fat : SOLID.middle - SOLID.corner * edge - SOLID.fooled * fooled - SOLID.outside * far;
   return { swings: true, misses, early, solid };
 }

@@ -59,3 +59,20 @@ test('the same pitch twice running fools a batter less, and a fat one hardly at 
   assert.equal(fat.solid, 1);
   assert.ok(first.solid < 0.95);
 });
+
+test('a pitch outside the zone is mostly let go, less so the nearer it is, with two strikes, or when it fools them', () => {
+  const just = many({ to: { x: ZONE.wide / 2 + 0.17, y: 1.45, z: ZONE.z } });
+  const well = many({ to: { x: ZONE.wide / 2 + 0.6, y: 1.45, z: ZONE.z } });
+  assert.ok(just.swung > 0.3 && just.swung < 0.5);
+  assert.ok(well.swung < 0.12);
+  assert.ok(many({ to: { x: ZONE.wide / 2 + 0.17, y: 1.45, z: ZONE.z }, strikes: 2 }).swung > just.swung + 0.1);
+  const inTheDirt = { x: 0, y: ZONE.low - 0.45, z: ZONE.z };
+  assert.ok(many({ to: inTheDirt, kind: 'curve', last: 'fastball' }).swung > many({ to: inTheDirt, kind: 'fastball' }).swung + 0.05);
+});
+
+test('a pitch that is chased is missed more and hit softer than one on the corner it was near', () => {
+  const corner = many({ to: CORNER });
+  const chased = many({ to: { x: CORNER.x - 0.5, y: CORNER.y - 0.3, z: ZONE.z } }, 3, 20000);
+  assert.ok(chased.missed > corner.missed + 0.2);
+  assert.ok(chased.solid < corner.solid - 0.1);
+});

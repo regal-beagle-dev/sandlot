@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ZONE } from '../site/js/field.js';
-import { MIDDLE, SWEEP, YELLOW, edgeOf, goesTo, greenFor, inTheZone, markerAt, stoppedAt } from '../site/js/mound.js';
+import { MIDDLE, SWEEP, YELLOW, edgeOf, goesTo, greenFor, inTheZone, markerAt, outside, stoppedAt } from '../site/js/mound.js';
 import { chances } from './chance.js';
 
 const CORNER = { x: ZONE.wide / 2, y: ZONE.low, z: ZONE.z };
-const inside = ({ x, y }) => Math.abs(x) <= ZONE.wide / 2 + 1e-9 && y >= ZONE.low - 1e-9 && y <= ZONE.high + 1e-9;
+const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} is not ${expected}`);
 
 test('a pitcher aims inside the zone, however far out they point', () => {
   assert.deepEqual(inTheZone({ x: 9, y: -4 }), { x: ZONE.wide / 2, y: ZONE.low, z: ZONE.z });
@@ -83,12 +83,48 @@ test('a pitch in the red is a fat one: over the middle, belt high or a little up
   }
 });
 
-test('no pitch is a ball, whatever it was and wherever it was aimed', () => {
-  const chance = chances(7);
-  for (let pitch = 0; pitch < 600; pitch += 1) {
-    const aim = inTheZone({ x: (chance() - 0.5) * 3, y: chance() * 3 });
-    for (const kind of ['fastball', 'changeup', 'curve']) {
-      for (const made of ['green', 'yellow', 'red']) assert.ok(inside(goesTo(aim, kind, made, chance)));
-    }
+test('a pitch that only clips the zone is a strike, and one further out is that much of a ball', () => {
+  assert.equal(outside(MIDDLE), 0);
+  assert.equal(outside(CORNER), 0);
+  assert.equal(outside({ x: ZONE.wide / 2 + 0.1, y: ZONE.low - 0.1 }), 0);
+  near(outside({ x: ZONE.wide / 2 + 0.42, y: MIDDLE.y }), 0.3);
+  near(outside({ x: 0, y: ZONE.high + 0.62 }), 0.5);
+  near(outside({ x: 0, y: ZONE.low - 0.32 }), 0.2);
+  near(outside({ x: -(ZONE.wide / 2 + 0.42), y: ZONE.low - 0.52 }), 0.5);
+});
+
+// How many of a lot of pitches thrown the same way are balls.
+function balls(aim, kind, made, seed = 9, times = 600) {
+  const chance = chances(seed);
+  let count = 0;
+  for (let pitch = 0; pitch < times; pitch += 1) count += outside(goesTo(aim, kind, made, chance)) > 0 ? 1 : 0;
+  return count / times;
+}
+
+test('a fastball in the green is a strike wherever it is aimed, and so is one aimed at the middle in the yellow', () => {
+  assert.equal(balls(CORNER, 'fastball', 'green'), 0);
+  assert.equal(balls({ x: -ZONE.wide / 2, y: ZONE.high, z: ZONE.z }, 'fastball', 'green'), 0);
+  assert.equal(balls(MIDDLE, 'fastball', 'yellow'), 0);
+  // Anything in the green aimed at the middle is a strike, and so is every fat one.
+  for (const kind of ['fastball', 'changeup', 'curve']) {
+    assert.equal(balls(MIDDLE, kind, 'green'), 0);
+    assert.equal(balls(CORNER, kind, 'red'), 0);
   }
+});
+
+test('in the yellow a pitch aimed at a corner is often a ball, and one aimed at an edge sometimes', () => {
+  const corner = balls(CORNER, 'fastball', 'yellow');
+  const edge = balls({ x: ZONE.wide / 2, y: MIDDLE.y, z: ZONE.z }, 'fastball', 'yellow');
+  assert.ok(corner > 0.45 && corner < 0.75, `${corner} of them at a corner`);
+  assert.ok(edge > 0.2 && edge < corner, `${edge} of them at an edge`);
+});
+
+test('a curve aimed at the bottom of the zone ends under it, and one aimed high is a strike', () => {
+  const low = { x: 0, y: ZONE.low, z: ZONE.z };
+  assert.equal(balls(low, 'curve', 'green'), 1);
+  assert.equal(balls(low, 'changeup', 'green'), 1);
+  assert.equal(balls({ x: 0, y: ZONE.low + 0.6, z: ZONE.z }, 'curve', 'green'), 0);
+  // It never goes into the ground.
+  const chance = chances(4);
+  for (let pitch = 0; pitch < 300; pitch += 1) assert.ok(goesTo(low, 'curve', 'yellow', chance).y > 0.1);
 });

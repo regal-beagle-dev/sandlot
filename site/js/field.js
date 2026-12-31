@@ -213,18 +213,6 @@ export function ofFigure(spot, point, across = { x: 1, z: 0 }) {
   };
 }
 
-/**
- * Where a spot of the field is on the canvas of a figure that stands on another spot, as a
- * camera's `view` has them both: the other way round from `ofFigure`, for putting a hand on
- * something.
- */
-export function onFigure(stood, spot, view, wide = 16 / 9) {
-  const feet = view.seen(stood);
-  const at = view.seen(spot);
-  const unit = feet.size / A_FOOT;
-  return { x: FIGURE.ground.x + ((at.x - feet.x) * wide) / unit, y: FIGURE.ground.y + (at.y - feet.y) / unit };
-}
-
 /** How far a spot is from home plate, along the ground. */
 export const farFromHome = ({ x, z }) => Math.hypot(x, z);
 

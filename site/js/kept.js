@@ -25,9 +25,9 @@ export function keepSound(on, kept = globalThis.localStorage) {
 
 /**
  * A player's choices from their save: the hand they bat with, how they stand, where pitches
- * go and which ones come in practice, which park they play in and where they pitch from,
- * with their best bucket, the most runs they have scored in an inning and the most batters
- * they have struck out in one.
+ * go and which ones come in practice, and which park they play in, with their best bucket,
+ * the most runs they have scored in an inning and the most batters they have struck out in
+ * one.
  */
 export function choicesFrom(saved, stances = []) {
   const kept = saved && typeof saved === 'object' ? saved : {};
@@ -37,7 +37,6 @@ export function choicesFrom(saved, stances = []) {
     parts: partsFrom(kept.parts),
     throws: Array.isArray(kept.throws) ? kept.throws.filter((name) => typeof name === 'string') : undefined,
     park: parkCalled(kept.park).id,
-    view: kept.view === 'plate' ? 'plate' : 'mound',
     best: kept.best && typeof kept.best === 'object' ? kept.best : undefined,
     mostRuns: Number.isInteger(kept.mostRuns) && kept.mostRuns > 0 ? kept.mostRuns : 0,
     mostStruckOut: Number.isInteger(kept.mostStruckOut) && kept.mostStruckOut > 0 ? kept.mostStruckOut : 0,

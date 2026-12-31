@@ -3,7 +3,7 @@
 // says it is, so the sizes stay true against each other, and all of it is drawn again
 // whenever the camera moves.
 
-import { BEHIND_THE_PLATE, FAIR, FIGURE, PLAYER_TALL, USUAL, ZONE, around, horizonFor, ofFigure, onFigure, thisFarOut, viewFrom } from './field.js';
+import { BEHIND_THE_PLATE, FAIR, FIGURE, PLAYER_TALL, USUAL, ZONE, around, horizonFor, ofFigure, thisFarOut, viewFrom } from './field.js';
 import { drawn } from './scenery.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -12,9 +12,13 @@ const TALL = 1000;
 const BALL_WIDE = 0.42;
 // Nothing nearer the camera than this is drawn.
 const NEAR = 1.5;
-// How big the mark a pitcher aims with is, and the one where the pitch went, in feet across.
-const TARGET_WIDE = 0.62;
-const WENT_WIDE = 0.24;
+// How big the ring a pitcher aims with is, and the catcher's mitt, in feet across.
+const RING_WIDE = 0.3;
+const MITT_WIDE = 0.8;
+// A catcher's mitt from behind, drawn in a square 100 across with its pocket in the middle.
+const MITT = `<path d="M-6 44 Q-40 40 -44 6 Q-48 -28 -22 -42 Q0 -52 22 -42 Q46 -28 42 2 L50 -8 Q58 -6 54 6 L40 30 Q30 44 6 44 Z" class="leather"/>
+  <path d="M-24 -40 Q-22 -14 -26 4 M0 -48 Q2 -20 0 2 M22 -42 Q22 -16 24 0" class="seam"/>
+  <path d="M-16 44 L-12 30 L12 30 L16 44" class="strap"/>`;
 
 const turned = (degrees) => (degrees * Math.PI) / 180;
 const square = (middle, half) => [0, 90, 180, 270].map((degrees) => ({ x: middle.x + around(half, degrees).x, z: middle.z + around(half, degrees).z }));
@@ -68,7 +72,6 @@ export class Scene {
     this.wide = 16 / 9;
     this.height = 0;
     this.camera = BEHIND_THE_PLATE;
-    this.zoned = true;
     this.view = viewFrom(this.camera, this.wide);
     this.lay(USUAL);
   }
@@ -149,14 +152,10 @@ export class Scene {
     this.draw();
   }
 
-  /**
-   * Looks through another camera, and draws what it sees. One that is `onThePlate`, for a
-   * pitch, has the strike zone drawn over it.
-   */
-  look(camera, onThePlate = false) {
-    if (camera === this.camera && onThePlate === this.zoned) return;
+  /** Looks through another camera, and draws what it sees. */
+  look(camera) {
+    if (camera === this.camera) return;
     this.camera = camera;
-    this.zoned = onThePlate;
     this.draw();
   }
 
@@ -197,28 +196,36 @@ export class Scene {
     this.sign.setAttribute('x', (sign.x * across).toFixed(1));
     this.sign.setAttribute('y', (sign.y * TALL).toFixed(1));
     this.sign.setAttribute('font-size', (this.signAt.tall * sign.size * TALL).toFixed(1));
-    if (this.zoned) this.drawZone();
+    // The zone is only looked at from behind the plate.
+    if (this.camera === BEHIND_THE_PLATE) this.drawZone();
     for (const [element, spot] of this.placed) this.stand(element, spot);
   }
 
-  // The strike zone's frame and its nine parts, the ones pitches come to marked, with
-  // where a pitcher is aiming and where their last pitch went. Seen from out past the mound
-  // it is the other way round, so a corner can be either side of the one across from it.
+  // The strike zone's frame and its nine parts, the ones pitches come to marked. When a
+  // player pitches, the catcher's mitt is where the pitch is wanted, or where it is going,
+  // with a ring on the spot they aimed at.
   drawZone() {
     const across = this.wide * TALL;
     const corner = (column, row) => {
       const { x, y } = this.view.seen({ x: -ZONE.wide / 2 + (column * ZONE.wide) / 3, y: ZONE.high - (row * (ZONE.high - ZONE.low)) / 3, z: ZONE.z });
       return [x * across, y * TALL];
     };
-    const rect = ([ax, ay], [bx, by], name) =>
-      `<rect x="${Math.min(ax, bx).toFixed(1)}" y="${Math.min(ay, by).toFixed(1)}" width="${Math.abs(bx - ax).toFixed(1)}" height="${Math.abs(by - ay).toFixed(1)}" class="${name}"/>`;
+    const rect = ([left, top], [right, bottom], name) =>
+      `<rect x="${left.toFixed(1)}" y="${top.toFixed(1)}" width="${(right - left).toFixed(1)}" height="${(bottom - top).toFixed(1)}" class="${name}"/>`;
     const cells = this.parts.map((on, part) => rect(corner(part % 3, Math.floor(part / 3)), corner((part % 3) + 1, Math.floor(part / 3) + 1), on ? 'on' : 'off'));
-    const mark = (spot, wide, name) => {
-      if (!spot) return '';
+    const at = (spot) => {
       const { x, y, size } = this.view.seen(spot);
-      return `<circle cx="${(x * across).toFixed(1)}" cy="${(y * TALL).toFixed(1)}" r="${((wide / 2) * size * TALL).toFixed(1)}" class="${name}"/>`;
+      return { x: (x * across).toFixed(1), y: (y * TALL).toFixed(1), foot: size * TALL };
     };
-    this.zone.innerHTML = cells.join('') + rect(corner(0, 0), corner(3, 3), 'frame') + mark(this.aimed, TARGET_WIDE, 'target') + mark(this.went, WENT_WIDE, 'went');
+    let aiming = '';
+    if (this.aimed) {
+      const mitt = at(this.mitt ?? this.aimed);
+      const ring = at(this.aimed);
+      aiming =
+        `<g class="mitt" transform="translate(${mitt.x} ${mitt.y}) scale(${((MITT_WIDE * mitt.foot) / 100).toFixed(3)})">${MITT}</g>` +
+        `<circle cx="${ring.x}" cy="${ring.y}" r="${((RING_WIDE / 2) * ring.foot).toFixed(1)}" class="target"/>`;
+    }
+    this.zone.innerHTML = cells.join('') + rect(corner(0, 0), corner(3, 3), 'frame') + aiming;
   }
 
   /** Marks the parts of the zone that pitches come to. */
@@ -227,21 +234,19 @@ export class Scene {
     this.drawZone();
   }
 
-  /** Marks where a pitcher is aiming, and where a pitch went, or takes either mark away. */
-  aim(spot, went) {
+  /**
+   * Marks where a pitcher is aiming, with the catcher's mitt there, or wherever else the
+   * `mitt` has gone to take the pitch. With no spot, both are taken away.
+   */
+  aim(spot, mitt) {
     this.aimed = spot;
-    this.went = went;
+    this.mitt = mitt;
     this.drawZone();
   }
 
   /** The spot on the strike zone's plane behind a place in the picture. */
   onTheZone(place) {
     return thisFarOut(place, ZONE.z, this.wide, this.camera);
-  }
-
-  /** Where a spot of the field is on the canvas of a figure standing on another. */
-  onFigure(stood, spot) {
-    return onFigure(stood, spot, this.view, this.wide);
   }
 
   /** Stands a player's element on a spot of the field. One too near the camera isn't shown. */

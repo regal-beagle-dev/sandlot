@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RUN_RULE, after, begun, calledOut, over } from '../site/js/inning.js';
+import { BALLS_WALK, RUN_RULE, after, begun, calledOut, over } from '../site/js/inning.js';
 
 const plays = (results, from = begun()) => results.reduce(after, from);
 
@@ -83,4 +83,31 @@ test('a play is called for whoever is watching it: the batter, or the one who pi
   const forced = { bases: 1, outs: 1, runs: 0, by: 'short', runners: [{ from: 1, to: 2, out: { base: 2, when: 2 } }, { from: 0, to: 1 }] };
   assert.deepEqual(calledOut(forced, 60), { call: 'Out at second', says: 'You’re safe at first' });
   assert.deepEqual(calledOut(forced, 60, true), { call: 'Out at second', says: 'The batter is safe at first' });
+});
+
+test('four balls is a walk: the batter takes first, and only whoever has to moves up', () => {
+  const ball = { what: 'ball', who: 'the batter' };
+  const three = plays([ball, { what: 'missed' }, ball, ball]);
+  assert.deepEqual([three.balls, three.strikes], [BALLS_WALK - 1, 1]);
+  const walked = after(three, ball);
+  assert.deepEqual([walked.balls, walked.strikes, walked.outs, walked.runs, walked.hits], [0, 0, 0, 0, 0]);
+  assert.deepEqual(walked.on, ['the batter', false, false]);
+  // A runner on second, with first open, stays where they are.
+  const open = after({ ...three, on: [false, 'two', false] }, ball);
+  assert.deepEqual(open.on, ['the batter', 'two', false]);
+  // First and third: the one on first is pushed to second, and the one on third stays.
+  const corners = after({ ...three, on: ['one', false, 'three'] }, ball);
+  assert.deepEqual(corners.on, ['the batter', 'one', 'three']);
+  assert.equal(corners.runs, 0);
+  // With the bases full, a run walks in.
+  const full = after({ ...three, on: ['one', 'two', 'three'] }, ball);
+  assert.deepEqual(full.on, ['the batter', 'one', 'two']);
+  assert.equal(full.runs, 1);
+});
+
+test('the count starts again for the next batter, whatever ended the last one’s turn', () => {
+  const ball = { what: 'ball' };
+  assert.equal(plays([ball, ball, { what: 'missed' }, { what: 'missed' }, { what: 'taken' }]).balls, 0);
+  assert.equal(plays([ball, ball, single]).balls, 0);
+  assert.equal(plays([ball, { what: 'foul' }]).balls, 1);
 });
