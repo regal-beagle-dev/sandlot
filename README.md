@@ -194,6 +194,11 @@ button on the card.
 - **Two sides, in their own shirts.** The home side is the player and all of the family,
   who bat in order, with blue fielders. The visitors are four kids from down the road in
   orange, who bat when the player pitches and pitch and field when the player bats.
+- **Everybody has a number.** For a game the family puts on the home side's shirt and cap
+  over what they came in. Each shirt has the number its player picked in the dressing room,
+  or one made from their name, the same every time, for a player who hasn't picked. The
+  fielders and the visitors have numbers of their own. An arcade from before shirts had
+  numbers draws its one number on all of them.
 - **Every half inning ends at three outs, or at five runs** if they come first, the same
   rule as an inning pitched by itself.
 - **The side that bats last doesn't bat again once it has won.** Ahead after the top of
@@ -301,7 +306,9 @@ tells every game to:
   A home run gets a fist pump from the batter and a slump from the pitcher, and nothing
   else gets a fuss.
 - **The fielders are the arcade's players too**: `jamma.figure` with nobody to draw, in a
-  cap and shirt this game puts on them with `figure.wear`.
+  cap and shirt this game puts on them with `figure.wear`, each with a `number` on the top.
+  In a game the family wears the same over their own clothes, with no number said for a
+  player who has picked one, so the shirt shows theirs.
 - **One inning, or one bucket, is one run.** It finishes `completed`, with the runs that
   came in, or how many balls were fair, as the score. An inning pitched has no score: it
   sends how many pitches, strikeouts, walks, runs allowed and hits as `stats`. There are no

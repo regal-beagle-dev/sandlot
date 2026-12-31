@@ -25,7 +25,7 @@ import { Scene } from './scene.js';
 import { Sounds } from './sounds.js';
 import { standIn } from './standin.js';
 import { PLAIN, STATS, buildFrom, left, leftInTheArm, playsAs, stepped } from './stats.js';
-import { SHIRT, Team, dressed } from './team.js';
+import { SHIRT, Team, dressed, numberFor, uniform } from './team.js';
 import { VERSION } from './version.js';
 
 // The arcade's script. Outside the arcade it isn't there, and the game plays on without it:
@@ -74,7 +74,7 @@ const AIM_STEP = 0.12;
 // The kids from down the road, in their own shirts. They are the other side in a game,
 // and bat when a player pitches an inning and there aren't three of the family to.
 const THEIR_SHIRT = '#c2410c';
-const VISITORS = ['Dusty', 'Birdie', 'Scout', 'Juniper'].map((nickname, look) => ({ nickname, avatar: dressed(look + 2, THEIR_SHIRT) }));
+const VISITORS = ['Dusty', 'Birdie', 'Scout', 'Juniper'].map((nickname, look) => ({ nickname, avatar: dressed(look + 2, THEIR_SHIRT, [5, 12, 3, 21][look]) }));
 // How long the sides take to change over in a game, in milliseconds.
 const CHANGING_SIDES_MS = 2600;
 
@@ -331,6 +331,12 @@ function pitchOf(kind) {
 function sides() {
   const family = arm.who ? [arm, ...mates] : [];
   if (pitching() || game) visitors ??= VISITORS.map((who) => ({ who, figure: figureOf(who) }));
+  // In a game the family is in the home side's shirt and cap, each with the number they
+  // picked, or one made from their name. Any other time they wear what they came in.
+  for (const { who, figure } of [me, ...family]) {
+    const theirs = who?.avatar?.body?.number;
+    figure.wear?.(game ? uniform(SHIRT, Number.isInteger(theirs) ? undefined : numberFor(who?.nickname)) : null);
+  }
   if (game) {
     lineup = pitching() ? visitors : [me, ...family];
     pitcher = (pitching() ? me : visitors[0]).figure;

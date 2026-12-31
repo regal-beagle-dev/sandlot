@@ -6,8 +6,10 @@ import { USUAL } from './field.js';
 import { onTheWay } from './fielding.js';
 
 // What the fielders who aren't a player of the arcade's look like: the same cap and shirt,
-// and a head of hair and a skin of their own.
+// a head of hair and a skin of their own, and a number of their own on the shirt.
 export const SHIRT = '#2a6f97';
+// The numbers they wear, one each, by which of them they are.
+const NUMBERS = [4, 11, 2, 23, 8, 17, 31, 6, 14, 27, 9, 19];
 const LOOKS = [
   ['#f2c9a0', 'hair.short', '#4a2f1b'],
   ['#8d5a3b', 'hair.curly', '#20222e'],
@@ -17,14 +19,35 @@ const LOOKS = [
   ['#8d5a3b', 'hair.braids', '#20222e'],
   ['#e0ac7e', 'hair.shaggy', '#4a2f1b'],
 ];
-/** What one of them wears, by which of the looks they have and the color of their shirt. */
-export const dressed = (look, shirt = SHIRT) => {
+/**
+ * A number for somebody who hasn't picked one, from their name: the same one every time,
+ * from 1 to 99.
+ */
+export function numberFor(name = '') {
+  let sum = 7;
+  for (const letter of name) sum = (sum * 31 + letter.codePointAt(0)) % 9973;
+  return 1 + (sum % 99);
+}
+
+/**
+ * A side's shirt and cap, to go on over what a player wears. The shirt shows the player's
+ * own number, and this one where they have none.
+ */
+export const uniform = (shirt = SHIRT, number = undefined) => ({
+  head: { item: 'head.cap', color: shirt },
+  top: { item: 'top.jersey', color: shirt, ...(number === undefined ? {} : { number }) },
+});
+
+/**
+ * What one of them wears, by which of the looks they have and the color of their shirt,
+ * with their number on it.
+ */
+export const dressed = (look, shirt = SHIRT, number = NUMBERS[look % NUMBERS.length]) => {
   const [skin, hair, color] = LOOKS[look % LOOKS.length];
   return {
     body: { item: 'body.round', color: skin },
     hair: { item: hair, color },
-    head: { item: 'head.cap', color: shirt },
-    top: { item: 'top.jersey', color: shirt },
+    ...uniform(shirt, number),
     bottom: { item: 'bottom.long-shorts', color: '#f2f4fb' },
     feet: { item: 'feet.sneakers' },
   };
