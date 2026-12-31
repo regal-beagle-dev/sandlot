@@ -1,0 +1,125 @@
+// A player's stats: what each one is, how many points there are to place among them, and
+// what a build does when the player hits, runs or pitches.
+//
+// Every stat is a whole number from 1 to 5. A player starts with 1 of each and has so many
+// points to place. A stat at 3 plays the way the game does without stats, so a build that
+// is 3 all round is nobody's advantage. A boost can take a stat past 5, as far as 7.
+
+export const LEAST = 1;
+export const MOST = 5;
+export const BOOSTED = 7;
+/** The level at which a stat changes nothing. */
+export const USUAL = 3;
+export const USUAL_POINTS = 15;
+export const POINTS = { min: 5, max: 30 };
+
+/**
+ * The stats there are, in the order they are shown. `says` is what one does, for whoever is
+ * placing points. One that is `soon` does nothing yet, and takes no points.
+ */
+export const STATS = [
+  { key: 'contact', name: 'Hitting contact', says: 'More room to swing early or late' },
+  { key: 'power', name: 'Hitting power', says: 'The ball goes further' },
+  { key: 'speed', name: 'Speed', says: 'Faster round the bases' },
+  { key: 'control', name: 'Pitching control', says: 'More green on the meter' },
+  { key: 'velocity', name: 'Pitching velocity', says: 'Pitches get there sooner' },
+  { key: 'break', name: 'Pitching break', says: 'Curves and changeups fool more batters' },
+  { key: 'pitching', name: 'Pitching', says: 'More pitches before tiring, and a little of all three' },
+  { key: 'bunt', name: 'Bunt', says: 'For when there is bunting', soon: true },
+  { key: 'fielding', name: 'Fielding', says: 'For when you play the field', soon: true },
+  { key: 'defense', name: 'Defense', says: 'For when you play the field', soon: true },
+];
+const PLACED = STATS.filter((stat) => !stat.soon).map((stat) => stat.key);
+
+const whole = (value, low, high) => (Number.isInteger(value) ? Math.min(high, Math.max(low, value)) : undefined);
+
+/** How many points a grown-up has given a player to place, from whatever was set. */
+export const pointsFrom = (set) => whole(Number(set), POINTS.min, POINTS.max) ?? USUAL_POINTS;
+
+/** How many points a build has placed: every level above the first, in every stat that takes them. */
+export const placed = (build) => PLACED.reduce((sum, key) => sum + (build[key] - LEAST), 0);
+
+/**
+ * The build a player has until they make their own: the points spread as evenly as they
+ * go, a stat at a time from the top of the list. With the usual points that is 3 all round,
+ * with one left over to place.
+ */
+export function usualBuild(points = USUAL_POINTS) {
+  const build = Object.fromEntries(STATS.map((stat) => [stat.key, LEAST]));
+  const each = Math.min(MOST - LEAST, Math.floor(points / PLACED.length));
+  for (const key of PLACED) build[key] += each;
+  // Fewer points than go round evenly at 3 leave it under the usual, and more leave some over.
+  return build;
+}
+
+/**
+ * A build from whatever was kept, for a player with so many points: every stat a whole
+ * number from 1 to 5, nothing placed in a stat that takes no points, and no more placed
+ * than there are. One that has too many loses them from its highest stats first. With
+ * nothing kept it is the usual build.
+ */
+export function buildFrom(kept, points = USUAL_POINTS) {
+  if (!kept || typeof kept !== 'object') return usualBuild(points);
+  const build = Object.fromEntries(STATS.map((stat) => [stat.key, stat.soon ? LEAST : (whole(kept[stat.key], LEAST, MOST) ?? LEAST)]));
+  while (placed(build) > points) {
+    const highest = PLACED.reduce((top, key) => (build[key] > build[top] ? key : top));
+    build[highest] -= 1;
+  }
+  return build;
+}
+
+/** How many points a player with a build still has to place. */
+export const left = (build, points = USUAL_POINTS) => Math.max(0, points - placed(build));
+
+/** A build with one stat a step up or down, or the same build where that can't be done. */
+export function stepped(build, key, by, points = USUAL_POINTS) {
+  if (!PLACED.includes(key)) return build;
+  const next = build[key] + Math.sign(by);
+  if (next < LEAST || next > MOST || (by > 0 && left(build, points) < 1)) return build;
+  return { ...build, [key]: next };
+}
+
+// What a level above or below the usual is worth, for each thing a stat does.
+const A_LEVEL = { room: 0.08, pop: 0.05, legs: 0.06, green: 0.15, quick: 0.06, bite: 1, heat: 1 };
+// How much of a level of pitching goes on to velocity, and on to control and break.
+const ALL_ROUND = { velocity: 0.5, control: 0.25, break: 0.25 };
+// How many pitches a pitcher throws before they tire, at the first level and for each one
+// more, how much each pitch after that takes off, and how little can be left.
+const TIRES = { after: 12, more: 6, each: 0.03, least: 0.6 };
+
+/**
+ * What a build does in play, each against the game as it is without stats:
+ * - `room`: how much room a swing has to be early or late, as a share of the usual
+ * - `pop`: how hard a ball leaves the bat, as a share of the usual
+ * - `legs`: how fast they run, as a share of the usual
+ * - `green`: how much of the meter is green, as a share of the usual
+ * - `quick`: how long a pitch takes to arrive, as a share of the usual
+ * - `heat` and `bite`: how many levels above the usual their velocity and break are, for
+ *   the batter who has to hit it
+ * - `lasts`: how many pitches they throw before they tire
+ */
+export function playsAs(build) {
+  const over = (key) => (build[key] ?? USUAL) - USUAL;
+  const pitching = over('pitching');
+  const heat = over('velocity') + ALL_ROUND.velocity * pitching;
+  const bite = over('break') + ALL_ROUND.break * pitching;
+  return {
+    room: 1 + A_LEVEL.room * over('contact'),
+    pop: 1 + A_LEVEL.pop * over('power'),
+    legs: 1 + A_LEVEL.legs * over('speed'),
+    green: 1 + A_LEVEL.green * (over('control') + ALL_ROUND.control * pitching),
+    quick: 1 - A_LEVEL.quick * heat,
+    heat,
+    bite,
+    lasts: TIRES.after + TIRES.more * ((build.pitching ?? USUAL) - LEAST),
+  };
+}
+
+/** The game as it plays without stats: nothing changed, and a pitcher who never tires. */
+export const PLAIN = { ...playsAs({}), lasts: Infinity };
+
+/**
+ * How much a pitcher has left after so many pitches, from 1 when they are fresh down to a
+ * little over half, for one who `lasts` so many before they tire.
+ */
+export const leftInTheArm = (pitches, lasts) => Math.max(TIRES.least, 1 - TIRES.each * Math.max(0, pitches - lasts));

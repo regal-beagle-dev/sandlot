@@ -208,6 +208,43 @@ button on the card.
   asks no questions, so a win earns no points. The games a player has won are kept in
   their save.
 
+## Stats
+
+Off until a grown-up turns on "Players have stats". Then the card before the first pitch
+has a row for them, which opens the card where a player places their points.
+
+- **Every stat is from 1 to 5.** A player starts with 1 of each and has 15 points to place,
+  or as many as a grown-up gives them, from 5 to 30, for everyone or for one player.
+- **A stat at 3 plays the way the game does without stats.** With 15 points that is what a
+  player has until they change it: 3 all round, and a point to spare. So turning stats on
+  changes nothing until somebody moves a point.
+- **What each one does:**
+
+  | Stat | What a level above 3 does |
+  | --- | --- |
+  | Hitting contact | 8 hundredths more room to swing early or late |
+  | Hitting power | The ball leaves the bat 5 hundredths faster |
+  | Speed | 6 hundredths faster round the bases |
+  | Pitching control | 15 hundredths more green on the meter |
+  | Pitching velocity | A pitch gets there 6 hundredths sooner, and is harder to time and missed a little more |
+  | Pitching break | A curve or a changeup moves more and fools a batter more |
+  | Pitching | Six more pitches before tiring, with half a level of velocity and a quarter of control and of break |
+
+- **A pitcher tires.** One with pitching at 3 throws 24 pitches fresh, and after that the
+  green shrinks by 3 hundredths a pitch, to six tenths of itself at the least. In a game
+  the count carries from inning to inning.
+- **Bunt, fielding and defense are named and take no points yet.** There is no bunting, and
+  the player isn't in the field anywhere but the mound.
+- **The stats are the player's own.** Whoever else they swing for, the computer's batters
+  and the other side's pitcher all play as the game does without stats.
+- **A build is kept in the player's save**, and put right when it is read: whole numbers in
+  range, and no more placed than there are points. One with too many, because a grown-up
+  has since given fewer, loses them from its highest stats first.
+- **A level can go past 5, to 7**, in what the stats do, for a boost that lasts a while.
+  Nothing gives one yet.
+
+The numbers are at the top of `site/js/stats.js`.
+
 ## Three parks
 
 A park is a size of its own, and so the game plays differently in each. They are data, in
@@ -270,15 +307,17 @@ tells every game to:
   sends how many pitches, strikeouts, walks, runs allowed and hits as `stats`. There are no
   questions in Sandlot, so it earns no points.
 - **The save is the player's choices**: which hand they bat with, their stance, the parts
-  of the zone pitches come to, the park they play in, their best bucket, the most runs they
-  have scored in an inning and the most batters they have struck out in one.
+  of the zone pitches come to, the park they play in, their stats, their best bucket, the
+  most runs they have scored in an inning, the most batters they have struck out in one and
+  the games they have won.
 - **Stop** ends the session and goes back to "Who is batting?". So does half an hour with
   no key press, click or tap.
 - **It says what a grown-up can adjust**, in `arcade.json`: how fast the pitches come
   (slow, medium or fast), how many balls are in a bucket (5 to 30), and which pitches are
   thrown (any of fastball, changeup and curve, and only fastballs until changed), whether
   players can pitch an inning or play a whole game (both off until changed), and whether
-  an inning at bat by itself ends at five runs (off until changed). Each can be set for everyone or
+  an inning at bat by itself ends at five runs (off until changed), whether players have
+  stats (off until changed) and how many points each has to place (5 to 30). Each can be set for everyone or
   for one player, so the whole house can have all three while the youngest still sees only
   fastballs. A slower pitch also leaves more room to be early or late. The game asks for
   them every time an inning or a bucket starts.
@@ -310,6 +349,7 @@ reuses one and a new release reaches everyone the next time they open the game.
 | `site/js/fielding.js` | The fielders: who gets to a ball, each throw, and how far everyone gets |
 | `site/js/inning.js`   | Balls, strikes, outs, who is on base and the runs                      |
 | `site/js/game.js`     | A game: its innings, whose half it is, the score and when it is over   |
+| `site/js/stats.js`    | A player's stats: the points to place, and what a build does in play   |
 | `site/js/team.js`     | The fielders on the picture as a play happens, and the ball they hold  |
 | `site/js/bucket.js`   | What a bucket counts, and the words for each pitch                     |
 | `site/js/kept.js`     | A player's choices, and the rules a grown-up set                       |
@@ -323,8 +363,8 @@ the timing can be, how far along the bat a ball can be, and how hard a ball can 
 The tests check the field's scale, that every pitch is a strike, what each kind of swing
 does, where a ball goes and how it lands, what the fielders make of it, how an inning is
 counted, how a game goes from half to half and ends, what a pitcher's meter makes of a
-pitch, what the computer's batter makes of it, and that no name on the page means two
-things.
+pitch, what the computer's batter makes of it, how points are placed and what a build
+does, and that no name on the page means two things.
 
 ## Run it
 

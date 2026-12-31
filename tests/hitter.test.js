@@ -76,3 +76,17 @@ test('a pitch that is chased is missed more and hit softer than one on the corne
   assert.ok(chased.missed > corner.missed + 0.2);
   assert.ok(chased.solid < corner.solid - 0.1);
 });
+
+test('more velocity is harder to time and missed a little more, and more break fools a batter more', () => {
+  const usual = many({ to: MIDDLE, kind: 'fastball' });
+  const hot = many({ to: MIDDLE, kind: 'fastball', heat: 2 });
+  const soft = many({ to: MIDDLE, kind: 'fastball', heat: -2 });
+  assert.ok(hot.out > usual.out * 1.1 && soft.out < usual.out * 0.9);
+  assert.ok(hot.missed > usual.missed && soft.missed < usual.missed);
+  const curve = many({ to: MIDDLE, kind: 'curve', last: 'fastball' });
+  const sharp = many({ to: MIDDLE, kind: 'curve', last: 'fastball', bite: 2 });
+  const flat = many({ to: MIDDLE, kind: 'curve', last: 'fastball', bite: -2 });
+  assert.ok(sharp.missed > curve.missed + 0.03 && flat.missed < curve.missed - 0.03);
+  // A fat one is seen all the way, however hard it was thrown.
+  assert.ok(Math.abs(many({ to: MIDDLE, fat: true, heat: 2 }).out - many({ to: MIDDLE, fat: true }).out) < 3);
+});

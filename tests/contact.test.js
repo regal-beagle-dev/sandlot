@@ -92,3 +92,19 @@ test('the same swing never leaves the bat quite the same, and never faster than 
   assert.ok(Math.max(...speeds) <= 108);
   assert.ok(Math.min(...speeds) > 80);
 });
+
+test('a batter with more of an eye has more room, and one with more pop hits it harder', () => {
+  const swing = { ball: { x: 0, y: 1.45 }, batter: usualSpot('right'), hand: 'right' };
+  // A swing that is too far out for most is still a piece of it for a batter with a good eye.
+  assert.equal(swung({ ...swing, early: 175 }).kind, 'missed');
+  assert.equal(swung({ ...swing, early: 175, eye: 1.16 }).kind, 'hit');
+  assert.equal(swung({ ...swing, early: 150 }).kind, 'hit');
+  assert.equal(swung({ ...swing, early: 150, eye: 0.84 }).kind, 'missed');
+  assert.equal(timingOf(50), 'a little late');
+  assert.equal(timingOf(50, undefined, 1.16), 'just right');
+  // The same swing, by the same chances, leaves the bat that much faster.
+  const usual = swung({ ...swing, early: 0 }, chances(3));
+  const strong = swung({ ...swing, early: 0, pop: 1.1 }, chances(3));
+  assert.ok(Math.abs(strong.speed / usual.speed - 1.1) < 1e-9);
+  assert.equal(strong.loft, usual.loft);
+});

@@ -4,6 +4,7 @@
 import { USUAL_BALLS } from './bucket.js';
 import { parkCalled } from './parks.js';
 import { SPEEDS, USUAL_SPEED, partsFrom, pitchesFor } from './pitch.js';
+import { pointsFrom } from './stats.js';
 
 const SOUND_KEPT_AS = 'sandlot:sound';
 
@@ -27,7 +28,7 @@ export function keepSound(on, kept = globalThis.localStorage) {
  * A player's choices from their save: the hand they bat with, how they stand, where pitches
  * go and which ones come in practice, and which park they play in, with their best bucket,
  * the most runs they have scored in an inning, the most batters they have struck out in
- * one, and the games they have won.
+ * one, the games they have won, and the stats they have built, as they were kept.
  */
 export function choicesFrom(saved, stances = []) {
   const kept = saved && typeof saved === 'object' ? saved : {};
@@ -41,13 +42,15 @@ export function choicesFrom(saved, stances = []) {
     mostRuns: Number.isInteger(kept.mostRuns) && kept.mostRuns > 0 ? kept.mostRuns : 0,
     mostStruckOut: Number.isInteger(kept.mostStruckOut) && kept.mostStruckOut > 0 ? kept.mostStruckOut : 0,
     won: Number.isInteger(kept.won) && kept.won > 0 ? kept.won : 0,
+    build: kept.build && typeof kept.build === 'object' ? kept.build : undefined,
   };
 }
 
 /**
  * What a grown-up set: how fast the pitches come, how many balls are in a bucket, which
- * pitches are thrown, whether a player can pitch an inning or play a whole game, and
- * whether an inning at bat ends at five runs.
+ * pitches are thrown, whether a player can pitch an inning or play a whole game, whether
+ * an inning at bat ends at five runs, and whether players have stats, with how many
+ * points each has to place.
  */
 export function rulesFrom(settings) {
   const set = settings && typeof settings === 'object' ? settings : {};
@@ -59,5 +62,7 @@ export function rulesFrom(settings) {
     pitching: set.pitching === 'on',
     games: set.games === 'on',
     runRule: set['run-rule'] === 'on',
+    stats: set.stats === 'on',
+    points: pointsFrom(set['stat-points']),
   };
 }

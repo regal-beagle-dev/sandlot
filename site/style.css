@@ -310,10 +310,11 @@ main[data-side="left"] .card { right: auto; left: 2cqw; }
 main[data-side="left"]:not([data-mode="pitching"]) .where { right: auto; left: 2cqw; }
 main[data-side="left"] .count { left: auto; right: 2cqw; }
 main[data-side="left"] .map { right: auto; left: 2cqw; }
-.card.menu { top: 50%; right: auto; left: 50%; transform: translate(-50%, -50%); width: min(34rem, 80cqw); max-height: 92cqh; }
-main[data-side="left"] .card.menu { left: 50%; }
+.card:is(.menu, .build) { top: 50%; right: auto; left: 50%; transform: translate(-50%, -50%); width: min(34rem, 80cqw); max-height: 92cqh; }
+main[data-side="left"] .card:is(.menu, .build) { left: 50%; }
 main[data-screen="menu"] .menu,
 main[data-screen="ready"] .ready,
+main[data-screen="build"] .build,
 main[data-screen="done"] .done { display: grid; }
 
 .players { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
@@ -328,6 +329,21 @@ main[data-screen="done"] .done { display: grid; }
 .parks button { padding: 0.2rem 0.45rem; }
 .parks svg { display: block; width: clamp(1.6rem, 7cqh, 2.3rem); height: clamp(1.6rem, 7cqh, 2.3rem); }
 .who { font-size: 1.2em; }
+
+/* A player's stats: a row for each, with its level as dots and a button either side. */
+.points { color: var(--warm); }
+.stats { display: grid; gap: clamp(0.15rem, 1cqh, 0.4rem); width: 100%; }
+.stat { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 0.5rem; text-align: left; }
+.stat b { display: block; line-height: 1.15; }
+.stat small { display: block; color: var(--soft); font-size: 0.72em; line-height: 1.2; }
+.stat button { width: 2.1rem; height: 2.1rem; padding: 0; line-height: 1; }
+.stat button:disabled { opacity: 0.3; cursor: default; }
+.stat .level { display: inline-flex; gap: 0.2rem; }
+.stat .level i { width: 0.85rem; height: 0.85rem; border: 2px solid var(--line); border-radius: 50%; }
+.stat .level .has { background: var(--gold); }
+.soon { color: var(--soft); font-size: 0.85em; }
+/* The way out of the card stays in reach, however short the screen. */
+.build .row { position: sticky; bottom: 0; width: 100%; padding-top: 0.3rem; background: var(--tile); }
 .best, .record, .hint { color: var(--soft); font-size: 0.9em; }
 .tally { font-size: 1.1em; white-space: pre-line; }
 
