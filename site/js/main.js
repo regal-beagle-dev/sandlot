@@ -15,7 +15,7 @@ import { flown } from './flight.js';
 import { OUTS, STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
 import { PARKS, parkCalled } from './parks.js';
 import { choicesFrom, keepSound, rulesFrom, soundOn } from './kept.js';
-import { PARTS, SPEEDS, aimedAt, arrivesAt, partPicked, thrown } from './pitch.js';
+import { PARTS, PITCHES, SPEEDS, aimedAt, arrivesAt, partPicked, pitchPicked, thrown } from './pitch.js';
 import { ranTo } from './running.js';
 import { Scene } from './scene.js';
 import { Sounds } from './sounds.js';
@@ -44,6 +44,8 @@ const RELEASE_MS = 980 * 0.45;
 const BETWEEN_MS = 1300;
 const AFTER_A_HOMER_MS = 2200;
 const A_STEP = 0.3;
+// How many balls would be a walk, if any were called.
+const BALLS_WALK = 4;
 // Where whoever scores ahead of a ball over the fence waits for the batter, beside the plate.
 const WELCOME = [{ x: 5.5, y: 0, z: 6 }, { x: 9, y: 0, z: 2 }, { x: 10, y: 0, z: 9 }];
 // How long a call at a base shows over it, in seconds, and how high over it, in feet.
@@ -121,8 +123,9 @@ function count(sofar = { outs: 0, runs: 0 }) {
   if (mode === 'inning') {
     const board = find('.count');
     const [outs, runs] = [Math.min(OUTS, inning.outs + sofar.outs), inning.runs + sofar.runs];
-    board.setAttribute('aria-label', `Outs ${outs}, strikes ${inning.strikes}, runs ${runs}`);
-    board.innerHTML = `Outs ${pips('outs', OUTS, outs)} Strikes ${pips('strikes', STRIKES_OUT, inning.strikes)} Runs <b>${runs}</b>`;
+    // Every pitch is a strike so far, so no ball is ever called. The count has room for them.
+    board.setAttribute('aria-label', `Balls 0, strikes ${inning.strikes}, outs ${outs}, runs ${runs}`);
+    board.innerHTML = `Balls ${pips('balls', BALLS_WALK, 0)} Strikes ${pips('strikes', STRIKES_OUT, inning.strikes)} Outs ${pips('outs', OUTS, outs)} Runs <b>${runs}</b>`;
     return;
   }
   find('.count').removeAttribute('aria-label');
@@ -384,7 +387,10 @@ function getReady() {
   show('ready');
 }
 
-function playBall(as) {
+async function playBall(as) {
+  // What a grown-up has set is asked for each time, so a change is there for the next go.
+  const settings = await jamma?.settings?.();
+  if (settings) rules = rulesFrom(settings);
   mode = as;
   main.dataset.mode = mode;
   tally = fresh(rules.balls);
@@ -418,8 +424,11 @@ async function throwOne(mine) {
   from ??= handOf(pitcher) ?? { x: 0.9, y: field.mound.tall + 3.3, z: field.mound.z };
   pitcher.hold(null);
   const to = aimedAt(partPicked(mode === 'inning' ? ANYWHERE : choices.parts));
-  const takes = SPEEDS[rules.speed];
-  pitch = { from, to, takes, since: performance.now(), at: thrown(from, to, takes), over: false };
+  // In an inning the pitcher throws whichever pitches a grown-up has let them. Practice is
+  // fastballs.
+  const kind = mode === 'inning' ? pitchPicked(rules.pitches) : 'fastball';
+  const takes = SPEEDS[rules.speed] * PITCHES[kind].slower;
+  pitch = { from, to, takes, kind, since: performance.now(), at: thrown(from, to, takes, PITCHES[kind]), over: false };
 }
 
 function handOf(figure) {
@@ -560,7 +569,10 @@ function countStrike(result) {
   inning = after(inning, { what: result.outcome });
   const struckOut = inning.outs > before.outs;
   turnOver = struckOut;
-  say(struckOut ? 'Strike three!' : `Strike ${inning.strikes}`, struckOut ? 'You’re out' : result.outcome === 'missed' ? (result.why === 'reach' ? 'Out of reach. Stand closer' : `Too ${result.why}`) : 'Tap to swing');
+  // A pitch that wasn't a fastball is named, so a batter fooled by one knows what it was.
+  const fooled = result.kind && result.kind !== 'fastball' ? `, on a ${result.kind}` : '';
+  const why = result.outcome === 'missed' ? (result.why === 'reach' ? 'Out of reach. Stand closer' : `Too ${result.why}${fooled}`) : fooled ? `That was a ${result.kind}` : 'Tap to swing';
+  say(struckOut ? 'Strike three!' : `Strike ${inning.strikes}`, struckOut ? `You’re out${fooled}` : why);
 }
 
 // A ball that was hit has come to something: it is counted and called.
@@ -708,7 +720,7 @@ function frame(now) {
     scene.ball(null);
     sounds.play('thud');
     const missed = pitch.missed ?? (pitch.swungAt ? { why: 'late' } : undefined);
-    countStrike(missed ? { outcome: 'missed', why: missed.why } : { outcome: 'taken' });
+    countStrike(missed ? { outcome: 'missed', why: missed.why, kind: pitch.kind } : { outcome: 'taken', kind: pitch.kind });
     count();
     void goOn(BETWEEN_MS);
   }

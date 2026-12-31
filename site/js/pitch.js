@@ -1,8 +1,9 @@
-// A pitch: which part of the strike zone it is thrown to, and the way it gets there.
+// A pitch: which part of the strike zone it is thrown to, which pitch it is, and the way it
+// gets there.
 //
 // The zone is nine parts, three across and three up, numbered along each row from the top
 // left as the catcher sees it. Every pitch is a strike: a part's own middle, give or take a
-// little, and never outside the zone.
+// little, and never outside the zone, whatever it does on the way.
 
 import { ZONE } from './field.js';
 
@@ -39,21 +40,60 @@ export function aimedAt(part, chance = Math.random) {
   };
 }
 
+/**
+ * The pitches there are. Each takes so many times as long as a fastball to get there, and
+ * breaks on the way: so many feet `down`, and so many `across` toward the pitcher's glove
+ * side. A curve from a right-hander goes from one o'clock to seven as the pitcher sees it,
+ * which from behind the plate is down and to the right. `often` is how often each is thrown
+ * when all of them are.
+ */
+export const PITCHES = {
+  fastball: { slower: 1, down: 0, across: 0, often: 5 },
+  changeup: { slower: 1.3, down: 0.45, across: 0, often: 3 },
+  curve: { slower: 1.18, down: 1.5, across: 0.9, often: 2 },
+};
+
+/** The pitches a grown-up's setting allows: the ones it names, and fastballs when it names none. */
+export function pitchesFor(setting) {
+  const named = Object.keys(PITCHES).filter((name) => Array.isArray(setting) && setting.includes(name));
+  return named.length > 0 ? named : ['fastball'];
+}
+
+/** One of the pitches allowed, by chance, the commoner ones more often. */
+export function pitchPicked(allowed = ['fastball'], chance = Math.random) {
+  const among = allowed.filter((name) => Object.hasOwn(PITCHES, name));
+  if (among.length === 0) return 'fastball';
+  let left = chance() * among.reduce((sum, name) => sum + PITCHES[name].often, 0);
+  for (const name of among) {
+    left -= PITCHES[name].often;
+    if (left < 0) return name;
+  }
+  return among.at(-1);
+}
+
+// How far off its straight line a breaking ball is, as a share of its whole break: nothing
+// as it leaves the hand, most a little past half way, and nothing again at the plate. So it
+// sets out high and to the arm side of where it is going, and comes back late.
+const offLine = (share) => (share - share ** 3) / 0.3849;
+
 /** How high a pitch arcs on its way, in feet. A slower one is lobbed a little more. */
 const arcOf = (takes) => 0.5 + (takes - SPEEDS.fast) / 900;
 
 /**
  * The way a ball goes from the hand to where it is aimed, taking `takes` milliseconds. It
  * answers where the ball is any number of milliseconds after it left the hand, and goes on
- * the same way past the plate.
+ * the same way past the plate. `pitch` is one of the pitches, for how it breaks, and `hand`
+ * the one it is thrown with, which is the way it breaks across.
  */
-export function thrown(from, to, takes) {
+export function thrown(from, to, takes, pitch = PITCHES.fastball, hand = 'right') {
   const arc = arcOf(takes);
+  const glove = hand === 'left' ? -1 : 1;
   return (ms) => {
     const share = ms / takes;
+    const off = offLine(share);
     return {
-      x: from.x + (to.x - from.x) * share,
-      y: from.y + (to.y - from.y) * share + arc * 4 * share * (1 - share),
+      x: from.x + (to.x - from.x) * share - glove * pitch.across * off,
+      y: from.y + (to.y - from.y) * share + arc * 4 * share * (1 - share) + pitch.down * off,
       z: from.z + (to.z - from.z) * share,
     };
   };

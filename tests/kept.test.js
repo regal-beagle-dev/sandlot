@@ -19,10 +19,14 @@ test('what a player kept is theirs again, and anything that doesn’t fit is the
 });
 
 test('a grown-up sets how fast the pitches come and how many balls are in a bucket', () => {
-  assert.deepEqual(rulesFrom(undefined), { speed: 'medium', balls: 12 });
-  assert.deepEqual(rulesFrom({ 'pitch-speed': 'slow', 'balls-a-bucket': 20 }), { speed: 'slow', balls: 20 });
-  assert.deepEqual(rulesFrom({ 'pitch-speed': 'warp', 'balls-a-bucket': 400 }), { speed: 'medium', balls: 12 });
-  assert.deepEqual(rulesFrom({ 'pitch-speed': 'constructor', 'balls-a-bucket': '8' }), { speed: 'medium', balls: 8 });
+  const fastballs = ['fastball'];
+  assert.deepEqual(rulesFrom(undefined), { speed: 'medium', balls: 12, pitches: fastballs });
+  assert.deepEqual(rulesFrom({ 'pitch-speed': 'slow', 'balls-a-bucket': 20 }), { speed: 'slow', balls: 20, pitches: fastballs });
+  assert.deepEqual(rulesFrom({ 'pitch-speed': 'warp', 'balls-a-bucket': 400 }), { speed: 'medium', balls: 12, pitches: fastballs });
+  assert.deepEqual(rulesFrom({ 'pitch-speed': 'constructor', 'balls-a-bucket': '8' }), { speed: 'medium', balls: 8, pitches: fastballs });
+  // A changeup and a curve are thrown only once a grown-up says so.
+  assert.deepEqual(rulesFrom({ pitches: ['fastball', 'changeup', 'curve'] }).pitches, ['fastball', 'changeup', 'curve']);
+  assert.deepEqual(rulesFrom({ pitches: 'everything' }).pitches, fastballs);
 });
 
 test('sound is on until a player turns it off, and stays as they left it', () => {
