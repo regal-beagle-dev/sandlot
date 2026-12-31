@@ -46,7 +46,8 @@ function momentsOf(play) {
   add(play.by, play.at, play.dived ? 'dive' : play.caught ? 'catch-high' : 'scoop');
   for (const thrown of play.throws) {
     add(thrown.by, thrown.leaves, 'throw');
-    add(thrown.takes, thrown.arrives, 'catch');
+    // One in the dirt is dug out.
+    add(thrown.takes, thrown.arrives, thrown.low ? 'scoop' : 'catch');
   }
   return moments;
 }

@@ -44,6 +44,11 @@ const RELEASE_MS = 980 * 0.45;
 const BETWEEN_MS = 1300;
 const AFTER_A_HOMER_MS = 2200;
 const A_STEP = 0.3;
+// Where whoever scores ahead of a ball over the fence waits for the batter, beside the plate.
+const WELCOME = [{ x: 5.5, y: 0, z: 6 }, { x: 9, y: 0, z: 2 }, { x: 10, y: 0, z: 9 }];
+// How long a call at a base shows over it, in seconds, and how high over it, in feet.
+const RULING_SHOWS = 1.2;
+const RULED_OVER = 6.5;
 // How long before the base a runner who slides goes down, in seconds, and how much quicker
 // than the arcade plays it, so that they are on the ground for the last of the way.
 const SLIDES_FOR = 0.6;
@@ -149,6 +154,8 @@ function bodyOf(who, used) {
 
 // What a runner looks like doing each thing a runner does.
 const RUNNER_DOES = {
+  clapping: (figure) => void figure.play('clap', { loop: true }),
+  cheering: (figure) => void figure.play('cheer', { loop: true }),
   right: (figure) => void figure.play('run'),
   left: (figure) => void figure.play('run'),
   'slide-right': (figure) => void figure.play('slide', { speed: SLIDE_SPEED }),
@@ -304,6 +311,7 @@ function fillParts() {
 // Back behind the plate: nothing in the air, the fielders where they stand, and whoever is
 // on base waiting there.
 function backBehindThePlate() {
+  for (const ruling of hit?.rulings ?? []) ruling.element?.remove();
   hit = undefined;
   camera = BEHIND_THE_PLATE;
   scene.look(camera);
@@ -456,12 +464,45 @@ function putInPlay(from, velocity, timing) {
   // A ball is as lively as the place it is hit in: a yard's doesn't carry like a ball field's.
   const off = { x: velocity.x * field.lively, y: velocity.y * field.lively, z: velocity.z * field.lively };
   const flight = flown(from, off, field);
-  const play = team.out ? played(flight, { on: inning.on, outs: inning.outs, field, who: lineup[up] }) : alone(flight, { field });
-  hit = { flight, play, since: performance.now(), timing, outs: 0, runs: 0, pops: 0 };
+  const play = team.out ? played(flight, { on: inning.on, outs: inning.outs, field, who: lineup[up], chance: Math.random }) : alone(flight, { field });
+  hit = { flight, play, since: performance.now(), timing, outs: 0, runs: 0, pops: 0, rulings: rulingsOf(play) };
   sounds.play(play.foul ? 'foul' : 'crack');
   say('', capital(timing));
   main.dataset.view = 'field';
   if (play.runners.length > 0) batter.hold(null);
+}
+
+// The calls a play has at its bases, each when it is made: OUT! wherever somebody is put
+// out, and SAFE! where a runner gets in on a tight one.
+function rulingsOf(play) {
+  if (!play.by) return [];
+  return play.runners.flatMap((runner) => {
+    const base = field.around[runner.out ? runner.out.base : runner.to];
+    if (runner.out) return [{ at: runner.out.when, where: runner.out.base ? base : play.where, says: 'OUT!', kind: 'out' }];
+    if (!runner.tight) return [];
+    return [{ at: runner.sets + ((runner.to - runner.from) * field.bases) / runner.speed, where: base, says: 'SAFE!', kind: 'safe' }];
+  });
+}
+
+// Shows each call over its base while it lasts, wherever the camera has that base now.
+function rule(since) {
+  for (const ruling of hit.rulings) {
+    const showing = since >= ruling.at && since < ruling.at + RULING_SHOWS;
+    if (!showing) {
+      ruling.element?.remove();
+      ruling.element = undefined;
+      continue;
+    }
+    if (!ruling.element) {
+      ruling.element = document.createElement('strong');
+      ruling.element.className = `ruling ${ruling.kind}`;
+      ruling.element.textContent = ruling.says;
+      find('.stage').append(ruling.element);
+    }
+    const { x, y } = scene.seen({ x: ruling.where.x, y: RULED_OVER, z: ruling.where.z });
+    ruling.element.style.left = `${x * 100}%`;
+    ruling.element.style.top = `${y * 100}%`;
+  }
 }
 
 // Everybody who is running the bases, the batter and whoever was on ahead of them, in the
@@ -471,6 +512,11 @@ function runOn(since) {
   const onBases = [];
   const shown = [];
   let batterAt;
+  // After a ball over the fence, whoever scores ahead of the batter waits at the plate
+  // for them, clapping, and cheers when they get there.
+  const homer = hit.flight.kind === 'homer';
+  const hitter = runners.find((runner) => runner.from === 0);
+  const hitterHome = homer && hitter && since >= hitter.sets + (4 * field.bases) / hitter.speed;
   for (const runner of runners) {
     const mine = runner.from === 0;
     const ran = Math.max(0, Math.min(since, runner.stops ?? since) - runner.sets) * runner.speed;
@@ -486,6 +532,7 @@ function runOn(since) {
     // Whoever has scored is off the field, and so is whoever is out, on the map.
     const scored = there && runner.to === 4;
     if (mine) put(atBat, where, doing);
+    else if (scored && homer) onBases.push({ from: runner.from, who: runner.who, where: WELCOME[3 - runner.from], doing: hitterHome ? 'cheering' : 'clapping' });
     else onBases.push({ from: runner.from, who: runner.who, where: scored ? undefined : where, doing });
     if (!isOut && !scored) shown.push(where);
     if (mine) batterAt = where;
@@ -625,6 +672,7 @@ function inPlay(now, seconds) {
   scene.track(flight, Math.min(since, play.by ? play.at : flight.lasts));
   if (team.out) scene.gloves(team.spots);
   if (play.by && !hit.called) hear(since);
+  rule(since);
 
   if (since >= play.calls && !hit.called) {
     hit.called = true;

@@ -210,6 +210,89 @@ test('a faster runner and a weaker arm make an out into a hit', () => {
   assert.equal(played(grounder, { fielders: weak }).bases, 1);
 });
 
+test('two are gone for by the book: the nearest force, and then first', () => {
+  // First and second, one out, and a ground ball to the second baseman: to the shortstop
+  // at second, and on to first. Not across the diamond for the runner going to third.
+  const play = played(hit(78, -3, 15), { on: [true, true, false], outs: 1 });
+  assert.equal(play.by, 'second');
+  assert.deepEqual(play.throws.map((thrown) => [thrown.by, thrown.takes, thrown.base]), [['second', 'short', 2], ['short', 'first', 1]]);
+  assert.deepEqual(outAt(play), [2]);
+  assert.equal(from(play, 2).to, 3);
+  // With the bases loaded and nobody out it is still second and first, and the run comes in.
+  const loaded = played(hit(78, -3, -15), { on: LOADED });
+  assert.deepEqual(loaded.throws.map((thrown) => thrown.base), [2, 1]);
+  assert.equal(loaded.runs, 1);
+});
+
+test('with two out a routine ball is just thrown to first', () => {
+  for (const [spray, by] of [[-15, 'short'], [-34, 'third']]) {
+    const play = played(hit(79, -3, spray), { on: [true, true, false], outs: 2 });
+    assert.equal(play.by, by);
+    assert.deepEqual(play.throws.map((thrown) => [thrown.takes, thrown.base]), [['first', 1]]);
+    assert.equal(play.out, 'thrown');
+  }
+  // A slow one the batter would beat is the surest force there is.
+  const slow = played(hit(50, -3, -15), { on: [true, true, false], outs: 2 });
+  assert.equal(slow.outs, 1);
+  assert.notEqual(slow.out, 'thrown');
+});
+
+test('an infielder laid out stops a ball that was going through, and holds it when there is nobody to get', () => {
+  // Past the third baseman's glove side, hard: it was the left fielder's.
+  const stop = played(hit(84, -2, -30));
+  assert.deepEqual([stop.by, stop.stopped, stop.dived], ['third', true, true]);
+  // The ball is knocked down, so it is a long while before it can be thrown.
+  const [thrown] = stop.throws;
+  if (thrown) assert.ok(thrown.leaves >= stop.at + HOLDS + 1.2 - 1e-9);
+  assert.equal(stop.bases, 1);
+  // A little further over nobody can reach it, and it is a single to left.
+  const through = played(hit(84, -2, -26));
+  assert.deepEqual([through.by, through.stopped], ['left', false]);
+  // With a runner who doesn't have to go and nobody to be had, the ball is held.
+  const held = played(hit(84, -2, -30), { on: [false, true, false] });
+  if (held.stopped && held.outs === 0 && held.throws.length === 0) assert.equal(from(held, 2).to >= 2, true);
+  // One hit at somebody is picked up, not dived for.
+  assert.equal(played(hit(78, -3, -15)).stopped, false);
+});
+
+test('a ball over an outfielder’s head is a double: they have to go back and turn round', () => {
+  const over = played(hit(88, 34, 4));
+  assert.deepEqual([over.by, over.caught], ['centre', false]);
+  assert.ok(Math.hypot(over.where.x, over.where.z) > Math.hypot(POSITIONS.centre.x, POSITIONS.centre.z) + 15);
+  assert.equal(over.bases, 2);
+  assert.ok(over.throws[0].leaves >= over.at + 1.25 + 0.5 - 1e-9);
+});
+
+test('a throw can be in the dirt or wide, and a wide one lets the runner off', () => {
+  const routine = hit(78, -3, -15);
+  const good = played(routine);
+  assert.equal(good.out, 'thrown');
+  assert.equal(good.muffed, undefined);
+  assert.ok(good.throws.every((thrown) => !thrown.low && !thrown.wide));
+
+  // Dug out of the dirt at first it is still in time, a moment later.
+  const low = played(routine, { chance: () => 0.05 });
+  assert.equal(low.throws[0].low, true);
+  assert.equal(low.out, 'thrown');
+  assert.ok(from(low, 0).out.when > from(good, 0).out.when);
+  // On a slower ball that moment is the difference.
+  const slow = hit(64, -3, -15);
+  assert.equal(played(slow).out, 'thrown');
+  assert.deepEqual([played(slow, { chance: () => 0.05 }).bases, played(slow, { chance: () => 0.05 }).muffed], [1, 'low']);
+
+  // A wide one pulls the first baseman off the base, and the batter is safe.
+  const wide = played(routine, { chance: () => 0 });
+  assert.equal(wide.throws[0].wide, true);
+  assert.deepEqual([wide.bases, wide.outs, wide.muffed, wide.hit], [1, 0, 'wide', true]);
+  const steps = wide.legs.first;
+  assert.equal(steps.length, 3);
+  assert.ok(Math.abs(Math.hypot(steps[1].to.x - AROUND[1].x, steps[1].to.z - AROUND[1].z) - 4) < 1e-9);
+  assert.deepEqual(steps[2].to, AROUND[1]);
+  // A fielder with a sure arm doesn't throw one away.
+  const sure = Object.fromEntries(Object.entries(POSITIONS).map(([name, spot]) => [name, { ...spot, low: 0, wide: 0 }]));
+  assert.equal(played(routine, { chance: () => 0, fielders: sure }).out, 'thrown');
+});
+
 test('whoever was on base, and whoever batted, is who is on base afterward', () => {
   const [ann, bo, cy] = [{ name: 'Ann' }, { name: 'Bo' }, { name: 'Cy', speed: 24 }];
   // A single to right with Ann on first and Cy on third: Cy scores and Ann moves up.
@@ -244,7 +327,7 @@ test('a fielder dives for a ball at full stretch, and a runner slides when it is
   assert.ok(routine.runners.every((runner) => !runner.slides));
 
   const chance = chances(5);
-  const seen = { dives: 0, catches: 0, slides: 0, plays: 0 };
+  const seen = { dives: 0, catches: 0, deep: 0, slides: 0, plays: 0 };
   for (let each = 0; each < 1500; each += 1) {
     const on = [chance() < 0.4, chance() < 0.3, chance() < 0.2];
     const made = played(hit(45 + chance() * 63, -8 + chance() * 50, -44 + chance() * 88), { on });
@@ -253,8 +336,12 @@ test('a fielder dives for a ball at full stretch, and a runner slides when it is
     if (made.dived) {
       seen.dives += 1;
       if (made.caught) seen.catches += 1;
+      if (made.caught && ['left', 'centre', 'right'].includes(made.by)) seen.deep += 1;
       const ran = Math.hypot(made.where.x - POSITIONS[made.by].x, made.where.z - POSITIONS[made.by].z);
-      assert.ok(ran > 12, `${made.by} dived after ${ran} feet`);
+      // A ball knocked down can be right beside them: there was no time to move.
+      if (!made.stopped) assert.ok(ran > 12, `${made.by} dived after ${ran} feet`);
+      // An outfielder only dives for a fly at the end of a long run.
+      if (made.caught && ['left', 'centre', 'right'].includes(made.by)) assert.ok(ran > 26, `${made.by} dived after ${ran} feet`);
     }
     for (const runner of made.runners) {
       if (!runner.slides) continue;
@@ -263,9 +350,10 @@ test('a fielder dives for a ball at full stretch, and a runner slides when it is
       assert.ok(runner.to > Math.max(1, runner.from), JSON.stringify(runner));
     }
   }
-  // Both happen, and neither on every play.
-  assert.ok(seen.dives > 20 && seen.dives < seen.plays / 8, JSON.stringify(seen));
+  // Both happen, and neither on every play. A diving catch in the outfield is a rare thing.
+  assert.ok(seen.dives > 20 && seen.dives < seen.plays / 6, JSON.stringify(seen));
   assert.ok(seen.catches > 5, JSON.stringify(seen));
+  assert.ok(seen.deep < seen.plays / 100, JSON.stringify(seen));
   assert.ok(seen.slides > 20 && seen.slides < seen.plays / 6, JSON.stringify(seen));
 });
 

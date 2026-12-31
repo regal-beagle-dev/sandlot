@@ -55,11 +55,29 @@ const TAG_TAKES = 0.35;
 const WORTH_A_THROW = 1.1;
 // A fielder dives for a ball they have run this far for: in the air, when they get under it
 // with less than this to spare, and on the ground, when it is going by this fast across the
-// way they are running. They are that much longer getting up to throw.
+// way they are running. An outfielder has to have come a long way: a short run to a fly is
+// only a catch. They are that much longer getting up to throw.
 const DIVES_PAST = 12;
-const DIVES_WITHIN = 0.14;
+const DIVES_PAST_DEEP = 26;
+const DIVES_WITHIN = 0.1;
 const DIVES_AT = 30;
 const GETS_UP = 0.5;
+// Laid right out, an infielder stops a ball on the ground that is this much of a second
+// past where they could run to. It is knocked down, not picked up, so they are longer
+// again before they could throw it, and with nobody to be had they hold on to it.
+const DIVE_GAINS = 0.2;
+const KNOCKED_DOWN = 0.7;
+// An outfielder who went back on a ball hit over them has to turn round with it.
+const WENT_BACK = 15;
+const TURNS_ROUND = 0.5;
+// A throw to a base can be in the dirt, which whoever takes it has to dig out, or wide,
+// which pulls them off the base: how often, and how long each costs before the base is
+// touched. A fielder can have rates of their own, `low` and `wide`.
+const LOW = 0.1;
+const WIDE = 0.04;
+const LOW_COSTS = 0.2;
+const WIDE_COSTS = 0.75;
+const PULLED_OFF = 4;
 // A runner slides when they and the ball get to a base within this long of each other.
 const CLOSE = 0.6;
 
@@ -94,20 +112,22 @@ export function alone(flight, { speed = RUNS, field = USUAL } = {}) {
  * the same for the batter: whoever ends up on a base is that same thing in `on`. It answers:
  *
  * - `by`, who fields it, `at`, when they have it, and `where`, whether it was `caught`,
- *   and whether they `dived` for it
+ *   whether they `dived` for it, and whether that only `stopped` it
+ * - `muffed`, `low` or `wide`, when a throw that wasn't a good one let a runner off
  * - `covers`, who goes to each base, and `legs`, where every fielder who moves goes, by when
  * - `throws`, each one made: `by` whom, who `takes` it, `from` and `to`, when it `leaves`
- *   and `arrives`, and the `base` it is for
+ *   and `arrives`, the `base` it is for, and whether it was `low` or `wide`
  * - `runners`, the lead one first: the base each is `from` and goes `to`, when each `sets`
  *   off and, for one who is caught out, `stops`, for one put `out`, the `base`, `when` and
- *   `how`, and whether each `slides` in, which they do when it is close
+ *   `how`, whether the play on them was `tight`, and whether they `slide` in for it
  * - `outs` made, `runs` scored, who is `on` afterward, and the `bases` the batter got
  * - `out`, how the batter was put out, and `hit`, whether they got on with nobody out
  * - `calls`, when it is plain what came of it, and `ends`, when everybody has stopped
  *
- * A ball over the fence or foul is nobody's: it has no fielder.
+ * A ball over the fence or foul is nobody's: it has no fielder. `chance` gives a number from
+ * 0 to 1 for each throw, and a small one is a bad throw. Without it every throw is good.
  */
-export function played(flight, { on = [false, false, false], outs = 0, field = USUAL, fielders = field.positions, speed = RUNS, who = true } = {}) {
+export function played(flight, { on = [false, false, false], outs = 0, field = USUAL, fielders = field.positions, speed = RUNS, who = true, chance = () => 1 } = {}) {
   const BASES = field.bases;
   const AROUND = field.around;
   const reaches = reachesOn(BASES);
@@ -173,6 +193,20 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
     const there = nearest(ball, names.filter((name) => getsTo(name, ball) <= when));
     if (there) got = { by: there, at: when, where: { x: ball.x, z: ball.z }, caught: false };
   }
+  // A ball that was getting through the infield can be stopped by an infielder laid out
+  // for it, while it is still going by.
+  if (!got?.caught && (!got || OUTFIELD.includes(got.by))) {
+    const infield = names.filter((name) => !OUTFIELD.includes(name) && name !== 'pitcher');
+    for (let when = from; when < (got?.at ?? flight.lasts); when += 0.05) {
+      const ball = flight.at(when);
+      const next = flight.at(when + 0.05);
+      if (ball.y > WITHIN_REACH || Math.hypot(next.x - ball.x, next.z - ball.z) / 0.05 <= DIVES_AT) continue;
+      const stretched = nearest(ball, infield.filter((name) => getsTo(name, ball) - DIVE_GAINS <= when));
+      if (!stretched) continue;
+      got = { by: stretched, at: when, where: { x: ball.x, z: ball.z }, caught: false, stopped: true };
+      break;
+    }
+  }
   if (!got) {
     // It stopped before anybody got to it: the nearest one goes and gets it.
     const rests = { x: flight.rests.x, z: flight.rests.z };
@@ -187,9 +221,15 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
   const going = { x: (will.x - was.x) / 0.06, z: (will.z - was.z) / 0.06 };
   const fast = Math.hypot(going.x, going.z);
   const along = ran > 0 && fast > 0 ? ((got.where.x - fielders[got.by].x) * going.x + (got.where.z - fielders[got.by].z) * going.z) / (ran * fast) : 1;
+  const outThere = OUTFIELD.includes(got.by);
   const dived =
-    ran > DIVES_PAST &&
-    (got.caught ? got.at - getsTo(got.by, got.where) < DIVES_WITHIN : !OUTFIELD.includes(got.by) && fast > DIVES_AT && Math.abs(along) < 0.5);
+    got.stopped ||
+    (got.caught
+      ? ran > (outThere ? DIVES_PAST_DEEP : DIVES_PAST) && got.at - getsTo(got.by, got.where) < DIVES_WITHIN
+      : ran > DIVES_PAST && !outThere && fast > DIVES_AT && Math.abs(along) < 0.5);
+  // How long before whoever has it could throw it.
+  const wentBack = outThere && !got.caught && Math.hypot(got.where.x, got.where.z) > Math.hypot(fielders[got.by].x, fielders[got.by].z) + WENT_BACK;
+  const holds = (outThere ? HOLDS_DEEP : HOLDS) + (dived ? GETS_UP : 0) + (got.stopped ? KNOCKED_DOWN : 0) + (wentBack ? TURNS_ROUND : 0);
 
   // Who goes where. With the ball in the outfield, the middle infielder on that side goes
   // out to meet the throw and the other one takes second. Home is the pitcher's, when
@@ -247,31 +287,49 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
   // Whether a runner is sure of a base they don't have to go to, setting off when they do.
   const sureOf = (runner, base, holder, sets = runner.sets) =>
     sets + ((base - runner.from) * BASES) / runner.speed + SURE_BY < sent(holder, base).arrives + TAG_TAKES;
-  const chance = (holder, runner) => {
+  const chanceAt = (holder, runner) => {
     const way = sent(holder, runner.to);
     return { runner, way, by: reaches(runner) - way.arrives };
   };
+  const most = (some, worth) => some.reduce((best, each) => (worth(each) > worth(best) ? each : best));
 
-  // The most outs to be had on runners who have to run, each one behind the last. Between
-  // as many, the runner furthest round is the one to get, when it is sure.
-  const keen = (outs) => (outs.length === 0 ? -1 : outs[0].by >= SURE_BY ? 10 + outs[0].runner.from : outs[0].by);
-  const outsFrom = (holder, forced, room) => {
-    let best = [];
-    forced.forEach((runner, nth) => {
-      const first = chance(holder, runner);
-      if (first.by <= 0) return;
-      const all = [first, ...(room > 1 ? outsFrom(having(first.way), forced.slice(nth + 1), room - 1) : [])];
-      if (all.length > best.length || (all.length === best.length && keen(all) > keen(best))) best = all;
+  // The outs to go for on runners who have to run, each one behind the last. With one out
+  // left to get it is the routine one: the batter at first when that is sure, and
+  // otherwise the surest there is. With more, it is as many as there are, and between as
+  // many, the way that gives the best chance of one more behind it: the nearest force and
+  // then first, which is a double play by the book.
+  const planned = (holder, forced, room) => {
+    const firsts = forced.map((runner, nth) => ({ ...chanceAt(holder, runner), nth })).filter((each) => each.by > 0);
+    if (firsts.length === 0) return [];
+    if (room === 1) return [firsts.find((each) => each.runner === batter && each.by >= SURE_BY) ?? most(firsts, (each) => each.by)];
+    const ways = firsts.map((first) => {
+      const behind = forced.slice(first.nth + 1);
+      const then = having(first.way);
+      const next = Math.max(-50, ...behind.map((runner) => chanceAt(then, runner).by));
+      return { outs: [first, ...planned(then, behind, room - 1)], next };
     });
-    return best;
+    return most(ways, (way) => way.outs.length * 100 + way.next).outs;
   };
 
-  const first = { name: got.by, where: got.where, since: got.at, hold: (deep ? HOLDS_DEEP : HOLDS) + (dived ? GETS_UP : 0) };
+  const first = { name: got.by, where: got.where, since: got.at, hold: holds };
   let holder = first;
   const ways = [];
+  let muffed;
+  // Makes a throw, or a run to a base, and whoever took it has the ball. A throw to a base
+  // can be a bad one, which is that much later getting the base touched.
   const goes = (way) => {
+    const thrown = way.throws.at(-1);
+    if (thrown) {
+      const roll = chance();
+      const wide = fielders[thrown.by].wide ?? WIDE;
+      const low = fielders[thrown.by].low ?? LOW;
+      if (roll < wide) Object.assign(thrown, { wide: true });
+      else if (roll < wide + low) Object.assign(thrown, { low: true });
+      way.arrives += thrown.wide ? WIDE_COSTS : thrown.low ? LOW_COSTS : 0;
+    }
     ways.push(way);
     holder = having(way);
+    return way;
   };
   const free = (base, runner) => base === 4 || !runners.some((each) => each !== runner && !each.out && each.to === base);
   const room = OUTS - outs;
@@ -297,17 +355,30 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
     }
   } else {
     const forced = runners.filter((runner) => runner.forced);
-    const sure = outsFrom(first, forced, room);
-    for (const { runner, way } of sure) {
-      runner.out = { base: way.base, when: way.arrives, how: runner === batter ? 'thrown' : 'forced' };
-      goes(way);
+    // Each out that was planned is gone for in turn, from wherever the ball has got to. A
+    // bad throw on the way can let the runner off, and what was to follow with them.
+    let gone = 0;
+    let last;
+    for (const { runner } of planned(first, forced, room)) {
+      const way = goes(sent(holder, runner.to));
+      gone += 1;
+      last = runner;
+      if (reaches(runner) > way.arrives) runner.out = { base: way.base, when: way.arrives, how: runner === batter ? 'thrown' : 'forced' };
+      else {
+        muffed = way.throws.at(-1)?.wide ? 'wide' : 'low';
+        break;
+      }
     }
-    // One more throw, at whoever behind the last one out might yet be beaten. From the
-    // outfield it is only worth it with one out made already.
-    if (sure.length < room && (sure.length > 0 || !deep)) {
-      const left = forced.filter((runner) => !runner.out && (sure.length === 0 || runner.from < sure.at(-1).runner.from));
-      const closest = left.map((runner) => chance(holder, runner)).sort((a, b) => b.by - a.by)[0];
-      if (closest && closest.by > -WORTH_A_THROW) goes(closest.way);
+    const made = runners.filter((runner) => runner.out).length;
+    // One more throw, at whoever behind the last one gone for might yet be beaten. From
+    // the outfield it is only worth it with one out made already.
+    if (!muffed && made < room && (made > 0 || !deep)) {
+      const left = forced.filter((runner) => !runner.out && (!last || runner.from < last.from));
+      const closest = left.map((runner) => chanceAt(holder, runner)).sort((a, b) => b.by - a.by)[0];
+      if (closest && closest.by > -WORTH_A_THROW) {
+        const way = goes(sent(holder, closest.runner.to));
+        if (reaches(closest.runner) > way.arrives) closest.runner.out = { base: way.base, when: way.arrives, how: closest.runner === batter ? 'thrown' : 'forced' };
+      }
     }
 
     if (ways.length > 0) {
@@ -330,8 +401,9 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
         const most = ahead && ahead.to < 4 ? ahead.to - 1 : 4;
         while (runner.to < most && sureOf(runner, runner.to + 1, first)) runner.to += 1;
       });
+      // An infielder who was laid out to stop it just holds on to it.
       const lead = runners.find((runner) => runner.to < 4);
-      goes(sent(first, lead ? lead.to + 1 : 2));
+      if (!(got.stopped && !deep)) goes(sent(first, lead ? lead.to + 1 : 2));
     }
   }
 
@@ -344,7 +416,18 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
     const meets = throws.find((thrown) => thrown.takes === cut)?.to ?? part(AROUND[2], got.where, 0.45);
     legs[cut] = [{ to: meets, by: getsTo(cut, meets) }];
   }
-  for (const way of ways) if (way.throws.length === 0) legs[way.takes].push({ to: AROUND[way.base], from: way.since, by: way.arrives });
+  for (const way of ways) {
+    const bag = AROUND[way.base];
+    const thrown = way.throws.at(-1);
+    if (!thrown) legs[way.takes].push({ to: bag, from: way.since, by: way.arrives });
+    // A wide one pulls whoever takes it off the base, and they come back to touch it.
+    else if (thrown.wide) {
+      const far = apart(thrown.from, bag) || 1;
+      const off = { x: bag.x + (-(bag.z - thrown.from.z) / far) * PULLED_OFF, z: bag.z + ((bag.x - thrown.from.x) / far) * PULLED_OFF };
+      thrown.to = off;
+      legs[way.takes].push({ to: off, from: thrown.arrives - 0.3, by: thrown.arrives }, { to: bag, from: thrown.arrives + 0.15, by: way.arrives });
+    }
+  }
   const behind = nearest(got.where, OUTFIELD.filter((name) => name in fielders && name !== got.by));
   if (behind) {
     const far = apart(fielders[behind], got.where);
@@ -352,15 +435,17 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
     legs[behind] = [{ to: backs, by: getsTo(behind, backs) }];
   }
 
-  // Anybody the ball is at a base about when they are slides in. Nobody slides into first.
+  // A play is tight when the ball and the runner are at a base about together, and then
+  // the runner slides in. Nobody slides into first.
   for (const runner of runners) {
     const ball = ways.findLast((way) => way.base === runner.to)?.arrives;
-    runner.slides = runner.to > Math.max(1, runner.from) && ball !== undefined && Math.abs(ball - reaches(runner)) < CLOSE;
+    runner.tight = runner.to > runner.from && ball !== undefined && Math.abs(ball - reaches(runner)) < CLOSE;
+    runner.slides = runner.tight && runner.to > 1;
   }
 
   // It is plain what came of it once the ball is in, and a batter who is safe is on first.
   const calls = Math.max(got.at, ...ways.map((way) => way.arrives), batter.out ? 0 : reaches(batter, 1)) + 0.3;
-  return settled({ by: got.by, at: got.at, where: got.where, caught: got.caught, dived, covers, legs, throws, calls });
+  return settled({ by: got.by, at: got.at, where: got.where, caught: got.caught, dived, stopped: Boolean(got.stopped), ...(muffed ? { muffed } : {}), covers, legs, throws, calls });
 }
 
 /**

@@ -261,6 +261,26 @@ button.quiet, a.quiet { border-color: transparent; background: transparent; colo
 
 .foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 1rem; }
 
+/* A call at a base: it pops up over the base, red for out and green for safe. */
+.ruling {
+  position: absolute;
+  z-index: 7000;
+  transform: translate(-50%, -100%);
+  padding: 0.05em 0.5em;
+  border: 3px solid #1d2136;
+  border-radius: 0.6em;
+  color: #fff;
+  font-size: clamp(1rem, 5.5cqh, 1.9rem);
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: ruled 0.22s ease-out;
+}
+.ruling.out { background: #e5484d; }
+.ruling.safe { background: #2f9e5b; }
+@keyframes ruled { from { transform: translate(-50%, -100%) scale(0.3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ruling { animation: none; } }
+
 /* A player this game draws for itself, when the arcade's aren't there. */
 .stand-in svg { width: 100%; height: 100%; }
 .stand-in .arm { transform-origin: 150px 172px; }

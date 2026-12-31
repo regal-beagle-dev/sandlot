@@ -40,6 +40,7 @@ const HITS = ['', 'Single', 'Double', 'Triple', 'Home run!'];
 const BASE = ['', 'first', 'second', 'third', 'home'];
 const AT = { first: 'first', second: 'second', short: 'shortstop', third: 'third', pitcher: 'the pitcher', left: 'left field', centre: 'centre field', right: 'right field' };
 const scored = (runs) => (runs > 1 ? `${runs} runs score` : runs === 1 ? 'A run scores' : '');
+const MUFFED = { wide: 'A wide throw!', low: 'A throw in the dirt!' };
 
 /** What to say about a ball that was put in play: the call, and a few words under it. */
 export function calledOut(play, far) {
@@ -53,5 +54,5 @@ export function calledOut(play, far) {
     const put = play.runners.find((runner) => runner.out);
     return { call: `Out at ${BASE[put.out.base]}`, says: 'You’re safe at first' };
   }
-  return { call: HITS[play.bases], says: scored(play.runs) || 'Safe!' };
+  return { call: HITS[play.bases], says: scored(play.runs) || MUFFED[play.muffed] || 'Safe!' };
 }
