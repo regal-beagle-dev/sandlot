@@ -63,16 +63,18 @@
           <button type="button" class="stance-after" aria-label="The next stance">›</button>
         </div>
         <p class="best"></p>
-        <div class="row">
-          <button type="button" class="play-inning big">Play an inning</button>
-          <button type="button" class="play-ball">Batting practice</button>
+        <div class="plays">
+          <button type="button" class="play-game" hidden>Play a game</button>
+          <button type="button" class="play-inning">Play an inning</button>
           <button type="button" class="pitch-inning" hidden>Pitch an inning</button>
+          <button type="button" class="play-ball">Batting practice</button>
         </div>
         <p class="hint">Tap to swing. Drag your batter to move in the box.</p>
       </section>
 
       <section class="card done">
         <h2 class="ended"></h2>
+        <table class="line" hidden></table>
         <p class="tally"></p>
         <p class="record"></p>
         <div class="row">

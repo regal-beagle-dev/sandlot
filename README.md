@@ -2,7 +2,7 @@
 
 A baseball game for the arcade, played on its side. The batter is seen from behind the
 plate, the way a ball game is on television, and swings by tapping. There are two ways to
-play, and a third once a grown-up turns it on.
+play, and two more once a grown-up turns them on.
 
 **An inning.** A team is in the field and plays by itself. The pitcher throws strikes
 wherever they like, three strikes is an out, and a ball that is hit is a play: a fly ball
@@ -39,6 +39,10 @@ swing and a miss.
 family in order, with kids from down the road to make three. The player's team is in the
 field and plays by itself, as it does when they bat. It is off until a grown-up turns it
 on: see "The player pitches".
+
+**A game.** Three innings against the kids from down the road. The player pitches the top
+of each and bats the bottom, with the rest of the family. It is off until a grown-up turns
+it on too: see "A game".
 
 - **Tap to swing.** Anywhere on the field, or the space bar. The bat is over the plate a
   moment after the tap, so the swing starts before the ball gets there.
@@ -180,6 +184,30 @@ one, and one who never does gives up three or four before the inning is called. 
 aims only at the corners, and is in the yellow half the time, throws a ball with three
 pitches in ten and walks a batter every fourth inning.
 
+## A game
+
+Off until a grown-up turns on "Players can play a whole game". Then "Play a game" is the big
+button on the card.
+
+- **Three innings.** The visitors bat first in each, so the player pitches the top and
+  bats the bottom. The sides change over by themselves, with a word about what is next.
+- **Two sides, in their own shirts.** The home side is the player and all of the family,
+  who bat in order, with blue fielders. The visitors are four kids from down the road in
+  orange, who bat when the player pitches and pitch and field when the player bats.
+- **Every half inning ends at three outs, or at five runs** if they come first, the same
+  rule as an inning pitched by itself.
+- **The side that bats last doesn't bat again once it has won.** Ahead after the top of
+  the third, the home side has won. In the bottom of the third it has won the moment it
+  is ahead.
+- **A tie goes on**, an inning at a time, to the sixth at the latest. After that it is a
+  tie.
+- **The score is on the count**: which half of which inning, and each side's runs on its
+  own color, the visitors first. When it is over the card has the score inning by inning.
+- **It is recorded as played, not as won**: `completed`, with no score, and `won`, the
+  runs for and against, hits, home runs, pitches, strikeouts and walks as `stats`. Sandlot
+  asks no questions, so a win earns no points. The games a player has won are kept in
+  their save.
+
 ## Three parks
 
 A park is a size of its own, and so the game plays differently in each. They are data, in
@@ -248,8 +276,9 @@ tells every game to:
   no key press, click or tap.
 - **It says what a grown-up can adjust**, in `arcade.json`: how fast the pitches come
   (slow, medium or fast), how many balls are in a bucket (5 to 30), and which pitches are
-  thrown (any of fastball, changeup and curve, and only fastballs until changed), and
-  whether players can pitch an inning (off until changed). Each can be set for everyone or
+  thrown (any of fastball, changeup and curve, and only fastballs until changed), whether
+  players can pitch an inning or play a whole game (both off until changed), and whether
+  an inning at bat by itself ends at five runs (off until changed). Each can be set for everyone or
   for one player, so the whole house can have all three while the youngest still sees only
   fastballs. A slower pitch also leaves more room to be early or late. The game asks for
   them every time an inning or a bucket starts.
@@ -279,7 +308,8 @@ reuses one and a new release reaches everyone the next time they open the game.
 | `site/js/hitter.js`   | The computer's batter: whether it swings, misses, and how well it times |
 | `site/js/running.js`  | The bases, and where a runner on the way round them is                 |
 | `site/js/fielding.js` | The fielders: who gets to a ball, each throw, and how far everyone gets |
-| `site/js/inning.js`   | Strikes, outs, who is on base and the runs                             |
+| `site/js/inning.js`   | Balls, strikes, outs, who is on base and the runs                      |
+| `site/js/game.js`     | A game: its innings, whose half it is, the score and when it is over   |
 | `site/js/team.js`     | The fielders on the picture as a play happens, and the ball they hold  |
 | `site/js/bucket.js`   | What a bucket counts, and the words for each pitch                     |
 | `site/js/kept.js`     | A player's choices, and the rules a grown-up set                       |
@@ -292,8 +322,9 @@ How a swing feels is a handful of numbers at the top of `site/js/contact.js`: ho
 the timing can be, how far along the bat a ball can be, and how hard a ball can be hit.
 The tests check the field's scale, that every pitch is a strike, what each kind of swing
 does, where a ball goes and how it lands, what the fielders make of it, how an inning is
-counted, what a pitcher's meter makes of a pitch, what the computer's batter makes of it,
-and that no name on the page means two things.
+counted, how a game goes from half to half and ends, what a pitcher's meter makes of a
+pitch, what the computer's batter makes of it, and that no name on the page means two
+things.
 
 ## Run it
 

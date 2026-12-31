@@ -16,6 +16,8 @@
       "several": true,
       "default": ["fastball"]
     },
-    { "key": "pitching", "name": "Players can pitch an inning", "choices": ["off", "on"], "default": "off" }
+    { "key": "pitching", "name": "Players can pitch an inning", "choices": ["off", "on"], "default": "off" },
+    { "key": "games", "name": "Players can play a whole game", "choices": ["off", "on"], "default": "off" },
+    { "key": "run-rule", "name": "An inning at bat ends at five runs", "choices": ["off", "on"], "default": "off" }
   ]
 }

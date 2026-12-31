@@ -137,6 +137,20 @@ main[data-screen="loading"] :is(.pitcher, .batter, .fielders) { visibility: hidd
 .pips { display: inline-flex; gap: 0.22em; margin: 0 0.5em 0 0.1em; vertical-align: -0.08em; }
 .pips i { width: 0.72em; height: 0.72em; border-radius: 50%; border: 2px solid #fff; }
 .pips.balls .made { background: #6fdc9a; border-color: #6fdc9a; }
+/* The score of a game, in the two sides' own colors, with which half of which inning it is. */
+.count .frame { margin-right: 0.5em; }
+.count .side { display: inline-block; min-width: 1.5em; margin-right: 0.25em; padding: 0 0.35em; border-radius: 0.4em; text-align: center; color: #fff; }
+.count .side.them, .line .them th { background: #c2410c; }
+.count .side.us, .line .us th { background: #2a6f97; }
+.count .side:last-of-type { margin-right: 0.7em; }
+
+/* A game's score inning by inning, when it is over. */
+.line { border-collapse: separate; border-spacing: 0.2rem; font-size: 0.95em; }
+.line th, .line td { min-width: 1.6em; padding: 0.1rem 0.35rem; border-radius: 0.35rem; text-align: center; }
+.line thead th { color: var(--soft); font-weight: 700; }
+.line tbody th { color: #fff; text-align: left; }
+.line td { background: var(--tile-hover); }
+.line td:last-child { background: var(--gold); color: #1d2136; }
 .pips.outs .made { background: #ff7a59; border-color: #ff7a59; }
 .pips.strikes .made { background: var(--gold); border-color: var(--gold); }
 .count b { font-size: 1.15em; }
@@ -331,8 +345,22 @@ button, a.quiet {
 button:hover, a.quiet:hover { background: var(--tile-hover); }
 button:focus-visible, a:focus-visible { outline: 3px solid var(--warm); outline-offset: 2px; }
 button[aria-pressed="true"] { background: var(--gold); color: #1d2136; }
-.big { font-size: 1.25em; padding: 0.6rem 1.4rem; background: var(--gold); color: #1d2136; box-shadow: 0 0.25rem 0 var(--line); }
-.big:hover { background: #ffd869; }
+/* The ways to play: the first that is there is the big one, across the card, and the
+   rest are two to a row. */
+.plays { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; width: 100%; }
+.plays button { padding-inline: 0.3rem; font-size: 0.92em; line-height: 1.15; }
+/* Batting practice is the last of them, and has a row to itself when it would be alone in one. */
+.plays:has(.play-game[hidden]):has(.pitch-inning[hidden]) .play-ball,
+.plays:not(:has([hidden])) .play-ball { grid-column: 1 / -1; }
+.big, .plays .play-game, .plays .play-game[hidden] + .play-inning {
+  grid-column: 1 / -1;
+  font-size: 1.25em;
+  padding: 0.6rem 1.4rem;
+  background: var(--gold);
+  color: #1d2136;
+  box-shadow: 0 0.25rem 0 var(--line);
+}
+.big:hover, .plays .play-game:hover, .plays .play-game[hidden] + .play-inning:hover { background: #ffd869; }
 button.quiet, a.quiet { border-color: transparent; background: transparent; color: var(--soft); font-size: 0.95rem; }
 .sound[aria-pressed="false"] { text-decoration: line-through; }
 .sound[aria-pressed="true"] { background: transparent; color: var(--soft); }

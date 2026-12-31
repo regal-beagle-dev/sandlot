@@ -7,7 +7,7 @@ import { onTheWay } from './fielding.js';
 
 // What the fielders who aren't a player of the arcade's look like: the same cap and shirt,
 // and a head of hair and a skin of their own.
-const SHIRT = '#2a6f97';
+export const SHIRT = '#2a6f97';
 const LOOKS = [
   ['#f2c9a0', 'hair.short', '#4a2f1b'],
   ['#8d5a3b', 'hair.curly', '#20222e'],
@@ -83,10 +83,10 @@ export class Team {
   }
 
   /**
-   * Puts the fielders out on a field, where it has each of them stand. The pitcher is a
-   * player the game has already.
+   * Puts the fielders out on a field, where it has each of them stand, in their side's
+   * `shirt`. The pitcher is a player the game has already.
    */
-  takeTheField(pitcher, element, laid = USUAL) {
+  takeTheField(pitcher, element, laid = USUAL, shirt = SHIRT) {
     this.leave();
     this.laid = laid;
     this.players.set('pitcher', { name: 'pitcher', figure: pitcher, element, own: false });
@@ -94,7 +94,7 @@ export class Team {
       .filter((name) => name !== 'pitcher')
       .forEach((name, nth) => {
         const figure = this.figureOf(undefined);
-        figure.wear?.(dressed(nth));
+        figure.wear?.(dressed(nth, shirt));
         figure.glove?.(true);
         const wrapped = document.createElement('div');
         wrapped.className = 'fielder';

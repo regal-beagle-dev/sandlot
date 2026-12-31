@@ -13,6 +13,7 @@ import { OUT_FRONT, inTheBox, swung, usualSpot } from './contact.js';
 import { BACKSTOP, USUAL, ZONE, laidOut, onTheGround } from './field.js';
 import { alone, played } from './fielding.js';
 import { flown } from './flight.js';
+import { afterHalf, lineOf, nth, outcomeOf, score, started, wonAlready } from './game.js';
 import { faced } from './hitter.js';
 import { BALLS_WALK, OUTS, RUN_RULE, STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
 import { MIDDLE, YELLOW, goesTo, greenFor, inTheZone, markerAt, outside, stoppedAt } from './mound.js';
@@ -23,7 +24,7 @@ import { ranTo } from './running.js';
 import { Scene } from './scene.js';
 import { Sounds } from './sounds.js';
 import { standIn } from './standin.js';
-import { Team, dressed } from './team.js';
+import { SHIRT, Team, dressed } from './team.js';
 import { VERSION } from './version.js';
 
 // The arcade's script. Outside the arcade it isn't there, and the game plays on without it:
@@ -69,8 +70,12 @@ const A_TAP = 0.015;
 const JUST_OUTSIDE = 0.3;
 // How far a key moves a pitcher's aim, in feet.
 const AIM_STEP = 0.12;
-// The kids from down the road, who bat when there aren't three of the family to.
-const VISITORS = ['Dusty', 'Birdie', 'Scout'].map((nickname, nth) => ({ nickname, avatar: dressed(nth + 2, '#c2410c') }));
+// The kids from down the road, in their own shirts. They are the other side in a game,
+// and bat when a player pitches an inning and there aren't three of the family to.
+const THEIR_SHIRT = '#c2410c';
+const VISITORS = ['Dusty', 'Birdie', 'Scout', 'Juniper'].map((nickname, look) => ({ nickname, avatar: dressed(look + 2, THEIR_SHIRT) }));
+// How long the sides take to change over in a game, in milliseconds.
+const CHANGING_SIDES_MS = 2600;
 
 const ROWS = ['High', 'Middle', 'Low'];
 const COLUMNS = ['left', 'middle', 'right'];
@@ -110,6 +115,11 @@ let mode = 'practice';
 let tally = fresh();
 let inning = begun();
 let pitched = { pitches: 0, struckOut: 0, walked: 0 };
+// A game, while one is being played: its innings and its score, with what the player's side
+// has done at bat in it. And which way of playing "Play again" plays again.
+let game;
+let batted = { hits: 0, homers: 0, longest: 0 };
+let again = 'inning';
 // A player who pitches: where they are aiming, the pitch they have picked, the meter while
 // it runs with the wind-up beside it, the pitch the batter saw last, and a finger that is
 // moving the aim.
@@ -160,8 +170,18 @@ function count(sofar = { outs: 0, runs: 0 }) {
     const board = find('.count');
     const [outs, runs] = [Math.min(OUTS, inning.outs + sofar.outs), inning.runs + sofar.runs];
     // Only a player who pitches throws a ball. The pitches a batter sees are all strikes.
-    board.setAttribute('aria-label', `Balls ${inning.balls}, strikes ${inning.strikes}, outs ${outs}, runs ${runs}`);
-    board.innerHTML = `Balls ${pips('balls', BALLS_WALK, inning.balls)} Strikes ${pips('strikes', STRIKES_OUT, inning.strikes)} Outs ${pips('outs', OUTS, outs)} Runs <b>${runs}</b>`;
+    const marks = `Balls ${pips('balls', BALLS_WALK, inning.balls)} Strikes ${pips('strikes', STRIKES_OUT, inning.strikes)} Outs ${pips('outs', OUTS, outs)}`;
+    const said = `balls ${inning.balls}, strikes ${inning.strikes}, outs ${outs}`;
+    if (game) {
+      // A game has the score of both sides, the visitors first, in place of the inning's runs.
+      const { them, us } = score(game, runs);
+      const top = game.half === 'top';
+      board.setAttribute('aria-label', `${top ? 'Top' : 'Bottom'} of the ${nth(game.inning)}, visitors ${them}, home ${us}, ${said}`);
+      board.innerHTML = `<span class="frame">${top ? '▲' : '▼'} ${game.inning}</span><b class="side them">${them}</b><b class="side us">${us}</b>${marks}`;
+      return;
+    }
+    board.setAttribute('aria-label', `${capital(said)}, runs ${runs}`);
+    board.innerHTML = `${marks} Runs <b>${runs}</b>`;
     return;
   }
   find('.count').removeAttribute('aria-label');
@@ -254,6 +274,7 @@ const keep = () =>
     best: choices.best,
     mostRuns: choices.mostRuns,
     mostStruckOut: choices.mostStruckOut,
+    won: choices.won,
   });
 
 // Goes to a park: the field is laid out, and the pitcher stands on its mound.
@@ -278,13 +299,19 @@ function cast(others) {
   sides();
 }
 
-// Who throws and who bats, for the way that is being played. A player who pitches throws
-// to the family, with kids from down the road to make three of them.
+// Who throws and who bats, for the way that is being played. A player who pitches an inning
+// throws to the family, with kids from down the road to make three of them. In a game the
+// family is one side, and all of them bat, and the kids from down the road are the other.
 function sides() {
   const family = arm.who ? [arm, ...mates] : [];
-  if (pitching()) visitors ??= VISITORS.slice(0, Math.max(0, 3 - family.length)).map((who) => ({ who, figure: figureOf(who) }));
-  lineup = pitching() ? [...family, ...visitors] : [me, ...mates];
-  pitcher = (pitching() ? me : arm).figure;
+  if (pitching() || game) visitors ??= VISITORS.map((who) => ({ who, figure: figureOf(who) }));
+  if (game) {
+    lineup = pitching() ? visitors : [me, ...family];
+    pitcher = (pitching() ? me : visitors[0]).figure;
+  } else {
+    lineup = pitching() ? [...family, ...visitors.slice(0, Math.max(0, 3 - family.length))] : [me, ...mates];
+    pitcher = (pitching() ? me : arm).figure;
+  }
   find('.pitcher').replaceChildren(pitcher.element);
   for (const { figure } of lineup) figure.glove?.(false);
   pitcher.hold(null);
@@ -349,7 +376,9 @@ function fillReady() {
   find('.stands').hidden = stances.length < 2;
   find('.stance-name').textContent = choices.stance.replace('-', ' ');
   find('.pitch-inning').hidden = !rules.pitching;
+  find('.play-game').hidden = !rules.games;
   const bests = [];
+  if (rules.games && choices.won) bests.push(`Games won: ${choices.won}`);
   if (choices.mostRuns) bests.push(`Most runs in an inning: ${choices.mostRuns}`);
   if (rules.pitching && choices.mostStruckOut) bests.push(`Most struck out in an inning: ${choices.mostStruckOut}`);
   if (choices.best?.fair) bests.push(`Best bucket: ${choices.best.fair} fair, ${choices.best.longest} feet`);
@@ -463,6 +492,7 @@ function quiet() {
 async function whoIsPlaying() {
   mode = 'practice';
   main.dataset.mode = mode;
+  game = undefined;
   quiet();
   show('menu');
   const players = await jamma.players();
@@ -498,6 +528,7 @@ function getReady() {
   team.leave();
   mode = 'practice';
   main.dataset.mode = mode;
+  game = undefined;
   sides();
   tally = fresh(rules.balls);
   inning = begun();
@@ -514,26 +545,37 @@ async function playBall(as) {
   const settings = await jamma?.settings?.();
   if (settings) rules = rulesFrom(settings);
   fillKinds();
-  // A grown-up can have turned pitching off since it was offered.
-  mode = as === 'pitching' && !rules.pitching ? 'inning' : as;
+  again = as;
+  // A grown-up can have turned a way of playing off since it was offered.
+  game = as === 'game' && rules.games ? started() : undefined;
+  pitched = { pitches: 0, struckOut: 0, walked: 0 };
+  batted = { hits: 0, homers: 0, longest: 0 };
+  run = jamma?.start({ version: VERSION });
+  sounds.play('tap');
+  // A game starts with the visitors at bat, so the player pitches first.
+  half(game ? 'pitching' : as === 'pitching' && rules.pitching ? 'pitching' : as === 'practice' ? 'practice' : 'inning');
+}
+
+// One go at bat or on the mound: a bucket, an inning, or half an inning of a game.
+function half(as) {
+  mode = as;
   main.dataset.mode = mode;
   tally = fresh(rules.balls);
-  // An inning the player pitches ends at five runs, if they come before three outs.
-  inning = begun(pitching() ? RUN_RULE : undefined);
-  pitched = { pitches: 0, struckOut: 0, walked: 0 };
+  // In a game, and when the player pitches, an inning ends at five runs if they come before
+  // three outs. An inning at bat by itself does when a grown-up says so.
+  inning = begun(game || pitching() || rules.runRule ? RUN_RULE : undefined);
   turnOver = false;
   lastSeen = undefined;
   aim = MIDDLE;
   sides();
   stand();
-  if (fielded()) team.takeTheField(pitcher, find('.pitcher'), field);
+  // Whoever isn't batting is in the field, in their own side's shirts.
+  if (fielded()) team.takeTheField(pitcher, find('.pitcher'), field, game && !pitching() ? THEIR_SHIRT : SHIRT);
   else team.leave();
   // In an inning the pitcher throws where they like. In practice the batter says.
   scene.pitchTo(fielded() ? ANYWHERE : choices.parts);
   quiet();
   const mine = go;
-  run = jamma?.start({ version: VERSION });
-  sounds.play('tap');
   count();
   show('practice');
   void wait(900).then(() => throwOne(mine));
@@ -876,7 +918,8 @@ async function goOn(pause) {
   await wait(pause);
   if (mine !== go) return;
   const ran = hit?.play.runners.length > 0;
-  const done = fielded() ? over(inning) : empty(tally);
+  // A game is also over the moment the side that bats last is ahead in the last inning.
+  const done = fielded() ? over(inning) || Boolean(game && wonAlready(game, inning.runs)) : empty(tally);
   // A turn at bat that has ended brings up whoever is next, before the bases are shown.
   const next = turnOver && !done && lineup.length > 1;
   if (next) comeUp((up + 1) % lineup.length);
@@ -892,7 +935,53 @@ async function goOn(pause) {
   else void throwOne(mine);
 }
 
+// Half an inning of a game is over. The runs go on the board and the sides change over,
+// unless that was the game.
+function changeSides() {
+  if (!pitching()) batted = { hits: batted.hits + inning.hits, homers: batted.homers + inning.homers, longest: Math.max(batted.longest, inning.longest) };
+  const ended = inning.outs >= OUTS ? 'Three outs' : pitching() || !wonAlready(game, inning.runs) ? 'Five runs' : 'That wins it!';
+  game = afterHalf(game, inning.runs);
+  if (game.over) return void endGame(ended);
+  // Those runs are on the board now, and not still coming in.
+  inning = { ...inning, runs: 0 };
+  count();
+  say(ended, game.half === 'bottom' ? 'Now you bat' : `Now you pitch. The ${nth(game.inning)} inning`);
+  const mine = go;
+  void wait(CHANGING_SIDES_MS).then(() => {
+    if (mine === go && game) half(game.half === 'top' ? 'pitching' : 'inning');
+  });
+}
+
+// A game is over: who won, the score inning by inning, and what the arcade is told.
+function endGame(ended) {
+  const { them, us } = score(game);
+  const outcome = outcomeOf(game);
+  const { pitches, struckOut, walked } = pitched;
+  // Sandlot asks nothing, so it earns no points: a game is recorded as played, not as won.
+  run?.finish({
+    outcome: 'completed',
+    stats: { won: outcome === 'won' ? 1 : 0, runs: us, allowed: them, innings: game.them.length, hits: batted.hits, homers: batted.homers, longest: batted.longest, pitches, strikeouts: struckOut, walks: walked },
+  });
+  run = undefined;
+  if (outcome === 'won') choices.won += 1;
+  const line = lineOf(game);
+  const cells = (runs) => runs.map((each) => `<td>${each ?? '×'}</td>`).join('');
+  find('.line').innerHTML = `<thead><tr><th></th>${line.them.map((_, inning) => `<th>${inning + 1}</th>`).join('')}<th>R</th></tr></thead>
+    <tbody><tr class="them"><th>Visitors</th>${cells(line.them)}<td>${them}</td></tr><tr class="us"><th>Home</th>${cells(line.us)}<td>${us}</td></tr></tbody>`;
+  find('.line').hidden = false;
+  find('.ended').textContent = outcome === 'won' ? 'You win!' : outcome === 'lost' ? 'The visitors win' : 'A tie game';
+  find('.tally').textContent = [ended, `${batted.hits === 1 ? '1 hit' : `${batted.hits} hits`}, ${struckOut} struck out`].join('\n');
+  find('.record').textContent = outcome === 'won' ? (choices.won === 1 ? 'Your first win!' : `${choices.won} games won`) : '';
+  game = undefined;
+  scene.aim(null);
+  keep();
+  sounds.play(outcome === 'lost' ? 'out' : 'homer');
+  show('done');
+}
+
 function finish() {
+  if (game) return void changeSides();
+  find('.line').hidden = true;
   const lines = [];
   let record = '';
   if (pitching()) {
@@ -1152,7 +1241,8 @@ find('.stance-after').addEventListener('click', () => turnStance(1));
 find('.play-ball').addEventListener('click', () => playBall('practice'));
 find('.play-inning').addEventListener('click', () => playBall('inning'));
 find('.pitch-inning').addEventListener('click', () => playBall('pitching'));
-find('.again').addEventListener('click', () => playBall(mode));
+find('.again').addEventListener('click', () => playBall(again));
+find('.play-game').addEventListener('click', () => playBall('game'));
 find('.change').addEventListener('click', getReady);
 
 find('.sound').setAttribute('aria-pressed', String(sounds.on));

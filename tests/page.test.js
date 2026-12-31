@@ -42,7 +42,10 @@ test('what the game tells the arcade about itself is what it reads back', () => 
   const about = JSON.parse(read('arcade.json'));
   assert.equal(about.title, 'Sandlot');
   assert.ok(read(about.picture).startsWith('<svg'));
-  const [speed, balls, pitches, pitching] = about.settings;
+  const [speed, balls, pitches, pitching, games, runRule] = about.settings;
+  // So is a whole game, and an inning at bat that ends at five runs.
+  assert.deepEqual([games.key, games.default, runRule.key, runRule.default], ['games', 'off', 'run-rule', 'off']);
+  assert.deepEqual(rulesFrom({ games: 'on', 'run-rule': 'on' }), { ...rulesFrom(undefined), games: true, runRule: true });
   // A player pitches only once a grown-up turns it on, and the game reads it as it is written.
   assert.equal(pitching.key, 'pitching');
   assert.deepEqual(pitching.choices, ['off', 'on']);
