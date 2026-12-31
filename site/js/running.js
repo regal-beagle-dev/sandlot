@@ -27,3 +27,24 @@ export function ranTo(feet, bases, start = AROUND[0], from = 0, field = USUAL) {
     there: bases === 0 || feet >= whole,
   };
 }
+
+// A batter who only goes to first doesn't stop on it. They run on through, this many feet
+// past it, slowing all the way. If they were safe they stand a moment, for this many
+// seconds, and walk back to the base, at this many feet a second.
+const PAST_FIRST = { far: 6, rests: 0.1, back: 7.5 };
+
+/**
+ * Where a batter who ran through first is, `seconds` after they got to it at `speed`: how
+ * `far` past it along the line, and what they are `doing` there. One who is `out` stays
+ * where they pull up.
+ */
+export function pastFirst(seconds, speed = RUNS, out = false) {
+  const { far, rests, back } = PAST_FIRST;
+  const stops = (2 * far) / speed;
+  if (seconds <= 0) return { far: 0, doing: 'right' };
+  if (seconds < stops) return { far: speed * seconds - (speed / (2 * stops)) * seconds ** 2, doing: 'right' };
+  if (out) return { far, doing: 'out' };
+  const walked = (seconds - stops - rests) * back;
+  if (walked <= 0) return { far, doing: 'waiting' };
+  return walked >= far ? { far: 0, doing: 'waiting' } : { far: far - walked, doing: 'back-left' };
+}

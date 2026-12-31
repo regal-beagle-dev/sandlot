@@ -21,12 +21,13 @@ import { LEVELS, MIDDLE, YELLOW, goesTo, greenFor, inTheZone, markerAt, outside,
 import { PARKS, parkCalled } from './parks.js';
 import { choicesFrom, keepSound, rulesFrom, soundOn } from './kept.js';
 import { PARTS, PITCHES, SPEEDS, USUAL_SPEED, aimedAt, arrivesAt, partPicked, pitchPicked, pitchesPicked, thrown } from './pitch.js';
-import { RUNS, ranTo } from './running.js';
+import { RUNS, pastFirst, ranTo } from './running.js';
 import { Scene } from './scene.js';
 import { Sounds } from './sounds.js';
 import { standIn } from './standin.js';
 import { PLAIN, STATS, buildFrom, freshness, left, leftInTheArm, playsAs, stepped } from './stats.js';
-import { SHIRT, Team, dressed, numberFor, plainShirt, uniform } from './team.js';
+import { AHEAD, Glide } from './glide.js';
+import { JOGS, SHIRT, Team, dressed, numberFor, plainShirt, uniform } from './team.js';
 import { VERSION } from './version.js';
 
 // The arcade's script. Outside the arcade it isn't there, and the game plays on without it:
@@ -61,6 +62,24 @@ const SLIDES_FOR = 0.6;
 const SLIDE_SPEED = 1.25;
 // How much of the field the camera shows round a runner it is following, in feet.
 const ROUND_A_RUNNER = 50;
+// And round a ball that a fielder has, or has thrown: closer than round one off the bat.
+const IN_A_GLOVE = 66;
+// Where a bat that is dropped lies, from where the batter stood, in feet: out away from
+// the plate, and back toward the catcher.
+const BAT_FALLS = { across: 1.1, back: -0.8 };
+// How a batter stands who has just struck out: shoulders down, head hanging, and the bat
+// let down to the ground beside them.
+const STRUCK_OUT = { head: 8, bow: 0.22, crouch: 0.1, tall: 0.98, shoulderL: -22, shoulderR: -22, elbowL: -5, elbowR: -5, held: 128 };
+// After a pitch nobody hit the catcher has the ball for this long, in milliseconds, and
+// throws it back to the pitcher in this long, from here, lobbed this many feet high. A
+// catch takes the pitcher this long to get a glove to.
+const BACK_AFTER_MS = 300;
+const BACK_TAKES_MS = 760;
+const CATCHER_THROWS_FROM = { x: 0.5, y: 2.8, z: -2.5 };
+const BACK_LOBBED = 2.2;
+const CATCH_MS = 640 * 0.5;
+// How fast the legs go for a batter walking back to first, as a share of a walk's.
+const WALKS_BACK = 1.4;
 // How far round the fence goes, each side of straight out, in degrees, and how much taller
 // than its wall a building that is part of it is drawn, with its roof, in feet.
 const FENCED = 100;
@@ -81,9 +100,11 @@ const AIM_STEP = 0.12;
 const THEIR_SHIRT = '#c2410c';
 const VISITORS = ['Dusty', 'Birdie', 'Scout', 'Juniper'].map((nickname, look) => ({ nickname, avatar: dressed(look + 2, THEIR_SHIRT, [5, 12, 3, 21][look]) }));
 // When the sides change over in a game, one runs off the field and then the other runs on
-// to it: for this long each way, in milliseconds, and this fast, in feet a second.
+// to it: for this long each way, in milliseconds.
 const CHANGING_SIDES_MS = 2600;
-const JOGS = 26;
+// The fielders get down and ready this long after a pitcher starts to wind up, in
+// milliseconds: the pitcher of the game's own, and a player, whose wind-up waits for them.
+const SET_AFTER_MS = { theirs: 650, mine: 350 };
 // How much of the field the camera has in its picture while they do, as a share of how far
 // apart the bases are, which is the infield and a little round it. And how far along a
 // base line and out from it each side comes and goes from, the home side by first and the
@@ -157,6 +178,8 @@ let run;
 // Which go this is. Anything still waiting from an earlier one sees it has moved on.
 let go = 0;
 let pitch;
+// The ball on its way back to the pitcher from the catcher, after a pitch nobody hit.
+let comingBack;
 let hit;
 let swingingUntil = 0;
 let held;
@@ -230,7 +253,7 @@ function bodyOf(who, used) {
     element.className = 'fielder';
     element.append(figure.element);
     find('.fielders').append(element);
-    body = { who, figure, element, doing: '' };
+    body = { who, figure, element, doing: '', glide: new Glide() };
     onTheBases.push(body);
   }
   used.add(body);
@@ -248,31 +271,47 @@ const RUNNER_DOES = {
   left: (figure) => void figure.play('run'),
   'slide-right': (figure) => void figure.play('slide', { speed: SLIDE_SPEED }),
   'slide-left': (figure) => void figure.play('slide', { speed: SLIDE_SPEED }),
+  // Back to first, for a batter who ran on through it.
+  'back-left': (figure) => void figure.play('walk', { speed: WALKS_BACK }),
   waiting: (figure) => void figure.play('idle'),
   out: (figure) => void figure.play('slump', { next: 'idle' }),
   home: (figure) => void figure.play('fist-pump', { next: 'idle' }),
+  // A batter who has just hit the ball finishes the swing before they go.
+  swung: () => {},
 };
 
-// Puts a runner on a spot of the field, doing what they are doing there.
-function put(runner, where, doing) {
+// Puts a runner on a spot of the field, doing what they are doing there. In a play, which
+// has its own clock, they are drawn toward the spot, so they gather speed as they set off
+// and round a base. Any other time they are simply there.
+function put(runner, where, doing, seconds) {
   runner.element.hidden = false;
-  scene.stand(runner.element, where);
+  if (seconds === undefined) runner.glide.rest();
+  const at = seconds === undefined ? where : runner.glide.to(where, seconds);
+  scene.stand(runner.element, { x: at.x, y: where.y ?? 0, z: at.z });
   if (doing === runner.doing) return;
+  const slid = runner.doing.startsWith('slide') && !doing.startsWith('slide');
   runner.doing = doing;
+  if (doing === 'swung') return;
   const way = doing.split('-').at(-1);
   runner.figure.facing?.(way === 'right' || way === 'left' ? way : 'front');
-  RUNNER_DOES[doing](runner.figure);
+  // Whoever slid in gets up before they do anything else.
+  if (slid && knows.includes('get-up')) {
+    void runner.figure.play('get-up').then(() => {
+      if (runner.doing === doing) RUNNER_DOES[doing](runner.figure);
+    });
+  } else RUNNER_DOES[doing](runner.figure);
 }
 
 // Shows everybody who is on the bases, each `who` they are, `where` they are and what they
-// are `doing`. Whoever has nowhere to be, or isn't in the list, isn't shown.
-function showOnBase(runners) {
+// are `doing`, at so many `seconds` into a play if there is one. Whoever has nowhere to be,
+// or isn't in the list, isn't shown.
+function showOnBase(runners, seconds) {
   const used = new Set();
   for (const { who, where, doing } of runners) {
     const body = bodyOf(who, used);
     // The one who is also up to bat is only holding the base.
     body.element.style.opacity = who === lineup[up] ? '0.55' : '';
-    if (where) put(body, where, doing);
+    if (where) put(body, where, doing, seconds);
     else body.element.hidden = true;
   }
   for (const body of onTheBases) if (!used.has(body)) body.element.hidden = true;
@@ -285,6 +324,7 @@ function clearTheBases() {
   for (const { figure, element } of onTheBases.splice(0)) {
     figure.stop();
     element.remove();
+    scene.forget(element);
   }
 }
 
@@ -377,7 +417,7 @@ function sides() {
 function comeUp(nth) {
   up = nth;
   batter = lineup[up].figure;
-  atBat = { figure: batter, element: find('.batter'), doing: '' };
+  atBat = { figure: batter, element: find('.batter'), doing: '', glide: new Glide() };
   find('.batter').replaceChildren(batter.element);
 }
 
@@ -392,6 +432,7 @@ function stand(where) {
   spot = inTheBox(where ?? usualSpot(hand), hand);
   main.dataset.side = hand === 'left' ? 'left' : 'right';
   atBat.doing = '';
+  find('.dropped').hidden = true;
   batter.facing?.('away');
   batter.hold('bat');
   void batter.play('bat', { stance, hand });
@@ -562,6 +603,7 @@ function throwA(name) {
 function backBehindThePlate() {
   for (const ruling of hit?.rulings ?? []) ruling.element?.remove();
   hit = undefined;
+  comingBack = undefined;
   camera = BEHIND_THE_PLATE;
   scene.look(camera);
   main.dataset.view = 'bat';
@@ -690,6 +732,7 @@ async function throwOne(mine) {
   if (mine !== go) return;
   if (pitching()) return takeAim();
   pitcher.hold('ball');
+  team.getSet(SET_AFTER_MS.theirs);
   await pitcher.play('wind-up', { windup: 'classic', slot: 'three-quarter', hand: 'right' });
   if (mine !== go) return;
   const from = await release(mine);
@@ -713,9 +756,42 @@ async function release(mine) {
   return from ?? handOf(pitcher) ?? { x: 0.9, y: field.mound.tall + 3.3, z: field.mound.z };
 }
 
-function handOf(figure) {
-  const hand = figure.at?.('hand-throwing');
+function handOf(figure, which = 'hand-throwing') {
+  const hand = figure.at?.(which);
   return hand ? scene.ofFigure(onTheMound(), hand) : undefined;
+}
+
+// The catcher throws the ball back. With nobody in the field there is no catcher, and the
+// pitcher has a bucket of them.
+function throwItBack() {
+  if (!team.out) return;
+  comingBack = { since: performance.now() + BACK_AFTER_MS, reaching: false };
+}
+
+// Every frame while the ball is on its way back: the ball, lobbed out to the mound, the
+// pitcher's glove going up for it, and then the ball in their hand.
+function backToTheMound(now) {
+  const gone = now - comingBack.since;
+  if (gone < 0) return;
+  if (!comingBack.reaching && gone >= BACK_TAKES_MS - CATCH_MS) {
+    comingBack.reaching = true;
+    void pitcher.play('catch', { next: 'idle' });
+  }
+  if (gone >= BACK_TAKES_MS) {
+    comingBack = undefined;
+    scene.ball(null);
+    pitcher.hold('ball');
+    sounds.play('pop');
+    return;
+  }
+  const from = CATCHER_THROWS_FROM;
+  const to = handOf(pitcher, 'hand-glove') ?? { x: 0, y: field.mound.tall + 2.5, z: field.mound.z };
+  const share = gone / BACK_TAKES_MS;
+  scene.ball({
+    x: from.x + (to.x - from.x) * share,
+    y: from.y + (to.y - from.y) * share + BACK_LOBBED * 4 * share * (1 - share),
+    z: from.z + (to.z - from.z) * share,
+  });
 }
 
 // The player's turn to throw. The target is theirs to move until they start the meter.
@@ -760,6 +836,7 @@ function windUp() {
   say('', '');
   sounds.play('tap');
   pitcher.hold('ball');
+  team.getSet(SET_AFTER_MS.mine);
   wound = pitcher.play('wind-up', { windup: 'classic', slot: 'three-quarter', hand: choices.hand });
 }
 
@@ -879,7 +956,15 @@ function putInPlay(from, velocity, timing) {
   say('', pitching() ? '' : capital(timing));
   scene.aim(null);
   main.dataset.view = 'field';
-  if (play.runners.length > 0) batter.hold(null);
+}
+
+// A batter who is off and running leaves the bat where they stood, until somebody stands
+// in to bat again.
+function dropTheBat() {
+  batter.hold(null);
+  const side = batsAs().hand === 'left' ? 1 : -1;
+  find('.dropped').hidden = false;
+  scene.stand(find('.dropped'), { x: spot.x + side * BAT_FALLS.across, y: 0, z: spot.z + BAT_FALLS.back });
 }
 
 // The calls a play has at its bases, each when it is made: OUT! wherever somebody is put
@@ -929,8 +1014,11 @@ function runOn(since) {
   const hitterHome = homer && hitter && since >= hitter.sets + (4 * field.bases) / hitter.speed;
   for (const runner of runners) {
     const mine = runner.from === 0;
-    const ran = Math.max(0, Math.min(since, runner.stops ?? since) - runner.sets) * runner.speed;
+    const ranBy = (seconds) => Math.max(0, Math.min(seconds, runner.stops ?? seconds) - runner.sets) * runner.speed;
+    const ran = ranBy(since);
     const { spot: where, heading, there } = ranTo(ran, runner.to - runner.from, spot, runner.from, field);
+    // Where they are drawn toward is where they will be a moment from now.
+    const { spot: soon } = ranTo(ranBy(since + AHEAD), runner.to - runner.from, spot, runner.from, field);
     const isOut = runner.out && since >= runner.out.when;
     // A batter is off as the ball is hit. A runner waits on their base until they go.
     const stopped = runner.stops !== undefined && since >= runner.stops;
@@ -939,16 +1027,28 @@ function runOn(since) {
     const left = ((runner.to - runner.from) * field.bases - ran) / runner.speed;
     const moving = going && runner.slides && left < SLIDES_FOR ? `slide-${heading}` : heading;
     const greeted = homer && runners.some((each) => each.from > 0);
-    const doing = going ? moving : isOut ? 'out' : there && runner.to === 4 && mine ? (greeted ? 'welcomed' : 'home') : 'waiting';
+    // A batter finishes the swing, and then drops the bat and goes.
+    const swinging = mine && going && since < runner.sets;
+    // One who only goes to first runs on through it, and walks back if they were safe.
+    const firstAt = runner.sets + field.bases / runner.speed;
+    const beyond = (seconds) => (mine && runner.to === 1 && runner.stops === undefined && seconds > firstAt ? pastFirst(seconds - firstAt, runner.speed, Boolean(runner.out)) : undefined);
+    const past = beyond(since);
+    const doing = past ? past.doing : swinging ? 'swung' : going ? moving : isOut ? 'out' : there && runner.to === 4 && mine ? (greeted ? 'welcomed' : 'home') : 'waiting';
+    if (mine && !swinging && !hit.dropped) {
+      hit.dropped = true;
+      dropTheBat();
+    }
     // Whoever has scored is off the field, and so is whoever is out, on the map.
     const scored = there && runner.to === 4;
-    if (mine) put(atBat, where, doing);
+    const first = field.around[1];
+    const far = beyond(since + AHEAD)?.far;
+    if (mine) put(atBat, far === undefined ? soon : { x: first.x + far * Math.SQRT1_2, y: 0, z: first.z + far * Math.SQRT1_2 }, doing, since);
     else if (scored && homer) onBases.push({ from: runner.from, who: runner.who, where: WELCOME[3 - runner.from], doing: hitterHome ? 'cheering' : 'clapping' });
-    else onBases.push({ from: runner.from, who: runner.who, where: scored ? undefined : where, doing });
+    else onBases.push({ from: runner.from, who: runner.who, where: scored ? undefined : soon, doing });
     if (!isOut && !scored) shown.push(where);
     if (mine) batterAt = where;
   }
-  showOnBase(onBases.sort((a, b) => a.from - b.from));
+  showOnBase(onBases.sort((a, b) => a.from - b.from), since);
   scene.runners(shown);
   return batterAt;
 }
@@ -989,6 +1089,7 @@ function countStrike(result) {
     pitched.struckOut += 1;
     intoTheBox('strikeout');
     sounds.play('safe');
+    struckOutLooks();
     void pitcher.play('fist-pump', { next: 'idle' });
     return;
   }
@@ -1004,11 +1105,21 @@ function countStrike(result) {
   inning = after(inning, { what: result.outcome });
   const struckOut = inning.outs > before.outs;
   turnOver = struckOut;
-  if (struckOut) intoTheBox('strikeout');
+  if (struckOut) {
+    intoTheBox('strikeout');
+    struckOutLooks();
+  }
   // A pitch that wasn't a fastball is named, so a batter fooled by one knows what it was.
   const fooled = result.kind && result.kind !== 'fastball' ? `, on a ${result.kind}` : '';
   const why = result.outcome === 'missed' ? (result.why === 'reach' ? 'Out of reach. Stand closer' : `Too ${result.why}${fooled}`) : fooled ? `That was a ${result.kind}` : 'Tap to swing';
   say(struckOut ? 'Strike three!' : `Strike ${inning.strikes}`, struckOut ? `You’re out${fooled}` : why);
+}
+
+// A batter who has struck out lets the bat down and hangs their head, until somebody
+// stands in to bat again.
+function struckOutLooks() {
+  atBat.doing = 'struck out';
+  batter.pose?.(STRUCK_OUT, { over: 420 });
 }
 
 // A ball that was hit has come to something: it is counted and called.
@@ -1062,7 +1173,7 @@ async function goOn(pause) {
     stand();
     const name = lineup[up].who?.nickname;
     if (name) say('', `${name} is up`);
-  } else if (ran) stand(spot);
+  } else if (ran || atBat.doing === 'struck out') stand(spot);
   if (done) finish();
   else void throwOne(mine);
 }
@@ -1263,11 +1374,14 @@ function inPlay(now, seconds) {
   const since = (now - hit.since) / 1000;
   const { flight, play } = hit;
   // Once a fielder has it the ball is theirs. Until then it is where its flight has it.
-  const ball = (play.legs ? team.show(play, since) : undefined) ?? flight.at(since);
+  const flying = flight.at(since);
+  const ball = (play.legs ? team.show(play, since, flying) : undefined) ?? flying;
   const runner = runOn(since);
   // The camera stays on the ball, and on a ball over the fence goes back for the batter.
   const gone = flight.kind === 'homer' && since >= flight.lasts && runner;
-  camera = turned(camera, gone ? following(runner, ROUND_A_RUNNER) : following(ball), seconds);
+  // Once somebody has the ball the camera comes in closer, to see what they do with it.
+  const held = Boolean(play.by) && since >= play.at;
+  camera = turned(camera, gone ? following(runner, ROUND_A_RUNNER) : following(ball, held ? IN_A_GLOVE : undefined), seconds);
   scene.look(camera);
   // A ball that has gone over the fence goes down behind it, and is gone.
   const over = overTheFence(ball);
@@ -1307,10 +1421,14 @@ function inFlight(now) {
   // A swing that never got there in time was too late.
   pitch.over = true;
   scene.ball(null);
+  team.standEasy();
   sounds.play(pitching() ? 'pop' : 'thud');
   const missed = pitch.missed ?? (pitch.swungAt ? { why: 'late' } : undefined);
+  const outs = inning.outs;
   countStrike(missed ? { outcome: 'missed', why: missed.why, kind: pitch.kind } : { outcome: 'taken', kind: pitch.kind, ball: pitch.ball });
   count();
+  // The catcher throws it back, unless the pitcher is busy being pleased with a strikeout.
+  if (!(pitching() && inning.outs > outs)) throwItBack();
   void goOn(BETWEEN_MS);
 }
 
@@ -1330,6 +1448,7 @@ function frame(now) {
   if (changing) return void changeOver(now, seconds);
   if (hit) inPlay(now, seconds);
   else if (pitch && !pitch.over) inFlight(now);
+  else if (comingBack) backToTheMound(now);
   if (pitching() && playing() && !hit) onTheHill(now);
 }
 

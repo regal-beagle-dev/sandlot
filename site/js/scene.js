@@ -266,6 +266,11 @@ export class Scene {
     element.style.zIndex = String(Math.round(5000 - this.view.deep(spot) * 10));
   }
 
+  /** Stops keeping an element that has left the page where it was. */
+  forget(element) {
+    this.placed.delete(element);
+  }
+
   /** Where a spot of the field is in the picture, as shares of its width and height. */
   seen(spot) {
     return this.view.seen(spot);

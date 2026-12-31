@@ -3,7 +3,8 @@
 // worked out in fielding.js. This shows it.
 
 import { USUAL } from './field.js';
-import { onTheWay } from './fielding.js';
+import { REACTS, onTheWay } from './fielding.js';
+import { AHEAD, Glide } from './glide.js';
 
 // What the fielders who aren't a player of the arcade's look like: the same cap and shirt,
 // a head of hair and a skin of their own, and a number of their own on the shirt.
@@ -66,11 +67,45 @@ const LOBBED = 1 / 14;
 // Somebody is going sideways in the picture when they go this much as far across it as
 // up or down it. Otherwise they are going away from the camera, or coming toward it.
 const SIDEWAYS = 0.6;
-// A fielder who dives is laid out this far to one side of where they were standing, in
-// feet, glove first. So they leave the ground this far short of the ball.
-const DIVE_REACHES = 3;
+// A fielder who dives has the glove this far to one side of where they left the ground,
+// in feet, as the ball gets there. So they leave the ground this far short of the ball. A
+// figure that knows how to get up again is one whose dive carries further.
+const DIVE_REACHES = { far: 4, short: 3 };
+// Once they are down they stay down this long, in seconds, and are this long getting back
+// over their feet, which by then are where the ball was.
+const UP_TAKES = 0.26;
 // The catcher is seen from behind, by a camera that is behind home. Everybody else faces it.
 const facesAs = (name) => (name === 'catcher' ? 'away' : 'front');
+// Somebody within this many feet of a base is at it, and stands this far off it.
+const ON_THE_BAG = 0.75;
+const OFF_THE_BAG = 2.2;
+// Somebody is running once they are going this fast, in feet a second, and has stopped
+// once they are down to this.
+const RUNS_OVER = 3.5;
+const STOPS_UNDER = 1.5;
+// Whoever has nothing to do turns to watch the ball once it has been another way from them
+// for this long, in seconds, and only if it is at least this far off, in feet.
+const TURNS_AFTER = 0.3;
+const WORTH_A_LOOK = 10;
+// As the pitcher starts to throw, each fielder gets down and ready within this long of
+// the others, in milliseconds.
+const SETS_WITHIN = 280;
+// How long it takes a fielder to get down, to stand easy again, and to turn to look.
+const GETS_DOWN_MS = 340;
+const STANDS_EASY_MS = 460;
+const TURNS_TO_LOOK_MS = 260;
+// How long after a catch, a dive or a throw is over before whoever made it looks round
+// again, in seconds: long enough to get up, or to watch the throw on its way.
+const SETTLES = 0.75;
+const smooth = (share) => {
+  const t = Math.min(1, Math.max(0, share));
+  return t * t * (3 - 2 * t);
+};
+// A side changing over jogs: this fast, in feet a second, with the legs going at this
+// share of a run's, and each of them this many feet behind the one before.
+export const JOGS = 26;
+const JOG = 0.82;
+const JOGS_APART = 1.3;
 // How high a fielder with no hands to ask has the ball, in feet.
 const HELD_AT = 2;
 
@@ -80,10 +115,10 @@ function momentsOf(play, knows) {
   const moments = new Map();
   // A ball over the fence is nobody's, and nobody does anything with it.
   if (!play.by) return moments;
-  const add = (name, at, move, from) => moments.set(name, [...(moments.get(name) ?? []), { at, move, from }]);
+  const add = (name, at, move, from, to) => moments.set(name, [...(moments.get(name) ?? []), { at, move, from, to }]);
   add(play.by, play.at, play.dived ? 'dive' : play.caught ? 'catch-high' : 'scoop');
   for (const thrown of play.throws) {
-    add(thrown.by, thrown.leaves, 'throw');
+    add(thrown.by, thrown.leaves, 'throw', undefined, thrown.to);
     // One in the dirt is dug out.
     const stretched = thrown.tight && !thrown.wide && knows.includes('reach');
     add(thrown.takes, thrown.arrives, thrown.low ? 'scoop' : stretched ? 'reach' : 'catch', thrown.from);
@@ -127,7 +162,7 @@ export class Team {
   takeTheField(pitcher, element, laid = USUAL, shirt = SHIRT, jerseys = true) {
     this.leave();
     this.laid = laid;
-    this.players.set('pitcher', { name: 'pitcher', figure: pitcher, element, own: false });
+    this.players.set('pitcher', { name: 'pitcher', figure: pitcher, element, own: false, glide: new Glide() });
     Object.keys(laid.positions)
       .filter((name) => name !== 'pitcher')
       .forEach((name, nth) => {
@@ -139,7 +174,7 @@ export class Team {
         wrapped.dataset.plays = name;
         wrapped.append(figure.element);
         this.field.append(wrapped);
-        this.players.set(name, { name, figure, element: wrapped, own: true });
+        this.players.set(name, { name, figure, element: wrapped, own: true, glide: new Glide() });
       });
     this.home();
   }
@@ -154,20 +189,57 @@ export class Team {
       if (!own) continue;
       figure.stop();
       element.remove();
+      this.scene.forget?.(element);
     }
     this.players.clear();
   }
 
-  /** Everybody back where they stand before a pitch, waiting. */
+  /**
+   * Everybody back where they stand before a pitch, standing easy. Whoever was down and
+   * ready for a pitch that came to nothing stands up again. Anybody else is simply there.
+   */
   home() {
+    this.ballAt = undefined;
     for (const player of this.players.values()) {
+      const wasSet = player.doing === 'set';
+      const moved = Boolean(player.doing) && !wasSet;
       player.spot = this.standingAt(player.name);
       player.doing = '';
+      player.running = false;
+      player.looks = undefined;
+      player.wants = undefined;
+      player.glide.rest();
       player.element.hidden = false;
       this.scene.stand(player.element, player.spot);
       player.figure.facing?.(facesAs(player.name));
-      if (player.own) player.figure.pose?.('ready', { over: 0 });
-      else void player.figure.play('idle');
+      if (!player.own) void player.figure.play('idle');
+      else if (wasSet || moved || !player.stood) player.figure.pose?.('idle', { over: wasSet ? STANDS_EASY_MS : 0 });
+      player.stood = true;
+    }
+  }
+
+  /**
+   * The pitcher is about to throw: everybody in the field gets down and ready, `after` so
+   * many milliseconds, and no two of them at quite the same moment.
+   */
+  getSet(after = 0) {
+    for (const player of this.players.values()) {
+      if (!player.own || player.doing) continue;
+      player.doing = 'set';
+      setTimeout(() => {
+        // Not if the ball has been hit by then, or the inning is over.
+        if (player.doing !== 'set' || !this.players.has(player.name)) return;
+        void player.figure.play('ready', { over: GETS_DOWN_MS });
+      }, after + Math.random() * SETS_WITHIN);
+    }
+  }
+
+  /** Up again, when nothing came of the pitch. */
+  standEasy() {
+    for (const player of this.players.values()) {
+      if (player.doing !== 'set') continue;
+      player.doing = '';
+      player.figure.pose?.('idle', { over: STANDS_EASY_MS });
     }
   }
 
@@ -182,21 +254,26 @@ export class Team {
       const sits = { x: bench.x + Math.sign(bench.x || 1) * nth * 2.5, y: 0, z: bench.z - 2 };
       const [from, to] = coming ? [sits, stands] : [stands, sits];
       const far = Math.hypot(to.x - from.x, to.z - from.z) || 1;
-      const share = Math.min(1, Math.max(0, feet) / far);
-      player.spot = this.onTheGround({ x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share });
+      // Each sets off a moment after the one before, and nobody starts or stops all at once.
+      const share = (gone) => Math.min(1, Math.max(0, gone - ((nth * 7) % 5) * JOGS_APART) / far);
+      const ahead = share(feet + AHEAD * JOGS);
+      const at = player.glide.to({ x: from.x + (to.x - from.x) * ahead, z: from.z + (to.z - from.z) * ahead }, feet / JOGS);
+      player.spot = this.onTheGround(at);
       this.scene.stand(player.element, player.spot);
       // Nobody is seen sitting on a bench: only on the way to one, or from it.
-      player.element.hidden = share >= 1 && !coming;
-      if (share < 1) {
+      const there = share(feet) >= 1;
+      player.element.hidden = there && !coming;
+      player.running = player.glide.speed > (player.running ? STOPS_UNDER : RUNS_OVER);
+      if (player.running) {
         const way = this.wayTo(player.spot, to);
         this.does(player, `jogging ${way}`, (figure) => {
           figure.facing?.(way);
-          void figure.play('run');
+          void figure.play('run', { speed: JOG });
         });
-      } else {
+      } else if (there || player.doing) {
         this.does(player, 'arrived', (figure) => {
           figure.facing?.(facesAs(player.name));
-          if (player.own) figure.pose?.('ready', { over: 200 });
+          if (player.own) figure.pose?.('idle', { over: 240 });
           else void figure.play('idle');
         });
       }
@@ -240,8 +317,49 @@ export class Team {
     const way = this.wayTo(this.standingAt(play.by), play.where);
     const to = way === 'left' ? 'left' : 'right';
     const { across } = this.scene.view;
-    const back = (to === 'right' ? -1 : 1) * DIVE_REACHES;
+    const reaches = this.knows.includes('get-up') ? DIVE_REACHES.far : DIVE_REACHES.short;
+    const back = (to === 'right' ? -1 : 1) * reaches;
     return { to, short: { x: across.x * back, z: across.z * back } };
+  }
+
+  // Somebody who is at a base stands beside it. The base is the runner's, and two people
+  // on one spot are one muddle in the picture. They stand on the side the runner doesn't
+  // come in from: across home from third, and inside first, which a batter runs on past.
+  offTheBag(spot) {
+    const base = this.laid.around.slice(0, 4).findIndex((each) => Math.hypot(each.x - spot.x, each.z - spot.z) < ON_THE_BAG);
+    return base < 0 ? spot : { ...spot, x: spot.x + (base === 0 ? 1 : -1) * OFF_THE_BAG };
+  }
+
+  // How far short of where the play has them somebody who dives is, at each moment: a
+  // little more all the way to the ball, and then, as they get up, not at all. Getting up
+  // brings a figure back over its feet, so by then the feet are where the dive ended.
+  shortBy(play, dive, seconds) {
+    const there = Math.min(1, seconds / Math.max(0.01, play.at));
+    const down = play.at + LASTS.dive - MOMENT.dive;
+    const share = there * (1 - smooth((seconds - down) / UP_TAKES));
+    return { x: dive.short.x * share, z: dive.short.z * share };
+  }
+
+  // Which way somebody with nothing else to do is turned: toward the ball, once it has been
+  // that way from them for a moment. Without the wait they would be for ever turning.
+  looksTo(player, seconds) {
+    player.looks ??= facesAs(player.name);
+    const ball = this.ballAt;
+    if (!ball || Math.hypot(ball.x - player.spot.x, ball.z - player.spot.z) < WORTH_A_LOOK) return player.looks;
+    const way = this.wayTo(player.spot, { x: ball.x, z: ball.z });
+    if (way !== player.wants) Object.assign(player, { wants: way, wantsSince: seconds });
+    if (way !== player.looks && seconds - player.wantsSince >= TURNS_AFTER) player.looks = way;
+    return player.looks;
+  }
+
+  // Which way somebody faces for a moment of a play that is theirs: the way they throw,
+  // toward whoever threw to them, or the way they always do for a ball off the bat.
+  facesFor(player, moment) {
+    // Only a figure that throws the way it faces turns to throw, and that came to the
+    // arcade along with getting up.
+    if (moment.move === 'throw' && moment.to && this.knows.includes('get-up')) return this.wayTo(player.spot, moment.to);
+    if ((moment.move === 'catch' || moment.move === 'scoop') && moment.from) return this.wayTo(player.spot, moment.from);
+    return facesAs(player.name);
   }
 
   /**
@@ -251,57 +369,73 @@ export class Team {
    * Before that it is still in flight, and the answer is nothing, as it is all the way for
    * a ball over the fence.
    */
-  show(play, seconds) {
+  show(play, seconds, flying) {
     if (!play.legs) return undefined;
     if (!this.moments.has(play)) {
       this.moments.set(play, momentsOf(play, this.knows));
       this.dives.set(play, this.diveFor(play));
     }
     const dive = this.dives.get(play);
+    const standsUp = this.knows.includes('get-up');
     for (const player of this.players.values()) {
       const legs = play.legs[player.name];
       const mine = this.moments.get(play).get(player.name) ?? [];
       const nth = mine.findLastIndex((moment) => seconds >= moment.at - MOMENT[moment.move]);
       const now = mine[nth];
       const busy = Boolean(now) && seconds <= now.at - MOMENT[now.move] + LASTS[now.move];
-      const spot = legs ? onTheWay(this.standingAt(player.name), legs, seconds) : undefined;
-      if (spot) {
-        // Whoever is going to dive runs for a spot short of the ball, a little more so all the way.
-        if (dive && player.name === play.by) {
-          const share = Math.min(1, seconds / Math.max(0.01, play.at));
-          spot.x += dive.short.x * share;
-          spot.z += dive.short.z * share;
-        }
-        player.spot = this.onTheGround(spot);
+      if (legs) {
+        // They are drawn toward where the play has them a moment from now, so they gather
+        // speed, slow as they get there, and are there on time.
+        const at = player.glide.to(this.offTheBag(onTheWay(this.standingAt(player.name), legs, seconds + AHEAD)), seconds);
+        // Whoever is going to dive leaves the ground short of the ball.
+        const short = dive && player.name === play.by ? this.shortBy(play, dive, seconds) : { x: 0, z: 0 };
+        player.spot = this.onTheGround({ x: at.x + short.x, z: at.z + short.z });
         this.scene.stand(player.element, player.spot);
-        if (spot.moving && !busy) {
-          // They run the way they are going: sideways across the picture, or with their
-          // back or their front to the camera when it is straight out or straight in.
-          const way = this.wayTo(player.spot, spot.going);
-          if (way === 'left' || way === 'right') player.heading = way;
-          this.does(player, `running ${way}`, (figure) => {
-            figure.facing?.(way);
-            void figure.play('run');
-          });
-        }
+        player.running = player.glide.speed > (player.running ? STOPS_UNDER : RUNS_OVER);
       }
       if (busy) {
         this.does(player, `moment ${nth}`, (figure) => {
-          figure.facing?.(facesAs(player.name));
+          figure.facing?.(this.facesFor(player, now));
           // A dive is toward the ball, and a reach is toward where the throw is from.
           const to = now.move === 'dive' ? dive.to : now.move === 'reach' ? (now.from.x < player.spot.x ? 'left' : 'right') : undefined;
-          void figure.play(now.move, { next: 'idle', ...(to ? { to } : {}) });
+          // Whoever dived gets up again. Whoever is about to throw the ball keeps it at
+          // their chest, where the catch left it, and anybody else stands easy.
+          const next = now.move === 'dive' && standsUp ? 'get-up' : mine[nth + 1]?.move === 'throw' ? undefined : 'idle';
+          void figure.play(now.move, { ...(next ? { next } : {}), ...(to ? { to } : {}) });
         });
-      } else if (!spot?.moving && player.doing) {
-        // Whoever went back for a ball that is over the fence turns to watch it go.
+      } else if (player.running) {
+        // They run the way they are going: sideways across the picture, or with their
+        // back or their front to the camera when it is straight out or straight in.
+        const way = this.wayTo(player.spot, player.glide.heading);
+        this.does(player, `running ${way}`, (figure) => {
+          figure.facing?.(way);
+          void figure.play('run');
+        });
+      } else if (now && mine[nth + 1]?.move === 'throw') {
+        // Still, with the ball, and about to throw it: as they are.
+      } else if (seconds < REACTS || legs?.some((leg) => seconds < (leg.from ?? REACTS))) {
+        // Nobody has moved yet, or this one is waiting to: as they are, down and ready.
+      } else if (player.doing !== `moment ${nth}` || !now || seconds > now.at - MOMENT[now.move] + LASTS[now.move] + SETTLES) {
+        // Whoever went back for a ball that is over the fence watches it go. Anybody else
+        // with nothing to do turns to watch the ball, wherever it is.
         const watching = play.watches === player.name;
-        this.does(player, watching ? 'watching' : 'stopped', (figure) => {
-          figure.facing?.(watching ? 'away' : facesAs(player.name));
-          void figure.play(watching ? 'slump' : 'idle');
+        const way = watching ? 'away' : this.looksTo(player, seconds);
+        this.does(player, `${watching ? 'watching' : 'standing'} ${way}`, (figure) => {
+          figure.facing?.(way);
+          if (watching) void figure.play('slump');
+          else if (player.own) figure.pose?.('idle', { over: TURNS_TO_LOOK_MS });
+          else void figure.play('idle');
         });
       }
     }
+    const ball = this.ballIn(play, seconds);
+    this.ballAt = ball ?? flying;
+    return ball;
+  }
 
+  // Where the ball is once a fielder has it: in a glove, in a hand, or on its way between
+  // two of them. Nothing before that.
+  ballIn(play, seconds) {
     if (!play.by || seconds < play.at) return undefined;
     const thrown = play.throws.find((each) => seconds >= each.leaves && seconds < each.arrives);
     if (thrown) {

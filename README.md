@@ -60,9 +60,10 @@ it on too: see "A game".
   of each. They are three sizes: see "Three parks".
 - **A hit is followed.** The camera leaves the plate for a seat high up behind home and
   turns to keep the ball in the middle of the picture, while the batter runs at the speed
-  they always run. After a ball over the fence it comes back for the batter, all the way
-  round. A small map shows the bases, the runners, the fielders and where the ball went.
-  Once a play has been called, a tap goes on to the next pitch.
+  they always run. Once a fielder has the ball it comes in closer, to show what they do
+  with it. After a ball over the fence it comes back for the batter, all the way round. A
+  small map shows the bases, the runners, the fielders and where the ball went. Once a
+  play has been called, a tap goes on to the next pitch.
 
 ## The fielders play by themselves
 
@@ -107,9 +108,26 @@ are.
   to throw, which is sometimes the difference. An outfielder only dives at the end of a
   long run: a few steps to a fly is a catch. A dive is toward the ball, whichever side of
   them it is on in the picture, and they leave the ground a glove's reach short of it, so
-  it is the glove that gets there.
+  it is the glove that gets there. Then they get up, on to hands and knees first, with
+  their feet where the dive ended.
 - **Everybody runs the way they are going**: sideways across the picture, or with their
   back to the camera when it is straight out and their front when it is straight in.
+- **Nobody starts or stops all at once.** A play is worked out as straight lines at a
+  steady speed. Shown that way a fielder is at full speed the moment they move and stock
+  still the moment they stop, so `site/js/glide.js` has everybody drawn toward where the
+  play will have them a moment from now. They gather speed, slow as they get there, round
+  a base, and are still there when the play says: within a foot as the ball arrives.
+- **A throw goes the way the ball does.** A fielder turns to face whoever they throw to,
+  and whoever takes a throw turns to face it. Everybody with nothing to do turns to watch
+  the ball, once it has been another way from them for a third of a second.
+- **Whoever is about to throw keeps the ball at their chest**, where the catch left it,
+  and doesn't drop their hands in between.
+- **A fielder at a base stands beside it**, on the side the runner doesn't come in from,
+  and inside first. The base is the runner's, and two people on one spot are one muddle in
+  the picture.
+- **The fielders stand easy between pitches**, and get down and ready as the pitcher winds
+  up, no two of them at quite the same moment. After a pitch nobody hit they stand up
+  again, and the catcher throws the ball back to the pitcher.
 - **An infielder laid out stops a ball that was going through.** It is knocked down, not
   picked up, so it is a long while before it could be thrown, and with nobody to be had
   they just hold on to it. A hit to the outfield becomes a single that goes nowhere.
@@ -120,7 +138,11 @@ are.
   base. Either can let a runner off. A fielder can have rates of their own, `low` and
   `wide`, for when players have arms of their own.
 - **A runner slides** when they and the ball get to a base within about half a second of
-  each other, safe or out. Nobody slides into first.
+  each other, safe or out, and gets up afterwards. Nobody slides into first.
+- **A batter finishes the swing, drops the bat and goes.** The bat lies where they stood
+  until somebody stands in again. One who only goes to first runs on through the base,
+  slowing for six feet, and walks back to it if they were safe. One who strikes out lets
+  the bat down and hangs their head.
 - **The count moves as the play does.** An out shows, and sounds, the moment it is made,
   and a run the moment it comes home. A ball into a glove pops.
 - **A call pops up over the base**: OUT! in red wherever somebody is put out, and SAFE! in
@@ -133,9 +155,10 @@ are.
 - **After a ball over the fence**, whoever scores ahead of the batter waits beside the
   plate, clapping, and when the batter gets home they slap hands and cheer.
 - **A throw on a very close play is taken at full stretch**: whoever is at the base steps
-  toward the throw with the glove right out, the figure's `reach`. Both it and the
-  `high-five` are newer moves, so the game looks in `jamma.moves` first, and on an arcade
-  that doesn't have them it is a plain catch and a cheer.
+  toward the throw with the glove right out, the figure's `reach`. It, the `high-five` and
+  `get-up` are newer moves, so the game looks in `jamma.moves` first. On an arcade that
+  doesn't have them it is a plain catch and a cheer, and a fielder throws facing the
+  camera, as its figures can't throw sideways either.
 
 They run 14 feet a second to a runner's 17, take half a second to react and nearly a
 second to get rid of the ball, an outfielder a little longer, and throw 52 feet a second.
@@ -388,6 +411,7 @@ reuses one and a new release reaches everyone the next time they open the game.
 | `site/js/box.js`      | A game's box score: each batter's line, and a side's totals            |
 | `site/js/stats.js`    | A player's stats: the points to place, and what a build does in play   |
 | `site/js/team.js`     | The fielders on the picture as a play happens, and the ball they hold  |
+| `site/js/glide.js`    | How anybody gets from one place to another: gathering speed, and slowing |
 | `site/js/bucket.js`   | What a bucket counts, and the words for each pitch                     |
 | `site/js/kept.js`     | A player's choices, and the rules a grown-up set                       |
 | `site/js/scene.js`    | Everything that is drawn, through any camera: field, players, ball, map |

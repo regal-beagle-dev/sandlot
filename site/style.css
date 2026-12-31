@@ -101,6 +101,8 @@ main[data-mode="pitching"] .zone { z-index: 5500; }
   border-radius: 50%;
   background: rgb(0 0 0 / 0.22);
 }
+/* A bat on the ground is too thin to have a shadow like somebody standing there. */
+.dropped::before { content: none; }
 main:is([data-screen="ready"], [data-screen="practice"]):not([data-mode="pitching"]) .batter { pointer-events: auto; cursor: grab; }
 .batter.held { cursor: grabbing; }
 main[data-screen="loading"] :is(.pitcher, .batter, .fielders) { visibility: hidden; }
