@@ -2,6 +2,8 @@
 // pitcher stands, where the fence runs and how tall it is, and how lively the ball is
 // there, so that a small yard isn't all home runs. `look` is what it is made of, for the
 // picture, and `things` are what stands around it, which scenery.js knows how to draw.
+// `backstop` is what stands behind home, which a pitcher looks in at: how `far` back it is,
+// how `wide`, how `tall` the solid part of it is, and how tall the `wire` over that.
 // `icon` is a small picture of it to choose it by, drawn in a square 24 across.
 //
 // A fence is said as a run of spots, by how many degrees each is to the right of straight
@@ -34,6 +36,7 @@ export const PARKS = [
       beyond: { ridge: '#2f8f4e', far: ['#cfe9cf', '#9fd68a', '#7fca6c'] },
       sign: true,
     },
+    backstop: { far: 30, wide: 56, tall: 4, wire: 16, fill: '#1f5d3a', top: '#ffd166' },
     things: [
       { kind: 'scoreboard', far: 236, at: -21 },
       { kind: 'lights', far: 232, at: -58 },
@@ -63,6 +66,7 @@ export const PARKS = [
       infield: 'paths',
       beyond: { ridge: '#6fb457', ground: '#8fcf6c', far: ['#e4efc8', '#c5dd95', '#a3cf78'] },
     },
+    backstop: { far: 28, wide: 48, tall: 5.5, ...RAILS, boards: 4 },
     things: [
       { kind: 'silo', far: 186, at: 45 },
       { kind: 'tree', far: 205, at: -62, tall: 34 },
@@ -93,6 +97,7 @@ export const PARKS = [
       infield: 'patches',
       beyond: { ridge: '#3d9a56', ground: '#86cc72', far: ['#d9ecd0', '#a9d893', '#86cc72'], road: { from: -8, to: 100, near: 146, far: 172 } },
     },
+    backstop: { far: 26, wide: 44, tall: 6, ...HEDGE },
     things: [
       { kind: 'tree', far: 150, at: 6, tall: 46 },
       { kind: 'tree', far: 196, at: 34, tall: 38 },
