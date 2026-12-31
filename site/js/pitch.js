@@ -46,11 +46,14 @@ export function aimedAt(part, chance = Math.random) {
  * side. A curve from a right-hander goes from one o'clock to seven as the pitcher sees it,
  * which from behind the plate is down and to the right. `often` is how often each is thrown
  * when all of them are.
+ *
+ * They are told apart by one thing each. A changeup is slow, by a long way, and nearly
+ * straight. A curve comes nearly as fast as a fastball, and bends.
  */
 export const PITCHES = {
   fastball: { slower: 1, down: 0, across: 0, often: 5 },
-  changeup: { slower: 1.3, down: 0.45, across: 0, often: 3 },
-  curve: { slower: 1.18, down: 1.5, across: 0.9, often: 2 },
+  changeup: { slower: 1.45, down: 0.45, across: 0, often: 3 },
+  curve: { slower: 1.07, down: 1.9, across: 0.9, often: 2 },
 };
 
 /** The pitches a grown-up's setting allows: the ones it names, and fastballs when it names none. */

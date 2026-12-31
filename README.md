@@ -11,10 +11,12 @@ runner who has to run can be forced out, two can go on one ball, and whoever isn
 takes the bases they can. Three outs and the inning is over, and it says how many runs
 came in.
 
-**Three pitches.** A fastball, a changeup and a curve. A changeup takes about a third
-longer to arrive and drops a little, so a batter timing the fastball is early. A curve sets
-out high and to the pitcher's arm side and breaks down and across late: from one o'clock
-to seven as a right-hander sees it, which from behind the plate is down and to the right.
+**Three pitches.** A fastball, a changeup and a curve, each told apart by one thing. A
+changeup is slow: it takes nearly half as long again to arrive and is all but straight, so
+a batter timing the fastball is early. A curve comes nearly as fast as a fastball and
+bends: it sets out high and to the pitcher's arm side and breaks down and across late,
+from one o'clock to seven as a right-hander sees it, which from behind the plate is down
+and to the right.
 All three still finish in the strike zone, so every pitch is a strike, and the count shows
 balls only because there may be some one day. Until a grown-up lets the others in, an
 inning is all fastballs, and when a batter is fooled the call says which pitch it was.
