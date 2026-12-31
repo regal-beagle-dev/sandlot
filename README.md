@@ -97,7 +97,11 @@ are.
   green where a runner gets in on a tight one. The words in the middle of the picture
   still say what came of the whole play.
 - **After a ball over the fence**, whoever scores ahead of the batter waits beside the
-  plate, clapping, and cheers when the batter gets home.
+  plate, clapping, and when the batter gets home they slap hands and cheer.
+- **A throw on a very close play is taken at full stretch**: whoever is at the base steps
+  toward the throw with the glove right out, the figure's `reach`. Both it and the
+  `high-five` are newer moves, so the game looks in `jamma.moves` first, and on an arcade
+  that doesn't have them it is a plain catch and a cheer.
 
 They run 14 feet a second to a runner's 17, take half a second to react and nearly a
 second to get rid of the ball, an outfielder a little longer, and throw 52 feet a second.

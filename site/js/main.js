@@ -64,7 +64,9 @@ const stances = Array.isArray(jamma?.stances) ? jamma.stances : [];
 
 // A newer arcade gives a player a body that moves. Without one, this game draws its own.
 const figureOf = (who) => jamma?.figure?.(who) ?? standIn();
-const team = new Team(scene, find('.fielders'), figureOf);
+// The moves the arcade's figures know. An older arcade's don't know the newest.
+const knows = Array.isArray(jamma?.moves) ? jamma.moves : [];
+const team = new Team(scene, find('.fielders'), figureOf, knows);
 
 let player;
 let batter;
@@ -155,7 +157,10 @@ function bodyOf(who, used) {
 // What a runner looks like doing each thing a runner does.
 const RUNNER_DOES = {
   clapping: (figure) => void figure.play('clap', { loop: true }),
-  cheering: (figure) => void figure.play('cheer', { loop: true }),
+  // The batter comes in from their left, and gets a hand slapped before the cheering.
+  cheering: (figure) => void (knows.includes('high-five') ? figure.play('high-five', { to: 'left', next: 'cheer' }) : figure.play('cheer', { loop: true })),
+  // Home with somebody waiting there, the batter slaps hands first.
+  welcomed: (figure) => void (knows.includes('high-five') ? figure.play('high-five', { to: 'right', next: 'fist-pump' }) : figure.play('fist-pump', { next: 'idle' })),
   right: (figure) => void figure.play('run'),
   left: (figure) => void figure.play('run'),
   'slide-right': (figure) => void figure.play('slide', { speed: SLIDE_SPEED }),
@@ -528,7 +533,8 @@ function runOn(since) {
     // On a close play the last few steps are a slide.
     const left = ((runner.to - runner.from) * field.bases - ran) / runner.speed;
     const moving = going && runner.slides && left < SLIDES_FOR ? `slide-${heading}` : heading;
-    const doing = going ? moving : isOut ? 'out' : there && runner.to === 4 && mine ? 'home' : 'waiting';
+    const greeted = homer && runners.some((each) => each.from > 0);
+    const doing = going ? moving : isOut ? 'out' : there && runner.to === 4 && mine ? (greeted ? 'welcomed' : 'home') : 'waiting';
     // Whoever has scored is off the field, and so is whoever is out, on the map.
     const scored = there && runner.to === 4;
     if (mine) put(atBat, where, doing);
