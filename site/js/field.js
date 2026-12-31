@@ -20,7 +20,9 @@ const turned = (degrees) => (degrees * Math.PI) / 180;
 export const around = (far, degrees, y = 0) => ({ x: far * Math.sin(turned(degrees)), y, z: far * Math.cos(turned(degrees)) });
 
 // Where the fielders stand on the field the others are sized from, and how far toward the
-// fence the outfielders play: in, the way children do.
+// fence the outfielders play: in, the way children do. The catcher is behind the plate, the
+// same on every field.
+const BEHIND_THE_PLATE_STANDS = { x: 0, z: -3 };
 const INFIELD = { first: [37, 55], second: [22, 84], short: [-22, 84], third: [-37, 55] };
 const OUTFIELD = { left: [-30, 0.72], centre: [0, 0.74], right: [30, 0.72] };
 const SIZED_FROM = 60;
@@ -53,7 +55,7 @@ export function laidOut(park) {
     return { far: ((b.x - a.x) * a.z - (b.z - a.z) * a.x) / cross, tall, run: nth };
   };
   const size = park.bases / SIZED_FROM;
-  const positions = { pitcher: { x: 0, z: park.mound.z } };
+  const positions = { pitcher: { x: 0, z: park.mound.z }, catcher: { ...BEHIND_THE_PLATE_STANDS } };
   for (const [name, [x, z]] of Object.entries(INFIELD)) positions[name] = { x: x * size, z: z * size };
   for (const [name, [degrees, share]] of Object.entries(OUTFIELD)) {
     const { x, z } = around(fenceAt(degrees).far * share, degrees);

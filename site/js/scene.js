@@ -282,11 +282,14 @@ export class Scene {
     return { x: (event.clientX - room.left) / room.width, y: (event.clientY - room.top) / room.height };
   }
 
-  /** Draws the ball where it is, with its shadow on the ground under it, or takes it away. */
-  ball(spot) {
+  /**
+   * Draws the ball where it is, with its shadow on the ground under it, or takes it away.
+   * A ball with nothing under it to fall on, past a fence, has no `shadow`.
+   */
+  ball(spot, shadow = true) {
     const shown = Boolean(spot) && this.view.deep(spot) > NEAR;
     this.ballDot.hidden = !shown;
-    this.shade.hidden = !shown;
+    this.shade.hidden = !shown || !shadow;
     if (!shown) return;
     const put = (element, where, squash) => {
       const { x, y, size } = this.view.seen(where);

@@ -10,7 +10,7 @@
 import { bestWith, called, counted, empty, fresh } from './bucket.js';
 import { BEHIND_THE_PLATE, following, turned } from './camera.js';
 import { OUT_FRONT, inTheBox, swung, usualSpot } from './contact.js';
-import { BACKSTOP, USUAL, ZONE, laidOut, onTheGround } from './field.js';
+import { BACKSTOP, USUAL, ZONE, farFromHome, laidOut, onTheGround, sprayOf } from './field.js';
 import { alone, played } from './fielding.js';
 import { flown } from './flight.js';
 import { afterHalf, lineOf, nth, outcomeOf, score, started, wonAlready } from './game.js';
@@ -60,6 +60,10 @@ const SLIDES_FOR = 0.6;
 const SLIDE_SPEED = 1.25;
 // How much of the field the camera shows round a runner it is following, in feet.
 const ROUND_A_RUNNER = 50;
+// How far round the fence goes, each side of straight out, in degrees, and how much taller
+// than its wall a building that is part of it is drawn, with its roof, in feet.
+const FENCED = 100;
+const ROOFS = { barn: 9, house: 10 };
 
 // A player's pitch is caught as it crosses the zone, so that where the mitt takes it is
 // where it was against the zone's frame. For a batter nobody is there, and a pitch goes on
@@ -1123,19 +1127,34 @@ function hear(since) {
   Object.assign(hit, { pops, outs, runs });
 }
 
+// Where a ball that is past the fence is, as the picture has it: `past` it at all, and
+// `behind` it once the top of the fence, or of the building that is the fence there, is
+// between it and the camera.
+function overTheFence(ball) {
+  const spray = sprayOf(ball);
+  const wall = field.fenceAt(spray);
+  const far = farFromHome(ball);
+  if (Math.abs(spray) > FENCED || far <= wall.far) return { past: false, behind: false };
+  const tall = wall.tall + (ROOFS[field.runs[wall.run]?.wall] ?? 0);
+  const top = scene.seen({ x: (ball.x / far) * wall.far, y: tall, z: (ball.z / far) * wall.far });
+  return { past: true, behind: scene.seen(ball).y > top.y };
+}
+
 // Every frame while a ball that was hit is in play: the ball, the fielders, the batter and
 // the camera, and the call when it has come to something.
 function inPlay(now, seconds) {
   const since = (now - hit.since) / 1000;
   const { flight, play } = hit;
   // Once a fielder has it the ball is theirs. Until then it is where its flight has it.
-  const ball = (play.by ? team.show(play, since) : undefined) ?? flight.at(since);
+  const ball = (play.legs ? team.show(play, since) : undefined) ?? flight.at(since);
   const runner = runOn(since);
   // The camera stays on the ball, and on a ball over the fence goes back for the batter.
   const gone = flight.kind === 'homer' && since >= flight.lasts && runner;
   camera = turned(camera, gone ? following(runner, ROUND_A_RUNNER) : following(ball), seconds);
   scene.look(camera);
-  scene.ball(ball);
+  // A ball that has gone over the fence goes down behind it, and is gone.
+  const over = overTheFence(ball);
+  scene.ball(over.behind ? null : ball, !over.past);
   scene.track(flight, Math.min(since, play.by ? play.at : flight.lasts));
   if (team.out) scene.gloves(team.spots);
   if (play.by && !hit.called) hear(since);
