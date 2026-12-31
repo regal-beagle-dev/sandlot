@@ -124,7 +124,7 @@ are.
   and doesn't drop their hands in between.
 - **A fielder at a base stands beside it**, on the side the runner doesn't come in from,
   and inside first. The base is the runner's, and two people on one spot are one muddle in
-  the picture.
+  the picture. A second fielder who comes to the same base stands behind the first.
 - **The fielders stand easy between pitches**, and get down and ready as the pitcher winds
   up, no two of them at quite the same moment. After a pitch nobody hit they stand up
   again, and the catcher throws the ball back to the pitcher.

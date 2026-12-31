@@ -76,9 +76,10 @@ const DIVE_REACHES = { far: 4, short: 3 };
 const UP_TAKES = 0.26;
 // The catcher is seen from behind, by a camera that is behind home. Everybody else faces it.
 const facesAs = (name) => (name === 'catcher' ? 'away' : 'front');
-// Somebody within this many feet of a base is at it, and stands this far off it.
+// Somebody within this many feet of a base is at it, and stands this far to one side of
+// it, in feet. Anybody else who comes to the same base stands further off and behind.
 const ON_THE_BAG = 0.75;
-const OFF_THE_BAG = 2.2;
+const BESIDE_THE_BAG = [[2.2, 0], [3.6, 2.6]];
 // Somebody is running once they are going this fast, in feet a second, and has stopped
 // once they are down to this.
 const RUNS_OVER = 3.5;
@@ -325,9 +326,13 @@ export class Team {
   // Somebody who is at a base stands beside it. The base is the runner's, and two people
   // on one spot are one muddle in the picture. They stand on the side the runner doesn't
   // come in from: across home from third, and inside first, which a batter runs on past.
-  offTheBag(spot) {
+  // A second fielder at the same base stands behind the first, and `there` keeps count.
+  offTheBag(spot, there) {
     const base = this.laid.around.slice(0, 4).findIndex((each) => Math.hypot(each.x - spot.x, each.z - spot.z) < ON_THE_BAG);
-    return base < 0 ? spot : { ...spot, x: spot.x + (base === 0 ? 1 : -1) * OFF_THE_BAG };
+    if (base < 0) return spot;
+    const [across, back] = BESIDE_THE_BAG[Math.min(there[base], BESIDE_THE_BAG.length - 1)];
+    there[base] += 1;
+    return { ...spot, x: spot.x + (base === 0 ? 1 : -1) * across, z: spot.z + back };
   }
 
   // How far short of where the play has them somebody who dives is, at each moment: a
@@ -377,6 +382,7 @@ export class Team {
     }
     const dive = this.dives.get(play);
     const standsUp = this.knows.includes('get-up');
+    const atEachBase = [0, 0, 0, 0];
     for (const player of this.players.values()) {
       const legs = play.legs[player.name];
       const mine = this.moments.get(play).get(player.name) ?? [];
@@ -386,7 +392,7 @@ export class Team {
       if (legs) {
         // They are drawn toward where the play has them a moment from now, so they gather
         // speed, slow as they get there, and are there on time.
-        const at = player.glide.to(this.offTheBag(onTheWay(this.standingAt(player.name), legs, seconds + AHEAD)), seconds);
+        const at = player.glide.to(this.offTheBag(onTheWay(this.standingAt(player.name), legs, seconds + AHEAD), atEachBase), seconds);
         // Whoever is going to dive leaves the ground short of the ball.
         const short = dive && player.name === play.by ? this.shortBy(play, dive, seconds) : { x: 0, z: 0 };
         player.spot = this.onTheGround({ x: at.x + short.x, z: at.z + short.z });
@@ -413,8 +419,9 @@ export class Team {
         });
       } else if (now && mine[nth + 1]?.move === 'throw') {
         // Still, with the ball, and about to throw it: as they are.
-      } else if (seconds < REACTS || legs?.some((leg) => seconds < (leg.from ?? REACTS))) {
-        // Nobody has moved yet, or this one is waiting to: as they are, down and ready.
+      } else if ((!player.doing || player.doing === 'set') && (seconds < REACTS || legs?.some((leg) => seconds < (leg.from ?? REACTS)))) {
+        // Nobody has moved yet, or this one hasn't and is waiting to: as they are, down
+        // and ready.
       } else if (player.doing !== `moment ${nth}` || !now || seconds > now.at - MOMENT[now.move] + LASTS[now.move] + SETTLES) {
         // Whoever went back for a ball that is over the fence watches it go. Anybody else
         // with nothing to do turns to watch the ball, wherever it is.
