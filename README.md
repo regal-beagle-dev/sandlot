@@ -266,8 +266,10 @@ button on the card.
   infield, the side that was in the field jogs off to its side of it, and the other side
   jogs on. The home side's is by first and the visitors' by third.
 - **Two sides, in their own shirts.** The home side is the player and all of the family,
-  who bat in order, with blue fielders. The visitors are four kids from down the road in
-  orange, who bat when the player pitches and pitch and field when the player bats.
+  who bat in order, with eight of the kids from down the road in blue behind them in the
+  field. The visitors are nine more of those kids in orange, who bat in order when the
+  player pitches, and pitch and field when the player bats. See "The kids from down the
+  road".
 - **In their own clothes, or in jerseys.** The card before a game asks. In their own
   clothes the family wears what they came in, and the fielders and the visitors are in
   plain shirts of their side's color. In jerseys the family puts on the home side's shirt
@@ -292,6 +294,36 @@ button on the card.
   runs for and against, hits, home runs, pitches, strikeouts and walks as `stats`. Sandlot
   asks no questions, so a win earns no points. The games a player has won are kept in
   their save.
+
+## The kids from down the road
+
+There are twenty of them, in `site/js/roster.js`: each has a name, a look, the hand they
+bat and throw with, and ten stats from 1 to 5. They were drawn up on a page of their own,
+where a grown-up changes their stats, and the list here is copied from it.
+
+- **Two sides are picked every time a player starts**, in `site/js/sides.js`: nine for the
+  other team, one of whom can pitch, and eight to play the field behind the family. They
+  are dealt out in turns from the best of them down, with some luck in it, so the sides are
+  about even and not the same two each time. Three of them sit each one out.
+- **Who plays where is worked out from their stats**, in `site/js/positions.js`. The best
+  arm pitches. Then each place is filled in turn by whoever is left that suits it best,
+  the places worth most first: centre and short, which want range and speed, then
+  catcher, second and third, which want the glove, then right, left and first.
+- **They bat in an order**: whoever gets on and runs goes first, the best hitters follow,
+  and the one who hits it furthest of the rest bats fourth.
+- **They wear what they wear**, under their side's plain shirt, or its jersey and cap.
+  A left-hander bats and throws left-handed.
+- **Their stats count when a grown-up has turned stats on.** At the plate it is the same
+  as for a player: contact is room to be early or late, power is how hard the ball is
+  hit, and speed is their legs. One who pitches in a game throws as hard as their velocity
+  and with as much break as they have. In the field speed is how fast they run, velocity
+  how hard they throw, defense how soon they are off after the ball, and fielding how
+  seldom a throw of theirs is a bad one. With stats off they all play the same.
+- With the kids as they are, and the best of them in the places that matter, a batter
+  scores about as much against them as against fielders without stats.
+
+A brother's or a sister's own build doesn't come along yet when they are on the player's
+side: a game can only read the build of the player whose turn it is.
 
 ## Stats
 
@@ -440,6 +472,9 @@ reuses one and a new release reaches everyone the next time they open the game.
 | `site/js/box.js`      | A game's box score: each batter's line, and a side's totals            |
 | `site/js/stats.js`    | A player's stats: the points to place, and what a build does in play   |
 | `site/js/team.js`     | The fielders on the picture as a play happens, and the ball they hold  |
+| `site/js/roster.js`   | The kids from down the road: who they are, how they look and their stats |
+| `site/js/positions.js` | Who plays where and bats when, from their stats                       |
+| `site/js/sides.js`    | Two sides picked from the kids, about as good as each other            |
 | `site/js/glide.js`    | How anybody gets from one place to another: gathering speed, and slowing |
 | `site/js/bucket.js`   | What a bucket counts, and the words for each pitch                     |
 | `site/js/kept.js`     | A player's choices, and the rules a grown-up set                       |

@@ -83,8 +83,8 @@ const SHORT_OF_THE_FENCE = 5;
 // A throw to a base can be in the dirt, which whoever takes it has to dig out, or wide,
 // which pulls them off the base: how often, and how long each costs before the base is
 // touched. A fielder can have rates of their own, `low` and `wide`.
-const LOW = 0.1;
-const WIDE = 0.04;
+export const LOW = 0.1;
+export const WIDE = 0.04;
 const LOW_COSTS = 0.2;
 const WIDE_COSTS = 0.75;
 const PULLED_OFF = 4;

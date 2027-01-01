@@ -170,23 +170,29 @@ main[data-changing] .batter { display: none; }
 
 /* A game's box score, when it is over: the card is in the middle and as big as it needs
    to be. The score inning by inning, then each side's batters, then the pitching. */
-.card.done[data-of="game"] { top: 50%; right: auto; left: 50%; transform: translate(-50%, -50%); width: min(46rem, 94cqw); max-height: 94cqh; }
-.box { display: grid; gap: clamp(0.4rem, 2cqh, 0.8rem); justify-items: center; width: 100%; }
+.card.done[data-of="game"] { top: 50%; right: auto; left: 50%; transform: translate(-50%, -50%); width: min(50rem, 94cqw); max-height: 94cqh; gap: clamp(0.2rem, 1cqh, 0.45rem); padding-block: clamp(0.5rem, 2cqh, 0.9rem); }
+.card.done[data-of="game"] h2 { margin: 0; font-size: 1.35em; }
+.card.done[data-of="game"] .tally { font-size: 0.95em; }
+.card.done[data-of="game"] .record:empty { display: none; }
+.box { display: grid; gap: clamp(0.25rem, 1.2cqh, 0.55rem); justify-items: center; width: 100%; }
 .box table { border-collapse: separate; border-spacing: 0.2rem; }
 .box th, .box td { min-width: 1.7em; padding: 0.1rem 0.4rem; border-radius: 0.35rem; text-align: center; }
 .box thead th { color: var(--soft); font-weight: 700; }
 .box tbody th, .box tfoot th { text-align: left; }
 .box td { background: var(--tile-hover); }
-.line { font-size: 1.15em; }
+.line { font-size: 1.05em; }
 .line tbody th { color: #fff; }
 .line .sum { background: var(--gold); color: #1d2136; }
-.lines { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 1.2rem; }
-.batting { font-size: 0.85em; }
+/* Nine batters a side have to fit on the card with the buttons under them still in sight. */
+.lines { display: flex; flex-wrap: wrap; justify-content: center; align-items: start; gap: 0.4rem 1.2rem; }
+.batting { font-size: 0.78em; }
+.box .batting { border-spacing: 0.12rem; }
+.batting th, .batting td { padding-block: 0.02rem; }
 .batting caption { padding-bottom: 0.15rem; border-radius: 0.35rem; color: #fff; font-weight: 700; }
 .batting.us caption { background: #2a6f97; }
 .batting.them caption { background: #c2410c; }
 .batting tfoot td, .batting tfoot th { border-top: 2px solid var(--line); border-radius: 0; background: transparent; }
-.pitched { color: var(--soft); font-size: 0.85em; }
+.pitched { margin: 0; color: var(--soft); font-size: 0.78em; }
 .pips.outs .made { background: #ff7a59; border-color: #ff7a59; }
 .pips.strikes .made { background: var(--gold); border-color: var(--gold); }
 .count b { font-size: 1.15em; }
