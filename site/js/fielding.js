@@ -70,6 +70,9 @@ const DIVES_PAST_DEEP = 26;
 const DIVES_WITHIN = 0.1;
 const DIVES_AT = 30;
 const GETS_UP = 0.3;
+// Somebody who dived can throw from their knees, but can't run anywhere with the ball
+// until they are back on their feet, which is this long after they have it.
+const ON_THEIR_FEET = 1;
 // Laid right out, an infielder stops a ball on the ground that is this much of a second
 // past where they could run to. It is knocked down, not picked up, so they are longer
 // again before they could throw it, and with nobody to be had they hold on to it.
@@ -280,11 +283,13 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
   covers[2] = one(other, near);
 
   // How the ball gets from whoever has it to a base: carried there, thrown to whoever
-  // covers it, or thrown twice by way of the cutoff. A throw waits for somebody to take it.
+  // covers it, or thrown twice by way of the cutoff. A throw waits for somebody to take it,
+  // and whoever is down on the ground is up before they carry it anywhere.
   const sent = (holder, base) => {
     const bag = AROUND[base];
     const far = apart(holder.where, bag);
-    const carried = { base, takes: holder.name, arrives: holder.since + far / runs(holder.name), throws: [], since: holder.since };
+    const sets = holder.since + (holder.down ?? 0);
+    const carried = { base, takes: holder.name, arrives: sets + far / runs(holder.name), throws: [], since: sets };
     const cover = covers[base];
     if (!cover || cover === holder.name) return carried;
     const there = getsTo(cover, bag);
@@ -340,7 +345,7 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
     return most(ways, (way) => way.outs.length * 100 + way.next).outs;
   };
 
-  const first = { name: got.by, where: got.where, since: got.at, hold: holds };
+  const first = { name: got.by, where: got.where, since: got.at, hold: holds, down: dived ? ON_THEIR_FEET : 0 };
   let holder = first;
   const ways = [];
   let muffed;

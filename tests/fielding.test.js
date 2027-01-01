@@ -527,3 +527,21 @@ test('a fielder on the way somewhere says where they are going, and nothing once
   assert.equal(there.moving, false);
   assert.equal(there.going, undefined);
 });
+
+test('a fielder who dived is back on their feet before they run anywhere with the ball', () => {
+  const chance = chances(9);
+  const carried = [];
+  for (let each = 0; each < 8000; each += 1) {
+    const on = [chance() < 0.6, chance() < 0.3, chance() < 0.2];
+    const made = played(hit(45 + chance() * 63, -8 + chance() * 50, -44 + chance() * 88), { on });
+    if (!made.dived) continue;
+    // Whatever they do after the dive but throw it: take it to a base themselves.
+    for (const leg of (made.legs[made.by] ?? []).slice(1)) {
+      carried.push(leg.from - made.at);
+      // They don't slide across the ground while they are still getting up.
+      assert.ok(leg.from - made.at >= 1 - 1e-9, `${made.by} was off ${leg.from - made.at} of a second after diving`);
+      assert.ok(leg.by > leg.from);
+    }
+  }
+  assert.ok(carried.length > 20, `only ${carried.length} dived and then carried it`);
+});
