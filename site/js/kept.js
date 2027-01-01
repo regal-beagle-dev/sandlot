@@ -29,8 +29,9 @@ export function keepSound(on, kept = globalThis.localStorage) {
  * A player's choices from their save: the hand they bat with, how they stand, where pitches
  * go and which ones come in practice, and which park they play in, with their best bucket,
  * the most runs they have scored in an inning, the most batters they have struck out in
- * one, the games they have won, the stats they have built, as they were kept, and whether
- * they play a game in jerseys.
+ * one, the games they have won, the stats they have built, as they were kept, whether
+ * they play a game in jerseys, and the kids they picked for their side with the lineup
+ * they wrote for it, as those were kept.
  */
 export function choicesFrom(saved, stances = []) {
   const kept = saved && typeof saved === 'object' ? saved : {};
@@ -46,6 +47,8 @@ export function choicesFrom(saved, stances = []) {
     won: Number.isInteger(kept.won) && kept.won > 0 ? kept.won : 0,
     build: kept.build && typeof kept.build === 'object' ? kept.build : undefined,
     jerseys: kept.jerseys === true,
+    team: Array.isArray(kept.team) ? kept.team.filter((id) => typeof id === 'string').slice(0, 8) : undefined,
+    lineup: kept.lineup && typeof kept.lineup === 'object' ? kept.lineup : undefined,
   };
 }
 
@@ -53,8 +56,9 @@ export function choicesFrom(saved, stances = []) {
  * What a grown-up set: how fast the pitches come, how many balls are in a bucket, which
  * pitches are thrown, whether a player can pitch an inning and how hard that is, whether
  * they can play a whole game, whether
- * an inning at bat ends at five runs, and whether players have stats, with how many
- * points each has to place.
+ * an inning at bat ends at five runs, whether players have stats, with how many points
+ * each has to place, and whether they pick their own side for a game, which is by what
+ * each kid is good at and so only with stats on.
  */
 export function rulesFrom(settings) {
   const set = settings && typeof settings === 'object' ? settings : {};
@@ -69,5 +73,6 @@ export function rulesFrom(settings) {
     runRule: set['run-rule'] === 'on',
     stats: set.stats === 'on',
     points: pointsFrom(set['stat-points']),
+    picking: set['picking-sides'] === 'on' && set.stats === 'on',
   };
 }

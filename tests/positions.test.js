@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { POSITIONS, battingOrder, bestAt, canPitch, inTheField } from '../site/js/positions.js';
+import { POSITIONS, battingOrder, bestAt, canPitch, fits, inTheField, suited } from '../site/js/positions.js';
 import { ROSTER, asPlayer, calledBy } from '../site/js/roster.js';
 import { fieldsAs } from '../site/js/stats.js';
 
@@ -96,6 +96,22 @@ test('a kid’s stats are their legs, arm, range and hands in the field, and 3 c
   assert.ok(lonnie.runs < 1 && lonnie.reacts > 0 && lonnie.slips > 1);
   assert.ok(fieldsAs({ velocity: 5 }).throws > fieldsAs({ velocity: 1 }).throws);
   assert.ok(fieldsAs({ fielding: 7 }).slips >= 0.25);
+});
+
+test('somebody suits a place well, nearly, or not at all', () => {
+  const all = (level, more = {}) => ({ ...Object.fromEntries(KEYS.map((key) => [key, level])), ...more });
+  // Short and centre want range and speed, and ask the most.
+  assert.deepEqual(['centre', 'short', 'first', 'left', 'pitcher'].map((place) => fits(place, all(4))), ['good', 'good', 'good', 'good', 'good']);
+  assert.deepEqual(['centre', 'short', 'first', 'left', 'pitcher'].map((place) => fits(place, all(3))), ['fair', 'fair', 'good', 'good', 'good']);
+  assert.deepEqual(['centre', 'short', 'first', 'left', 'pitcher'].map((place) => fits(place, all(1))), ['poor', 'poor', 'poor', 'poor', 'poor']);
+  // First base only wants a glove, and a pitcher only an arm.
+  assert.equal(fits('first', all(1, { fielding: 3 })), 'good');
+  assert.equal(fits('pitcher', all(1, { pitching: 3, control: 3, velocity: 3, break: 2 })), 'good');
+  assert.equal(fits('pitcher', all(5, { pitching: 2, control: 2, velocity: 2, break: 2 })), 'fair');
+  assert.equal(fits('the moon', all(5)), 'poor');
+  assert.equal(suited('centre', all(5)), 5);
+  assert.ok(suited('short', kid('joejoe').stats) > suited('short', kid('lonnie').stats));
+  assert.equal(suited('the moon', all(5)), 0);
 });
 
 test('two sides are picked from the kids: nine with a pitcher among them, and eight, and no kid on both', async () => {

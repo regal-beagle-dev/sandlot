@@ -37,3 +37,63 @@ export function picked(kids, chance = Math.random) {
     });
   return { them: battingOrder(them), us };
 }
+
+// What having no pitcher yet is worth to a side when one is there to be had, in points,
+// and how much luck there is in who the other captain takes.
+const NEEDS_AN_ARM = 6;
+const LUCK_OF_A_PICK = 4;
+
+// Who of some kids is worth most to a side that has these already. A side with nobody
+// who can pitch wants somebody who can more than it wants anybody else.
+function worthMost(left, side, luck) {
+  const needsAnArm = !side.some((each) => canPitch(each.stats));
+  const worth = (kid) => points(kid) + (needsAnArm && canPitch(kid.stats) ? NEEDS_AN_ARM : 0) + luck();
+  return left.reduce((best, kid) => (best.worth >= worth(kid) ? best : { kid, worth: worth(kid) }), { kid: undefined, worth: -1 }).kid;
+}
+
+/** Who the other captain picks next, from who is `left`, for a side that has `theirs` already. */
+export const theirPick = (left, theirs, chance = Math.random) => worthMost(left, theirs, () => chance() * LUCK_OF_A_PICK);
+
+/** Who a coach would pick next for a side that has `mine` already: the same, with no luck in it. */
+export const coachPick = (left, mine) => worthMost(left, mine, () => 0);
+
+/** How many kids the other side picks, and the most a player's side can. */
+export const THEIR_SIDE = THEM;
+export const OUR_SIDE = US;
+
+/**
+ * Two captains about to pick sides from some `kids`, a kid at a time: the player, whose
+ * side wants so many more, and then the other, whose side wants nine. `turn` is whose
+ * pick it is, `us` or `them`, and `done` once both sides are full.
+ */
+export function picking(kids, want = US) {
+  const wanted = Math.max(0, Math.min(US, want, kids.length));
+  return { left: [...kids], us: [], them: [], want: wanted, turn: wanted > 0 ? 'us' : kids.length > 0 ? 'them' : 'done' };
+}
+
+/**
+ * The picking after whoever's turn it is has taken a kid. The captains take turns, and
+ * once one side is full the other takes the rest of theirs.
+ */
+export function taken(draft, kid) {
+  if (draft.turn === 'done' || !draft.left.includes(kid)) return draft;
+  const side = draft.turn;
+  const next = { ...draft, left: draft.left.filter((each) => each !== kid), [side]: [...draft[side], kid] };
+  const full = { us: next.us.length >= next.want, them: next.them.length >= THEM };
+  const other = side === 'us' ? 'them' : 'us';
+  const turn = next.left.length === 0 || (full.us && full.them) ? 'done' : full[other] ? side : other;
+  return { ...next, turn };
+}
+
+/**
+ * The picking finished by two captains with nobody asked: a coach picks for the player's
+ * side, which has `mine` on it already, and the other captain for theirs.
+ */
+export function pickedOut(draft, mine = [], chance = Math.random) {
+  let now = draft;
+  while (now.turn !== 'done') {
+    const kid = now.turn === 'us' ? coachPick(now.left, [...mine, ...now.us]) : theirPick(now.left, now.them, chance);
+    now = taken(now, kid);
+  }
+  return now;
+}

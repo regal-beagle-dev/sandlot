@@ -235,12 +235,15 @@ export class Team {
       .forEach((name, nth) => {
         const who = crew[name];
         const figure = this.figureOf(who);
-        // One of the kids wears what they wear, under their side's shirt.
+        // One of the kids wears what they wear, under their side's shirt. Somebody who
+        // comes with what they `wears` is in that, which can be nothing but their own clothes.
         const made = { ...dressed(nth, shirt), ...(jerseys ? {} : plainShirt(shirt)) };
-        const worn = who ? (jerseys ? uniform(shirt, numberFor(who.nickname)) : plainShirt(shirt)) : made;
+        const sided = jerseys ? uniform(shirt, numberFor(who?.nickname)) : plainShirt(shirt);
+        const worn = who ? (Object.hasOwn(who, 'wears') ? who.wears : sided) : made;
         // The catcher is in the gear, on an arcade that has it.
-        const gear = name === 'catcher' && this.newer ? catchersGear(shirt, worn.top.number) : {};
-        figure.wear?.({ ...worn, ...gear });
+        const gear = name === 'catcher' && this.newer ? catchersGear(shirt, worn?.top?.number) : {};
+        const all = { ...worn, ...gear };
+        figure.wear?.(Object.keys(all).length > 0 ? all : null);
         figure.glove?.(true);
         const wrapped = document.createElement('div');
         wrapped.className = 'fielder';

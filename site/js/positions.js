@@ -24,6 +24,24 @@ const OUT_OF_THE_WAY = 'LF';
 export const onTheMound = (stats) => PITCHES.suits(stats);
 export const canPitch = (stats) => PITCHES.suits(stats) >= PITCHES.needs;
 
+// How far short of good enough somebody can be and still not be out of place.
+const NEARLY = 0.8;
+const wanted = (place) => (place === 'pitcher' ? PITCHES : POSITIONS.find((each) => each.at === place));
+
+/** How good a set of stats is at a place in the field, by what field.js calls it, from 1 to 5. */
+export const suited = (place, stats) => wanted(place)?.suits(stats) ?? 0;
+
+/**
+ * How well a set of stats suits a place in the field: `good`, `fair` for somebody who is
+ * nearly good enough, or `poor`.
+ */
+export function fits(place, stats) {
+  const position = wanted(place);
+  if (!position) return 'poor';
+  const suits = position.suits(stats);
+  return suits >= position.needs ? 'good' : suits >= position.needs - NEARLY ? 'fair' : 'poor';
+}
+
 /** The one or two positions somebody is best at, by their short names: pitcher first, for one who can. */
 export function bestAt(stats) {
   const field = POSITIONS.filter((position) => position.suits(stats) >= position.needs)

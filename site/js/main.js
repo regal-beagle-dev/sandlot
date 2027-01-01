@@ -7,9 +7,12 @@
 // This file is the game as it is played: who is batting, the pitch, the swing, the play and
 // the count. The rules of each are in the files beside it.
 
+import { Bench } from './bench.js';
 import { batted, side, totals } from './box.js';
+import { Builder } from './builder.js';
 import { bestWith, called, counted, empty, fresh } from './bucket.js';
 import { BEHIND_THE_PLATE, following, turned } from './camera.js';
+import { Dugout } from './dugout.js';
 import { OUT_FRONT, inTheBox, swung, usualSpot } from './contact.js';
 import { BACKSTOP, USUAL, ZONE, farFromHome, laidOut, onTheGround, sprayOf } from './field.js';
 import { ADMIRES, FIELDER_RUNS, LOW, REACTS, THROWS, WIDE, alone, played } from './fielding.js';
@@ -19,16 +22,17 @@ import { faced } from './hitter.js';
 import { BALLS_WALK, OUTS, RUN_RULE, STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
 import { LEVELS, MIDDLE, YELLOW, goesTo, greenFor, inTheZone, markerAt, outside, stoppedAt } from './mound.js';
 import { PARKS, parkCalled } from './parks.js';
-import { inTheField } from './positions.js';
-import { ROSTER, asPlayer } from './roster.js';
-import { picked } from './sides.js';
 import { choicesFrom, keepSound, rulesFrom, soundOn } from './kept.js';
+import { PLACES, lineupFrom, statsOf } from './lineup.js';
+import { battingOrder, inTheField } from './positions.js';
+import { ROSTER, asPlayer, calledBy } from './roster.js';
+import { OUR_SIDE, picked, pickedOut, picking } from './sides.js';
 import { PARTS, PITCHES, SPEEDS, USUAL_SPEED, aimedAt, arrivesAt, partPicked, pitchPicked, pitchesPicked, thrown } from './pitch.js';
 import { RUNS, pastFirst, ranTo } from './running.js';
 import { Scene } from './scene.js';
 import { Sounds } from './sounds.js';
 import { standIn } from './standin.js';
-import { PLAIN, STATS, buildFrom, fieldsAs, freshness, left, leftInTheArm, playsAs, stepped } from './stats.js';
+import { BREAKS_MORE, PLAIN, POINTS, STATS, buildFrom, fieldsAs, freshness, left, leftInTheArm, playsAs } from './stats.js';
 import { AHEAD, Glide } from './glide.js';
 import { JOGS, SHIRT, Team, numberFor, plainShirt, uniform } from './team.js';
 import { VERSION } from './version.js';
@@ -140,6 +144,12 @@ const figureOf = (who) => jamma?.figure?.(who) ?? standIn();
 // The moves the arcade's figures know. An older arcade's don't know the newest.
 const knows = Array.isArray(jamma?.moves) ? jamma.moves : [];
 const team = new Team(scene, find('.fielders'), figureOf, knows);
+// The screens that aren't the field: picking sides, the lineup card, and a player's stats.
+const bench = new Bench(find('.bench'), { figureOf, sounds, knows });
+const dugout = new Dugout(find('.dugout'), { figureOf, sounds });
+const builder = new Builder(find('.build'), { figureOf, sounds, knows });
+// The stats a build can't place points in yet. They play as the game does.
+const SOON = STATS.filter((stat) => stat.soon).map((stat) => stat.key);
 
 let player;
 let batter;
@@ -159,6 +169,17 @@ let kids = { them: [], us: [] };
 // Who is at each place in the field just now, by place, and the one of them who pitches.
 let crew = {};
 let theirPitcher;
+// A game with picked sides: the player's nine, who are the player, the rest of the family
+// and the kids they picked, the lineup card written for them, and the kids the other
+// captain took, when they were picked this time and not kept from another day.
+let nine;
+let card;
+let theirs;
+// Whoever pitches for the player's side: what their stats do on the mound, the hand they
+// throw with, and what they are called. It is the player, unless a lineup says otherwise.
+let thrower = { plays: PLAIN, hand: 'right', name: 'You' };
+// Where each side had got to in its order when it last batted, in a game.
+let dueUp = { us: 0, them: 0 };
 // The batting order: the player first, then the rest of the family but whoever is
 // pitching. When the player pitches it is all the others. `up` is whose turn it is, and
 // `turnOver` says it has just ended.
@@ -187,8 +208,6 @@ let again = 'inning';
 // or pitch: nothing, until a grown-up turns stats on.
 let build = buildFrom(undefined);
 let plays = PLAIN;
-// How much further a pitch breaks for each level of break a pitcher has above the usual.
-const BREAKS_MORE = 0.12;
 // A player who pitches: where they are aiming, the pitch they have picked, the meter while
 // it runs with the wind-up beside it, the pitch the batter saw last, and a finger that is
 // moving the aim.
@@ -217,7 +236,11 @@ const pitching = () => mode === 'pitching';
 // A team is in the field for an inning, whoever is pitching, and not for batting practice.
 const fielded = () => mode !== 'practice';
 
+// Shows one of the screens. The ones that draw people of their own are put away when left.
 const show = (screen) => {
+  if (screen !== 'bench') bench.shut();
+  if (screen !== 'lineup') dugout.shut();
+  if (screen !== 'build') builder.shut();
   main.dataset.screen = screen;
 };
 const playing = () => main.dataset.screen === 'practice';
@@ -273,6 +296,8 @@ function bodyOf(who, used) {
   let body = onTheBases.find((each) => each.who === who && !used.has(each));
   if (!body) {
     const figure = figureOf(who.who);
+    // In a game they are in their side's shirt, as they were at the plate.
+    figure.wear?.(outfitOf(who, pitching() ? THEIR_SHIRT : SHIRT));
     const element = document.createElement('div');
     element.className = 'fielder';
     element.append(figure.element);
@@ -375,6 +400,8 @@ const keep = () =>
     won: choices.won,
     build: choices.build,
     jerseys: choices.jerseys,
+    team: choices.team,
+    lineup: choices.lineup,
   });
 
 // Goes to a park: the field is laid out, and the pitcher stands on its mound.
@@ -385,23 +412,36 @@ function goTo(park) {
   main.dataset.park = field.park.id;
 }
 
-function cast(others) {
-  for (const each of [me, arm, ...mates, ...(visitors ?? [])]) each?.figure.stop();
+// Everybody the player came with: the player, and the rest of the family with what this
+// game kept for each of them, which is the stats they built and how they bat.
+function cast(others, kept = []) {
+  for (const each of [me, arm, ...mates, ...(visitors ?? []), ...(nine ?? [])]) each?.figure.stop();
   team.leave();
   clearTheBases();
-  const made = (who) => ({ who, figure: figureOf(who) });
+  [nine, card, theirs] = [undefined, undefined, undefined];
+  const made = (who, saved) => {
+    const own = saved && typeof saved === 'object' ? choicesFrom(saved, stances) : undefined;
+    // A build somebody made is taken as they made it: how many points a grown-up gave
+    // them is theirs, and isn't known here.
+    const stats = statsOf(buildFrom(own?.build, own?.build ? POINTS.max : rules.points), SOON);
+    return { id: who?.id ?? 'me', name: who?.nickname ?? 'You', who, figure: figureOf(who), stats, plays: playsAs(stats), fields: fieldsAs(stats), hand: own?.hand, stance: own?.stance };
+  };
   me = made(player);
   // A brother or a sister pitches, when there is one, and the rest bat after the player.
-  const family = others.map(made);
-  arm = family[Math.floor(Math.random() * family.length)] ?? made(undefined);
-  mates = family.filter((each) => each !== arm);
+  const rest = others.map((who, nth) => made(who, kept[nth]));
+  arm = rest[Math.floor(Math.random() * rest.length)] ?? { ...made(undefined), id: 'arm' };
+  mates = rest.filter((each) => each !== arm);
   pickSides();
   sides();
 }
 
+// The rest of the family, and how many of the kids there is room for beside them on a side of nine.
+const family = () => (arm.who ? [arm, ...mates] : []).slice(0, OUR_SIDE);
+const roomFor = () => OUR_SIDE - family().length;
+
 // One of the kids as somebody in the game: who they are, and what their stats do at the
 // plate, on the mound and in the field.
-const inTheGame = (kid) => ({ who: asPlayer(kid), kid, plays: playsAs(kid.stats), fields: fieldsAs(kid.stats) });
+const inTheGame = (kid) => ({ id: kid.id, name: calledBy(kid), who: asPlayer(kid), kid, stats: kid.stats, plays: playsAs(kid.stats), fields: fieldsAs(kid.stats) });
 
 // Picks the two sides again. Whoever was drawn for the last ones is done with.
 function pickSides() {
@@ -411,9 +451,56 @@ function pickSides() {
   kids = { them: them.map(inTheGame), us: us.map(inTheGame) };
 }
 
-// Puts the kids who are in the field at their places: the other side when the player bats,
-// who have a pitcher of their own in a game, and the player's own side when they pitch.
+// Whether a game is being played with the sides the player picked, and the lineup they wrote.
+const drafted = () => Boolean(game && rules.picking && nine && card);
+const ofTheNine = (id) => nine.find((each) => each.id === id);
+
+// Takes some kids on to the player's side, with the family. Whoever was there before is
+// done with. `others` are the kids the other captain took, when they were picked too.
+function takeSides(mine, others) {
+  for (const each of nine ?? []) if (each.kid) each.figure.stop();
+  nine = [me, ...family(), ...mine.map((kid) => ({ ...inTheGame(kid), figure: figureOf(asPlayer(kid)) }))];
+  theirs = others;
+}
+
+// The kids a player kept for their side, if they still make nine with the family that is
+// here today: as many as there is room for, all of them real, and none of them twice.
+function keptSide() {
+  const ids = choices.team ?? [];
+  const found = ids.map((id) => ROSTER.find((kid) => kid.id === id));
+  return found.length === roomFor() && found.every(Boolean) && new Set(ids).size === ids.length ? found : undefined;
+}
+
+// The other side for a game with picked sides: the kids their captain took, or when the
+// player's side was kept from another day, nine of the rest, picked afresh.
+function theOtherSide() {
+  for (const each of visitors ?? []) each.figure.stop();
+  visitors = undefined;
+  const rest = ROSTER.filter((kid) => !nine.some((each) => each.kid === kid));
+  const them = theirs ?? pickedOut(picking(rest, 0)).them;
+  kids = { them: battingOrder(them).map(inTheGame), us: [] };
+}
+
+// What somebody wears on a side: one of the kids its shirt, or its shirt and cap in
+// jerseys, with a number made from their name. One of the family wears the jersey with
+// the number they picked, and otherwise what they came in.
+function inShirt(each, shirt) {
+  if (each.kid) return choices.jerseys ? uniform(shirt, numberFor(each.name)) : plainShirt(shirt);
+  const own = each.who?.avatar?.body?.number;
+  return choices.jerseys ? uniform(shirt, Number.isInteger(own) ? undefined : numberFor(each.who?.nickname)) : null;
+}
+// Sides only have shirts in a game. Any other time everybody wears what they came in.
+const outfitOf = (each, shirt) => (game ? inShirt(each, shirt) : null);
+
+// Puts whoever is in the field at their places: the other side when the player bats, who
+// have a pitcher of their own in a game, and the player's own side when they pitch, which
+// is the kids behind them, or with picked sides their nine as the lineup card has them.
 function placeTheCrew() {
+  if (drafted() && pitching()) {
+    crew = Object.fromEntries(PLACES.map((place) => [place, ofTheNine(card.places[place])]));
+    theirPitcher = undefined;
+    return;
+  }
   const side = pitching() ? kids.us : kids.them;
   const own = Boolean(game) && !pitching();
   const places = inTheField(side.map((each) => each.kid), { pitcher: !own });
@@ -423,7 +510,7 @@ function placeTheCrew() {
 }
 
 // Where everybody in the field stands, for working a play out, and with stats on how each
-// of the kids runs, throws, reacts and handles the ball. Anybody else is as the game has them.
+// of them runs, throws, reacts and handles the ball. Anybody the game made up is as it has them.
 function fielders() {
   if (!rules.stats) return field.positions;
   return Object.fromEntries(
@@ -436,19 +523,21 @@ function fielders() {
 }
 
 // Works out what the player's build does, from what they kept and the points a grown-up
-// gives them. It is theirs alone: everybody else plays as the game does without stats.
+// gives them.
 function buildUp() {
   build = buildFrom(choices.build, rules.points);
   plays = rules.stats ? playsAs(build) : PLAIN;
-  if (me) me.speed = RUNS * plays.legs;
+  if (!me) return;
+  me.stats = statsOf(build, SOON);
+  Object.assign(me, { plays: playsAs(me.stats), fields: fieldsAs(me.stats), speed: RUNS * plays.legs });
 }
 
-// How much of the usual green the player has on the meter now: their control, less
-// whatever has gone out of their arm.
-const control = () => plays.green * LEVELS[rules.level] * leftInTheArm(pitched.pitches, plays.lasts);
+// How much of the usual green there is on the meter now: the control of whoever pitches
+// for the player's side, less whatever has gone out of their arm.
+const control = () => thrower.plays.green * LEVELS[rules.level] * leftInTheArm(pitched.pitches, thrower.plays.lasts);
 
-// A pitch as the player throws it: one with more break moves more on the way.
-function pitchOf(kind, bite = plays.bite) {
+// A pitch as the player's side throws it: one with more break moves more on the way.
+function pitchOf(kind, bite = thrower.plays.bite) {
   const more = Math.max(0.5, 1 + BREAKS_MORE * bite);
   return { ...PITCHES[kind], down: PITCHES[kind].down * more, across: PITCHES[kind].across * more };
 }
@@ -456,28 +545,25 @@ function pitchOf(kind, bite = plays.bite) {
 // Who throws and who bats, for the way that is being played. A player who pitches an inning
 // throws to the family, with kids from down the road to make three of them. In a game the
 // family is one side, and all of them bat, and the kids from down the road are the other.
+// With picked sides the player's is their nine, in the order their lineup card has them.
 function sides() {
-  const family = arm.who ? [arm, ...mates] : [];
-  // The other side are the kids who were picked for it, each as fast as their legs are
-  // when a grown-up has turned stats on.
+  // The other side are the kids who were picked for it. With stats on, everybody but a
+  // player nobody has built runs as fast as their legs are.
   if (pitching() || game) visitors ??= kids.them.map((each) => ({ ...each, figure: figureOf(each.who) }));
-  for (const each of visitors ?? []) each.speed = rules.stats ? RUNS * each.plays.legs : undefined;
+  const ours = drafted() ? nine : [me, ...family()];
+  for (const each of [...ours, ...(visitors ?? [])]) if (each !== me) each.speed = rules.stats ? RUNS * each.plays.legs : undefined;
   placeTheCrew();
-  // In a game played in jerseys the family is in the home side's shirt and cap, each with
-  // the number they picked, or one made from their name. Any other time they wear what
-  // they came in. The other side is in its own color in a game: jerseys, or plain shirts.
-  for (const { who, figure } of [me, ...family]) {
-    const theirs = who?.avatar?.body?.number;
-    figure.wear?.(game && choices.jerseys ? uniform(SHIRT, Number.isInteger(theirs) ? undefined : numberFor(who?.nickname)) : null);
-  }
-  for (const { who, figure } of visitors ?? []) {
-    figure.wear?.(game ? (choices.jerseys ? uniform(THEIR_SHIRT, numberFor(who.nickname)) : plainShirt(THEIR_SHIRT)) : null);
-  }
+  for (const each of ours) each.figure.wear?.(outfitOf(each, SHIRT));
+  for (const each of visitors ?? []) each.figure.wear?.(outfitOf(each, THEIR_SHIRT));
+  // With picked sides whoever the lineup card has on the mound pitches, with their own arm,
+  // and the player works the meter for them.
+  const ace = drafted() ? ofTheNine(card.places.pitcher) : me;
+  thrower = { plays: ace === me ? plays : rules.stats ? ace.plays : PLAIN, hand: ace === me ? choices.hand : (ace.kid?.throws ?? ace.hand ?? 'right'), name: ace.name };
   if (game) {
-    lineup = pitching() ? visitors : [me, ...family];
-    pitcher = (pitching() ? me : (theirPitcher ?? visitors[0])).figure;
+    lineup = pitching() ? visitors : drafted() ? card.order.map(ofTheNine) : [me, ...family()];
+    pitcher = (pitching() ? ace : (theirPitcher ?? visitors[0])).figure;
   } else {
-    lineup = pitching() ? [...family, ...visitors.slice(0, Math.max(0, 3 - family.length))] : [me, ...mates];
+    lineup = pitching() ? [...family(), ...visitors.slice(0, Math.max(0, 3 - family().length))] : [me, ...mates];
     pitcher = (pitching() ? me : arm).figure;
   }
   find('.pitcher').replaceChildren(pitcher.element);
@@ -486,7 +572,8 @@ function sides() {
   pitcher.glove?.(true);
   void pitcher.play('idle');
   scene.stand(find('.pitcher'), onTheMound());
-  comeUp(0);
+  // In a game a side's order goes on from where it had got to the last time it batted.
+  comeUp(game ? dueUp[pitching() ? 'them' : 'us'] % lineup.length : 0);
 }
 
 // Brings somebody in the batting order up to bat.
@@ -497,10 +584,14 @@ function comeUp(nth) {
   find('.batter').replaceChildren(batter.element);
 }
 
-// How whoever is up bats: the player the way they chose, and each of the others right
-// handed, in a stance of their own.
-const batsAs = () =>
-  lineup[up] === me ? { hand: choices.hand, stance: choices.stance } : { hand: lineup[up].kid?.bats ?? 'right', stance: stances[(up * 3) % stances.length] ?? 'classic' };
+// How whoever is up bats: the player the way they chose, one of the family the way they
+// chose when they last played, and anybody else with the hand they bat with, in a stance
+// of their own.
+function batsAs() {
+  const each = lineup[up];
+  if (each === me) return { hand: choices.hand, stance: choices.stance };
+  return { hand: each.kid?.bats ?? each.hand ?? 'right', stance: each.stance ?? stances[(up * 3) % stances.length] ?? 'classic' };
+}
 
 // Stands the batter in their box, the way they like to stand.
 function stand(where) {
@@ -606,44 +697,6 @@ function fillKinds() {
   );
 }
 
-// The card a player places their points on: every stat with its level as dots, a button to
-// take a point off and one to put one on, and how many there are still to place.
-function fillBuild() {
-  const spare = left(build, rules.points);
-  find('.whose').textContent = player?.nickname ? `${player.nickname}’s stats` : 'Your stats';
-  find('.points').textContent = spare === 0 ? 'Every point is placed' : spare === 1 ? '1 point to place' : `${spare} points to place`;
-  // The ones that do nothing yet are only named, so nobody spends a point on them.
-  find('.soon').textContent = `Soon: ${STATS.filter((stat) => stat.soon).map((stat) => stat.name.toLowerCase()).join(', ')}`;
-  find('.stats').replaceChildren(
-    ...STATS.filter((stat) => !stat.soon).map((stat) => {
-      const row = document.createElement('div');
-      row.className = 'stat';
-      row.innerHTML = `<span><b>${stat.name}</b><small>${stat.says}</small></span>`;
-      const level = build[stat.key];
-      const button = (by, sign, word) => {
-        const made = document.createElement('button');
-        made.type = 'button';
-        made.textContent = sign;
-        made.setAttribute('aria-label', `${word} ${stat.name.toLowerCase()}`);
-        made.disabled = stepped(build, stat.key, by, rules.points) === build;
-        made.addEventListener('click', () => {
-          build = stepped(build, stat.key, by, rules.points);
-          sounds.play('tap');
-          fillBuild();
-        });
-        return made;
-      };
-      const dots = document.createElement('span');
-      dots.className = 'level';
-      dots.setAttribute('role', 'img');
-      dots.setAttribute('aria-label', `${level} of 5`);
-      dots.innerHTML = Array.from({ length: 5 }, (_, nth) => `<i${nth < level ? ' class="has"' : ''}></i>`).join('');
-      row.append(button(-1, '−', 'Less'), dots, button(1, '+', 'More'));
-      return row;
-    }),
-  );
-}
-
 // What a player who pitches can throw: a button for each pitch a grown-up allows, when
 // that is more than fastballs.
 function fillThrows() {
@@ -732,11 +785,13 @@ async function enter(who, players = []) {
   sounds.play('tap');
   player = who ?? undefined;
   if (player) await jamma.pick(player.id);
-  const [saved, settings] = await Promise.all([jamma?.load(), jamma?.settings?.()]);
+  const others = players.filter((each) => each.id !== player?.id);
+  // What this game kept for the rest of the family comes along, from an arcade that can say.
+  const [saved, settings, ...kept] = await Promise.all([jamma?.load(), jamma?.settings?.(), ...others.map((each) => jamma?.loadFor?.(each) ?? null)]);
   choices = choicesFrom(saved, stances);
   rules = rulesFrom(settings);
   goTo(choices.park);
-  cast(players.filter((each) => each.id !== player?.id));
+  cast(others, kept);
   buildUp();
   getReady();
 }
@@ -757,6 +812,72 @@ function getReady() {
   show('ready');
 }
 
+// "Play a game", once a grown-up has turned on picking sides: the player picks their side,
+// unless they have one from before, and then writes its lineup card.
+async function toAGame() {
+  const settings = await jamma?.settings?.();
+  if (settings) rules = rulesFrom(settings);
+  if (!rules.games || !rules.picking) return void playBall('game');
+  buildUp();
+  sounds.play('tap');
+  const kept = nine ? undefined : keptSide();
+  if (kept) takeSides(kept);
+  // A family of nine has nobody to pick, and goes straight to its card.
+  if (!nine && roomFor() === 0) takeSides([]);
+  if (nine) toTheCard();
+  else pickASide();
+}
+
+const backToReady = () => {
+  sounds.play('tap');
+  show('ready');
+};
+
+// Two captains pick sides from the kids, the player first. Then it is the lineup card.
+function pickASide() {
+  show('bench');
+  bench.open({
+    mine: [me, ...family()],
+    kids: ROSTER.map(inTheGame),
+    dress: (each, whose) => inShirt(each, whose === 'us' ? SHIRT : THEIR_SHIRT),
+    done: ({ us, them }) => {
+      takeSides(us.map((each) => each.kid), them.map((each) => each.kid));
+      choices.team = us.map((each) => each.id);
+      choices.lineup = undefined;
+      keep();
+      sounds.play('tap');
+      toTheCard();
+    },
+    back: backToReady,
+  });
+}
+
+// The lineup card for the player's nine: the one they kept, if it still fits the side, or
+// the one a coach would write. What they leave it as is kept.
+function toTheCard() {
+  card = lineupFrom(choices.lineup, nine);
+  const leave = (then) => () => {
+    choices.lineup = card;
+    keep();
+    then();
+  };
+  show('lineup');
+  dugout.open({
+    side: nine,
+    lineup: card,
+    dress: (each) => inShirt(each, SHIRT),
+    changed: (lineup) => {
+      card = lineup;
+    },
+    play: leave(() => void playBall('game')),
+    again: leave(() => {
+      sounds.play('tap');
+      pickASide();
+    }),
+    back: leave(backToReady),
+  });
+}
+
 async function playBall(as) {
   // What a grown-up has set is asked for each time, so a change is there for the next go.
   const settings = await jamma?.settings?.();
@@ -769,7 +890,9 @@ async function playBall(as) {
   pitched = { pitches: 0, struckOut: 0, walked: 0 };
   longest = 0;
   box = { them: side(), us: side() };
-  pickSides();
+  dueUp = { us: 0, them: 0 };
+  if (drafted()) theOtherSide();
+  else pickSides();
   run = jamma?.start({ version: VERSION });
   sounds.play('tap');
   // A game starts with the visitors at bat, so the player pitches first.
@@ -792,7 +915,10 @@ function half(as, comingOut = false) {
   stand();
   // Whoever isn't batting is in the field, in their own side's shirts.
   if (fielded()) {
-    const places = Object.fromEntries(Object.entries(crew).map(([place, each]) => [place, { ...each.who, throws: each.kid.throws }]));
+    // One of the family in the field wears what they wear at the plate, and throws with their own hand.
+    const places = Object.fromEntries(
+      Object.entries(crew).map(([place, each]) => [place, { ...each.who, throws: each.kid?.throws ?? (each === me ? choices.hand : each.hand), ...(each.kid ? {} : { wears: outfitOf(each, SHIRT) }) }]),
+    );
     team.takeTheField(pitcher, find('.pitcher'), field, game && !pitching() ? THEIR_SHIRT : SHIRT, !game || choices.jerseys, places);
   }
   else team.leave();
@@ -899,7 +1025,7 @@ function showMeter() {
   if (!meter) bar.firstElementChild.style.left = '0%';
   // How much is left in the pitcher's arm, and how many they have thrown.
   const arm = find('.arm');
-  const left = freshness(pitched.pitches, plays.lasts);
+  const left = freshness(pitched.pitches, thrower.plays.lasts);
   arm.style.setProperty('--left', String(left));
   arm.dataset.is = left > 0.6 ? 'fresh' : left > 0.25 ? 'tiring' : 'tired';
   arm.setAttribute('aria-label', `Arm: ${arm.dataset.is}, after ${pitched.pitches} pitches`);
@@ -922,7 +1048,7 @@ function windUp() {
   sounds.play('tap');
   pitcher.hold('ball');
   team.getSet(SET_AFTER_MS.mine);
-  wound = pitcher.play('wind-up', { windup: 'classic', slot: 'three-quarter', hand: choices.hand });
+  wound = pitcher.play('wind-up', { windup: 'classic', slot: 'three-quarter', hand: thrower.hand });
 }
 
 // Stops the marker where it is, which says how good a pitch it will be. One that was never
@@ -946,11 +1072,11 @@ async function deliver({ mine, made }) {
   pitched.pitches += 1;
   const kind = throwing;
   const to = goesTo(aim, kind, made);
-  const takes = SPEEDS[USUAL_SPEED] * PITCHES[kind].slower * plays.quick;
-  pitch = { from, to, takes, kind, since: performance.now(), at: thrown(from, to, takes, pitchOf(kind), choices.hand), over: false, ball: outside(to) > 0 };
+  const takes = SPEEDS[USUAL_SPEED] * PITCHES[kind].slower * thrower.plays.quick;
+  pitch = { from, to, takes, kind, since: performance.now(), at: thrown(from, to, takes, pitchOf(kind), thrower.hand), over: false, ball: outside(to) > 0 };
   // The catcher's mitt goes to where the pitch is going, and the ring stays where it was aimed.
   scene.aim(aim, to);
-  swingAt(pitch, faced({ to, kind, strikes: inning.strikes, last: lastSeen, fat: made === 'red', heat: plays.heat, bite: plays.bite }));
+  swingAt(pitch, faced({ to, kind, strikes: inning.strikes, last: lastSeen, fat: made === 'red', heat: thrower.plays.heat, bite: thrower.plays.bite }));
   lastSeen = kind;
 }
 
@@ -965,8 +1091,8 @@ function swingAt(thrownThen, plan) {
   }, Math.max(0, crosses + plan.early - CONTACT_MS));
 }
 
-// What one of the kids brings to the plate, with stats on: how much room they have to be
-// early or late, and how hard they hit it. Anybody else hits as the game has them.
+// What whoever is up brings to the plate, with stats on: how much room they have to be
+// early or late, and how hard they hit it. Anybody the game made up hits as it has them.
 const atThePlate = () => (rules.stats && lineup[up].plays ? { eye: lineup[up].plays.room, pop: lineup[up].plays.pop } : {});
 
 // The computer's swing, as the ball gets to the bat. Answers whether it was hit.
@@ -1019,9 +1145,8 @@ function meet(thrownThen) {
   const line = spot.z + OUT_FRONT;
   const crosses = arrivesAt(from, to, takes, line);
   const ball = pitch.at(crosses);
-  // The player's own stats are theirs. Whoever else they swing for hits as anybody does.
-  const mine = lineup[up] === me ? { eye: plays.room, pop: plays.pop } : {};
-  const result = swung({ early: swungAt + CONTACT_MS - (since + crosses), ball, batter: spot, hand: batsAs().hand, takes, ...mine });
+  // The player swings for whoever is up, and the bat is that batter's own.
+  const result = swung({ early: swungAt + CONTACT_MS - (since + crosses), ball, batter: spot, hand: batsAs().hand, takes, ...atThePlate() });
   if (result.kind === 'missed') {
     pitch.missed = result;
     sounds.play('whiff');
@@ -1307,6 +1432,8 @@ async function goOn(pause) {
 function changeSides() {
   const batting = pitching() ? box.them : box.us;
   batting.left += inning.on.filter(Boolean).length;
+  // Whoever is next in the order leads off the next time this side bats.
+  dueUp[pitching() ? 'them' : 'us'] = (up + 1) % lineup.length;
   if (!pitching()) longest = Math.max(longest, inning.longest);
   const ended = inning.outs >= OUTS ? 'Three outs' : pitching() || !wonAlready(game, inning.runs) ? 'Five runs' : 'That wins it!';
   game = afterHalf(game, inning.runs);
@@ -1399,9 +1526,11 @@ function endGame(ended) {
       <tbody><tr class="them"><th>Visitors</th>${cells(line.them)}${sum(them, theirs, box.them.errors)}</tr>
       <tr class="us"><th>Home</th>${cells(line.us)}${sum(us, ours, box.us.errors)}</tr></tbody></table>
     <div class="lines">${battingTable('Home', box.us, 'us')}${battingTable('Visitors', box.them, 'them')}</div>
-    <p class="pitched">${plain(player?.nickname ?? 'You')} pitched ${innings === 1 ? '1 inning' : `${innings} innings`}: ${pitches} pitches, ${struckOut} struck out, ${walked} walked, ${theirs.hits === 1 ? '1 hit' : `${theirs.hits} hits`}, ${them === 1 ? '1 run' : `${them} runs`}. Left on base: Home ${box.us.left}, Visitors ${box.them.left}.</p>`;
+    <p class="pitched">${plain(thrower.name)} pitched ${innings === 1 ? '1 inning' : `${innings} innings`}: ${pitches} pitches, ${struckOut} struck out, ${walked} walked, ${theirs.hits === 1 ? '1 hit' : `${theirs.hits} hits`}, ${them === 1 ? '1 run' : `${them} runs`}. Left on base: Home ${box.us.left}, Visitors ${box.them.left}.</p>`;
   find('.box').hidden = false;
   find('.done').dataset.of = 'game';
+  // After a game with picked sides the lineup card is a tap away.
+  find('.to-card').hidden = !drafted();
   find('.ended').textContent = outcome === 'won' ? `You win, ${us} to ${them}!` : outcome === 'lost' ? `The visitors win, ${them} to ${us}` : `A tie game, ${us} all`;
   find('.tally').textContent = ended;
   find('.record').textContent = outcome === 'won' ? (choices.won === 1 ? 'Your first win!' : `${choices.won} games won`) : '';
@@ -1415,6 +1544,7 @@ function endGame(ended) {
 function finish() {
   if (game) return void changeSides();
   find('.box').hidden = true;
+  find('.to-card').hidden = true;
   delete find('.done').dataset.of;
   const lines = [];
   let record = '';
@@ -1703,21 +1833,28 @@ find('.play-ball').addEventListener('click', () => playBall('practice'));
 find('.play-inning').addEventListener('click', () => playBall('inning'));
 find('.pitch-inning').addEventListener('click', () => playBall('pitching'));
 find('.again').addEventListener('click', () => playBall(again));
-find('.play-game').addEventListener('click', () => playBall('game'));
+find('.play-game').addEventListener('click', toAGame);
+find('.to-card').addEventListener('click', toAGame);
 find('.own-clothes').addEventListener('click', () => change({ jerseys: false }));
 find('.in-jerseys').addEventListener('click', () => change({ jerseys: true }));
 find('.to-build').addEventListener('click', () => {
   sounds.play('tap');
-  fillBuild();
   show('build');
-});
-find('.built').addEventListener('click', () => {
-  choices.build = build;
-  buildUp();
-  sounds.play('tap');
-  keep();
-  fillReady();
-  show('ready');
+  builder.open({
+    who: player,
+    build,
+    points: rules.points,
+    hand: choices.hand,
+    stance: choices.stance,
+    done: (placed) => {
+      choices.build = placed;
+      buildUp();
+      sounds.play('tap');
+      keep();
+      fillReady();
+      show('ready');
+    },
+  });
 });
 find('.change').addEventListener('click', getReady);
 

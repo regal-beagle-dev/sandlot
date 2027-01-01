@@ -26,6 +26,12 @@
     { "key": "games", "name": "Players can play a whole game", "choices": ["off", "on"], "default": "off" },
     { "key": "run-rule", "name": "An inning at bat ends at five runs", "choices": ["off", "on"], "default": "off" },
     { "key": "stats", "name": "Players have stats", "choices": ["off", "on"], "default": "off" },
-    { "key": "stat-points", "name": "Stat points a player has to place", "min": 5, "max": 30, "default": 15 }
+    { "key": "stat-points", "name": "Stat points a player has to place", "min": 5, "max": 30, "default": 15 },
+    {
+      "key": "picking-sides",
+      "name": "Players pick their side for a game and write its lineup (with stats on)",
+      "choices": ["off", "on"],
+      "default": "off"
+    }
   ]
 }

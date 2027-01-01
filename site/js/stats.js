@@ -29,6 +29,22 @@ export const STATS = [
   { key: 'fielding', name: 'Fielding', says: 'For when you play the field', soon: true },
   { key: 'defense', name: 'Defense', says: 'For when you play the field', soon: true },
 ];
+/**
+ * What somebody is like to look at, in five bars: each is one stat, or a few taken
+ * together, with what each of those is called for short.
+ */
+export const SKILLS = [
+  { key: 'contact', name: 'Contact', of: ['contact'] },
+  { key: 'power', name: 'Power', of: ['power'] },
+  { key: 'speed', name: 'Speed', of: ['speed'] },
+  { key: 'glove', name: 'Fielding', of: ['fielding', 'defense'], called: ['glove', 'range'] },
+  { key: 'mound', name: 'Pitching', of: ['pitching', 'control', 'velocity', 'break'], called: ['stamina', 'control', 'velocity', 'break'] },
+];
+
+/** How good a set of stats is at each of the five, from 1 to 5: the stats of each, evened out. */
+export const skillsOf = (stats) =>
+  Object.fromEntries(SKILLS.map((skill) => [skill.key, skill.of.reduce((sum, key) => sum + (stats[key] ?? USUAL), 0) / skill.of.length]));
+
 const PLACED = STATS.filter((stat) => !stat.soon).map((stat) => stat.key);
 
 const whole = (value, low, high) => (Number.isInteger(value) ? Math.min(high, Math.max(low, value)) : undefined);
@@ -68,6 +84,19 @@ export function buildFrom(kept, points = USUAL_POINTS) {
   return build;
 }
 
+/**
+ * A build with one stat put at a level, or as near to it as the points there are allow:
+ * up as far as they go, and down freely.
+ */
+export function placedAt(build, key, level, points = USUAL_POINTS) {
+  if (!PLACED.includes(key) || !Number.isInteger(level)) return build;
+  const reach = Math.min(MOST, Math.max(LEAST, level), build[key] + left(build, points));
+  return reach === build[key] ? build : { ...build, [key]: reach };
+}
+
+/** A build with nothing placed: every stat at the least, and every point still to place. */
+export const bare = () => Object.fromEntries(STATS.map((stat) => [stat.key, LEAST]));
+
 /** How many points a player with a build still has to place. */
 export const left = (build, points = USUAL_POINTS) => Math.max(0, points - placed(build));
 
@@ -78,6 +107,9 @@ export function stepped(build, key, by, points = USUAL_POINTS) {
   if (next < LEAST || next > MOST || (by > 0 && left(build, points) < 1)) return build;
   return { ...build, [key]: next };
 }
+
+/** How much further a pitch breaks for each level of break a pitcher has above the usual. */
+export const BREAKS_MORE = 0.12;
 
 // What a level above or below the usual is worth, for each thing a stat does.
 const A_LEVEL = { room: 0.08, pop: 0.05, legs: 0.06, green: 0.15, quick: 0.06, bite: 1, heat: 1 };
@@ -116,6 +148,32 @@ export function playsAs(build) {
     bite,
     lasts: Math.max(TIRES.fewest, TIRES.every + TIRES.more * pitching),
   };
+}
+
+// A share of the usual as so much more or less than it, or nothing when it is the usual.
+function more(share) {
+  const percent = Math.round((share - 1) * 100);
+  return percent === 0 ? undefined : `${percent > 0 ? '+' : '−'}${Math.abs(percent)}%`;
+}
+
+/**
+ * What one stat at a level does by itself, in a few words, against the game as it plays
+ * without stats: for whoever is placing points. `better` says which way it is from the usual.
+ */
+export function does(key, level) {
+  const plays = playsAs({ [key]: level });
+  const better = Math.sign(level - USUAL);
+  const said = {
+    contact: [more(plays.room), 'room to swing early or late'],
+    power: [more(plays.pop), 'off the bat'],
+    speed: [more(plays.legs), 'running speed'],
+    control: [more(plays.green), 'green on the meter'],
+    velocity: [more(1 / plays.quick), 'pitch speed'],
+    break: [more(1 + BREAKS_MORE * plays.bite), 'break on a pitch'],
+  }[key];
+  if (key === 'pitching') return { says: `Tires every ${plays.lasts} pitches`, better };
+  if (!said) return { says: '', better: 0 };
+  return { says: said[0] ? `${said[0]} ${said[1]}` : 'As the game plays', better };
 }
 
 // What a level above or below the usual is worth to somebody in the field: how fast they
