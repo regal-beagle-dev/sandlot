@@ -51,6 +51,24 @@ test('a coach takes the best kid left, and an arm first for a side with nobody t
   assert.equal(coachPick([], []), undefined);
 });
 
+test('both captains leave the player’s own family for the player to pick', () => {
+  // A brother and a sister, as good as anybody, stand on the lot with the kids.
+  const family = [kid('joejoe'), kid('tito')].map((each, nth) => ({ id: `ply_${nth}`, stats: each.stats, ours: true }));
+  const lot = [...family, ...ROSTER];
+  for (let seed = 1; seed <= 20; seed += 1) assert.ok(!family.includes(theirPick(lot, [], chances(seed))));
+  assert.ok(!family.includes(coachPick(lot, [])));
+  // Picked out with nobody asked, neither side has them, and both are still whole.
+  const done = pickedOut(picking(lot, 8), [], chances(4));
+  assert.deepEqual([done.us.length, done.them.length], [8, 9]);
+  assert.ok(![...done.us, ...done.them].some((each) => each.ours));
+  assert.deepEqual(done.left.filter((each) => each.ours), family);
+  // The player takes one of them by picking them, like anybody else.
+  const mine = taken(picking(lot, 8), family[0]);
+  assert.deepEqual([mine.us, mine.turn], [[family[0]], 'them']);
+  // With nobody left but the family, there is nobody for a coach to pick.
+  assert.equal(coachPick(family, []), undefined);
+});
+
 test('the other captain picks about as well, with some luck in it', () => {
   const firsts = new Set();
   for (let seed = 1; seed <= 40; seed += 1) {

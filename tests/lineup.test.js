@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PLACES, SHORT, asCoached, batting, coachSays, coached, lineupFrom, moved, placeOf, spotOf, statsOf, whole } from '../site/js/lineup.js';
+import { PLACES, SHORT, asCoached, batting, coachSays, coached, lineupFrom, moved, placeOf, slotted, spotOf, statsOf, whole } from '../site/js/lineup.js';
 import { fits } from '../site/js/positions.js';
 import { ROSTER, calledBy } from '../site/js/roster.js';
 
@@ -53,6 +53,27 @@ test('two batters change over in the order, and nobody else moves', () => {
   assert.equal(whole(after, SIDE), true);
   assert.equal(batting(before, 'joejoe', 'joejoe'), before);
   assert.equal(batting(before, 'joejoe', 'nobody'), before);
+});
+
+test('somebody dragged to a row bats there, and everybody between moves one the other way', () => {
+  const before = coached(SIDE);
+  const [first, last] = [before.order[0], before.order[8]];
+  // The last batter to the top: everybody else is one lower.
+  const up = slotted(before, last, 0);
+  assert.deepEqual(up.order, [last, ...before.order.slice(0, 8)]);
+  // The first to sixth: the five who were between are one higher, and the rest stay.
+  const down = slotted(before, first, 5);
+  assert.deepEqual(down.order, [...before.order.slice(1, 6), first, ...before.order.slice(6)]);
+  for (const lineup of [up, down]) {
+    assert.equal(whole(lineup, SIDE), true);
+    assert.deepEqual(lineup.places, before.places);
+  }
+  // Past either end is the end, and nothing changes for where they are already or for nobody.
+  assert.deepEqual(slotted(before, first, 40).order.at(-1), first);
+  assert.deepEqual(slotted(before, last, -3).order[0], last);
+  assert.equal(slotted(before, first, 0), before);
+  assert.equal(slotted(before, 'nobody', 2), before);
+  assert.equal(slotted(before, first, 2.5), before);
 });
 
 test('somebody moved to a place changes over with whoever was there', () => {

@@ -582,10 +582,12 @@ main[data-screen="lineup"] .dugout { display: grid; }
 .bench[data-turn="done"] .whose-pick { background: var(--gold); color: #1d2136; animation: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .news { min-height: 1.35em; padding: 0 0.7em; border-radius: 999px; background: rgb(29 33 54 / 0.62); color: #fff; font-size: clamp(0.75rem, 3.2cqh, 1rem); }
 .news:empty { visibility: hidden; }
-/* The kids who are there to be picked, seven to a row in three rows, each as tall as a
-   row lets them be. Whoever has gone leaves their shadow on the ground, so nobody else moves. */
-.pool { --row: max(4.4rem, calc((100cqh - 7cqh - 7.6rem) / 3)); display: grid; grid-template-columns: repeat(7, minmax(0, calc(var(--row) * 0.72))); grid-auto-rows: var(--row); justify-content: center; align-content: center; column-gap: 0.3cqw; width: 100%; }
+/* Everybody who is there to be picked, in three rows, each as tall as a row lets them be. Whoever has gone leaves their shadow on the ground, so nobody else moves. */
+.pool { --row: max(4.4rem, calc((100cqh - 7cqh - 7.6rem) / 3)); display: grid; grid-template-columns: repeat(var(--across, 7), minmax(0, calc(var(--row) * 0.72))); grid-auto-rows: var(--row); justify-content: center; align-content: center; column-gap: 0.3cqw; width: 100%; }
 .pool .kid { --tall: calc(var(--row) - 0.9em); cursor: pointer; }
+/* With more than seven to a row there is less room under each, so each says less. */
+.pool[data-crowd="big"] .kid .tag { padding: 0 0.3em; font-size: 0.9em; }
+.pool[data-crowd="big"] .stars .icon:nth-child(n + 3) { display: none; }
 .pool[inert] .kid { opacity: 0.85; }
 .cell { position: relative; min-width: 0; }
 .cell:empty::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 14%; height: 7%; border-radius: 50%; background: rgb(29 33 54 / 0.16); }
@@ -622,16 +624,17 @@ main[data-screen="lineup"] .dugout { display: grid; }
 .meet-close { position: absolute; right: -0.7rem; top: -0.7rem; z-index: 1; width: 2.5rem; height: 2.5rem; padding: 0; border-radius: 50%; font-size: 1.5em; line-height: 1; }
 
 /* The lineup card: the card on the left, in the order they bat, and the field on the
-   right, with everybody at their place, under what the coach has to say. */
-.dugout { grid-template-columns: minmax(0, 52fr) minmax(0, 48fr); gap: 1.3cqw; padding: 2.2cqh 1.4cqw; background: repeating-linear-gradient(90deg, #2f6b4c 0 4.8cqw, #2a6246 4.8cqw 5cqw); }
-.paper { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.6cqh; min-height: 0; margin-top: 1.2cqh; padding: 0.7rem 0.7rem 0.6rem; border: 3px solid #1d2136; border-radius: 0.9rem; background: #fffdf2; color: #1d2136; box-shadow: 0 0.35rem 0 rgb(0 0 0 / 0.3); animation: dealt 0.3s cubic-bezier(0.3, 1.3, 0.5, 1); }
+   right, with everybody standing at their place. What the coach has to say is in one
+   corner of the field and whoever is picked out in the other. */
+.dugout { grid-template-columns: minmax(0, 37fr) minmax(0, 63fr); gap: 1.2cqw; padding: 2.2cqh 1.4cqw; background: repeating-linear-gradient(90deg, #2f6b4c 0 4.8cqw, #2a6246 4.8cqw 5cqw); }
+.paper { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.6cqh; min-height: 0; margin-top: 1.2cqh; padding: 0.7rem 0.6rem 0.6rem; border: 3px solid #1d2136; border-radius: 0.9rem; background: #fffdf2; color: #1d2136; box-shadow: 0 0.35rem 0 rgb(0 0 0 / 0.3); animation: dealt 0.3s cubic-bezier(0.3, 1.3, 0.5, 1); }
 /* The card is on a clipboard: its clip holds the top of it. */
 .paper::before { content: ""; position: absolute; left: 50%; top: -1.9cqh; width: 5.2rem; height: 1.15rem; margin-left: -2.6rem; border: 3px solid #1d2136; border-radius: 0.45rem 0.45rem 0.25rem 0.25rem; background: linear-gradient(#cfd6e6, #8b95b0); box-shadow: 0 0.15rem 0 rgb(0 0 0 / 0.25); }
 .paper h2 { display: flex; justify-content: space-between; align-items: center; padding-bottom: 0.2rem; border-bottom: 3px double #1d2136; font-size: clamp(1rem, 4.4cqh, 1.4rem); }
 .legend { display: inline-flex; gap: 0.12em; font-size: 0.72em; }
 .order { display: grid; grid-template-rows: repeat(9, minmax(0, 1fr)); gap: 0.3cqh; min-height: 0; margin: 0; padding: 0; list-style: none; }
 .order li { min-height: 0; }
-.slot { --face: min(7cqh, 2.9rem); display: grid; grid-template-columns: 1.3em var(--face) minmax(0, 1fr) auto auto; align-items: center; gap: clamp(0.35rem, 1cqw, 0.8rem); width: 100%; height: 100%; padding: 0 0.5rem; border: 2.5px solid transparent; border-bottom-color: #e2dcc3; border-radius: 0.6rem; background: transparent; color: #1d2136; font-size: clamp(0.8rem, 3.5cqh, 1.1rem); text-align: left; }
+.slot { --face: min(7cqh, 2.9rem); display: grid; grid-template-columns: 1.1em var(--face) minmax(0, 1fr) auto auto; align-items: center; gap: clamp(0.3rem, 0.8cqw, 0.7rem); width: 100%; height: 100%; padding: 0 0.4rem; border: 2.5px solid transparent; border-bottom-color: #e2dcc3; border-radius: 0.6rem; background: transparent; color: #1d2136; font-size: clamp(0.8rem, 3.5cqh, 1.1rem); text-align: left; touch-action: none; cursor: grab; }
 .slot:hover { background: #f3eed8; }
 .slot[aria-pressed="true"], .slot[aria-pressed="true"]:hover { border-color: #1d2136; background: var(--gold); }
 .slot .nth { font-size: 1.25em; text-align: center; }
@@ -644,41 +647,55 @@ main[data-screen="lineup"] .dugout { display: grid; }
 [data-fits="fair"]:is(.pos), [data-fits="fair"] > .at { background: #ffe89a; }
 [data-fits="poor"]:is(.pos), [data-fits="poor"] > .at { background: #ffc0b8; }
 
-.field-side { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 0.9cqh; min-width: 0; min-height: 0; }
-.coach { display: flex; justify-content: center; align-items: center; gap: 0.6rem; min-height: 2.6rem; padding: 0.2rem 0.8rem; border: 3px solid var(--line); border-radius: 1rem; background: var(--tile); font-size: clamp(0.8rem, 3.4cqh, 1.05rem); line-height: 1.2; }
-.do-it { padding: 0.15rem 0.7rem; background: var(--gold); color: #1d2136; white-space: nowrap; }
-.diamond { --spot: min(8.8cqh, 6cqw); position: relative; min-height: 0; overflow: hidden; border: 3px solid var(--line); border-radius: 1rem; background: #4f9e49; }
+.field-side { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 0.9cqh; min-width: 0; min-height: 0; }
+.ground { position: relative; min-height: 0; }
+.diamond { --spot: min(10.4cqh, 6.4cqw); position: absolute; inset: 0; overflow: hidden; border: 3px solid var(--line); border-radius: 1rem; background: #4f9e49; }
 .diamond > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .diamond .grass { fill: #6cc45a; }
 .diamond .dirt { fill: #e0b57d; }
 .diamond .infield { fill: #7ed069; }
 .diamond .chalk { fill: none; stroke: #fff; stroke-width: 1.3; }
 .diamond .bag { fill: #fff; stroke: #1d2136; stroke-width: 0.7; }
-.diamond .spot { position: absolute; display: grid; justify-items: center; align-items: start; width: var(--spot); padding: 0; border: 0; background: none; transform: translate(-50%, calc(var(--spot) / -2)); font-size: clamp(0.6rem, 2.5cqh, 0.82rem); line-height: 1.15; }
+.diamond .spot { position: absolute; display: grid; justify-items: center; align-items: start; width: var(--spot); padding: 0; border: 0; background: none; transform: translate(-50%, calc(var(--spot) / -2)); font-size: clamp(0.6rem, 2.6cqh, 0.86rem); line-height: 1.15; touch-action: none; cursor: grab; }
 .diamond .spot .face { width: 100%; transition: box-shadow 0.15s; }
 .diamond .spot .at { position: relative; margin-top: -0.55em; }
 .diamond .spot .called { max-width: 170%; padding: 0 0.3em; overflow: hidden; border-radius: 999px; background: rgb(29 33 54 / 0.6); color: #fff; white-space: nowrap; text-overflow: ellipsis; }
 .diamond .spot:is(:hover, :focus-visible) .face { box-shadow: 0 0 0 0.2rem #fff; }
 .diamond .spot[aria-pressed="true"] .face { box-shadow: 0 0 0 0.3rem var(--gold), 0 0 0 0.45rem #1d2136; }
 .diamond .spot[aria-pressed="true"] { z-index: 2; }
-.spot[data-place="centre"] { left: 50%; top: 11%; }
-.spot[data-place="left"] { left: 15%; top: 22%; }
-.spot[data-place="right"] { left: 85%; top: 22%; }
-.spot[data-place="short"] { left: 33%; top: 37%; }
-.spot[data-place="second"] { left: 67%; top: 37%; }
-.spot[data-place="third"] { left: 19%; top: 58%; }
-.spot[data-place="first"] { left: 81%; top: 58%; }
-.spot[data-place="pitcher"] { left: 50%; top: 50%; }
-.spot[data-place="catcher"] { left: 50%; top: 79%; }
+/* Each of them is over their place: on the mound, behind the plate, at a base, between two. */
+.spot[data-place="centre"] { left: 50%; top: 8%; }
+.spot[data-place="left"] { left: 16%; top: 19%; }
+.spot[data-place="right"] { left: 84%; top: 19%; }
+.spot[data-place="short"] { left: 37%; top: 36%; }
+.spot[data-place="second"] { left: 63%; top: 36%; }
+.spot[data-place="third"] { left: 27%; top: 52%; }
+.spot[data-place="first"] { left: 73%; top: 52%; }
+.spot[data-place="pitcher"] { left: 50%; top: 54%; }
+.spot[data-place="catcher"] { left: 50%; top: 81%; }
 /* With somebody picked out, everywhere they could go beckons. */
 .dugout[data-chosen="somebody"] .spot:not([aria-pressed="true"]) .face { animation: beckons 0.8s ease-in-out infinite alternate; }
 @keyframes beckons { to { transform: scale(1.08); } }
-.chosen { display: grid; grid-template-columns: auto minmax(0, 1.5fr) minmax(0, 1fr); align-items: center; gap: 0.7rem; height: clamp(3.8rem, 16.5cqh, 6rem); padding: 0.2rem 0.8rem; overflow: hidden; border: 3px solid var(--line); border-radius: 1rem; background: var(--tile); text-align: left; }
+/* Somebody being dragged: they come along under the finger, the row or place they left
+   fades, and the one they are over is ready for them. */
+.lifted { position: absolute; left: 0; top: 0; z-index: 200; display: grid; justify-items: center; width: 0; height: 0; pointer-events: none; font-size: clamp(0.7rem, 3cqh, 0.95rem); }
+.lifted .face { width: min(12cqh, 4.6rem); margin: -2.4rem 0 0; box-shadow: 0 0.4rem 0.8rem rgb(0 0 0 / 0.45); }
+.lifted b { padding: 0 0.5em; border-radius: 999px; background: var(--gold); color: #1d2136; white-space: nowrap; }
+.leaving { opacity: 0.35; }
+.slot.landing { border-color: #1d2136; background: #ffe9a8; }
+.spot.landing .face { box-shadow: 0 0 0 0.35rem var(--gold), 0 0 0 0.5rem #1d2136; }
+/* What the coach says, bottom left of the field, and whoever is picked out, bottom right. */
+.coach, .chosen { position: absolute; bottom: 0.6rem; width: min(29%, 14rem); padding: 0.35rem 0.6rem; border: 3px solid var(--line); border-radius: 0.9rem; background: var(--tile); font-size: clamp(0.72rem, 3cqh, 0.95rem); line-height: 1.2; }
+.coach { left: 0.6rem; display: grid; justify-items: center; gap: 0.3rem; text-align: center; }
+.do-it { padding: 0.15rem 0.9rem; background: var(--gold); color: #1d2136; white-space: nowrap; }
+.chosen { right: 0.6rem; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.25rem 0.5rem; text-align: left; }
 .chosen > .how { grid-column: 1 / -1; text-align: center; }
-.chosen .face { width: clamp(2.6rem, 12cqh, 4.2rem); }
+.chosen .face { width: clamp(2rem, 8cqh, 2.8rem); border-width: 2.5px; }
 .chosen .about { min-width: 0; overflow: hidden; line-height: 1.2; }
-.chosen .name { margin-right: 0.5em; font-size: 1.15em; }
-.chosen .suits { display: inline; color: var(--soft); font-size: 0.85em; white-space: nowrap; }
+.chosen .name { display: block; font-size: 1.1em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chosen .suits { color: var(--soft); font-size: 0.85em; white-space: nowrap; }
+.chosen .best-at { margin-left: 0.2em; }
+.chosen .bars { grid-column: 1 / -1; }
 .how { color: var(--soft); font-size: clamp(0.7rem, 2.9cqh, 0.9rem); line-height: 1.2; }
 .field-side > .row { align-items: center; gap: 0.3rem 0.4rem; font-size: clamp(0.75rem, 3.5cqh, 1.125rem); }
 .field-side > .row button { padding: 0.4em 0.65em; white-space: nowrap; }
@@ -686,16 +703,31 @@ main[data-screen="lineup"] .dugout { display: grid; }
 .dugout .start-game { margin-left: auto; padding: 0.45em 1em; font-size: 1.18em; }
 /* On a screen too short for all of it, whoever is picked out is only named. */
 @container (height < 28rem) {
-  .chosen { height: auto; padding-block: 0.15rem; }
-  .chosen .about .how, .chosen .bars { display: none; }
-  .chosen .face { width: 2rem; }
-  .coach { min-height: 0; }
+  .chosen .bars, .chosen > .how { display: none; }
+  .chosen .face { width: 1.8rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .bench[data-turn] .camp, .bench[data-turn] .whose-pick, .meet-card, .paper, .stat .level .new, .coins.none-left, .dugout[data-chosen] .spot .face, .kid.eyed .body { animation: none; }
   .cell .kid .body { transition: none; }
 }
+
+/* After a win the side is up behind the card with the score on it, jumping about: the
+   card sits a little lower, and their heads and arms show over the top of it. */
+.huddle { position: absolute; left: 50%; z-index: 7990; display: none; justify-content: center; width: min(50rem, 94cqw); transform: translateX(-50%); pointer-events: none; }
+main[data-screen="done"] .huddle:not(:empty) { display: flex; }
+.huddle > div { flex: none; width: 13%; aspect-ratio: 3 / 4; margin: 0 -1.2%; }
+.huddle > div > * { display: block; width: 100%; height: 100%; }
+/* With them over it the card has less room, so its box score is set closer, and the buttons
+   under it stay in reach however short the screen. */
+.card.done[data-of="game"][data-won] { top: 57.5%; max-height: 84cqh; gap: clamp(0.12rem, 0.6cqh, 0.3rem); padding-block: clamp(0.4rem, 1.5cqh, 0.7rem) 0; }
+.card.done[data-won] .tally { display: none; }
+.card.done[data-won] .line { font-size: 0.95em; }
+.card.done[data-won] .batting { font-size: 0.7em; }
+.card.done[data-won] .box .batting { border-spacing: 0.08rem; }
+.card.done[data-won] .batting :is(th, td) { padding-block: 0; line-height: 1.22; }
+.card.done[data-won] .box { gap: clamp(0.15rem, 0.8cqh, 0.4rem); }
+.card.done[data-of="game"] .row { position: sticky; bottom: 0; width: 100%; padding-block: 0.25rem 0.45rem; background: var(--tile); }
 
 /* A call at a base: it pops up over the base, red for out and green for safe. */
 .ruling {

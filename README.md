@@ -269,8 +269,8 @@ button on the card.
   who bat in order, with eight of the kids from down the road in blue behind them in the
   field. The visitors are nine more of those kids in orange, who bat in order when the
   player pitches, and pitch and field when the player bats. See "The kids from down the
-  road". Once a grown-up turns on picking sides, the home side is the nine the player
-  picked, in the order and at the places their lineup card has them. See "Picking sides"
+  road". Once a grown-up turns on picking sides, the home side is the player and the
+  eight they picked, in the order and at the places their lineup card has them. See "Picking sides"
   and "The lineup card".
 - **In their own clothes, or in jerseys.** The card before a game asks. In their own
   clothes the family wears what they came in, and the fielders and the visitors are in
@@ -294,6 +294,8 @@ button on the card.
   bat, runs, hits, home runs, runs batted in, walks and strikeouts for both sides, and
   what the player did on the mound. An error is a throw that wasn't a good one and let a
   runner off.
+- **After a win the side is up behind the card**, with the score on it: all of them,
+  heads and shoulders over the top of it, jumping, cheering and pumping their fists.
 - **It is recorded as played, not as won**: `completed`, with no score, and `won`, the
   runs for and against, hits, home runs, pitches, strikeouts and walks as `stats`. Sandlot
   asks no questions, so a win earns no points. The games a player has won are kept in
@@ -339,54 +341,60 @@ Off until a grown-up turns on "Players pick their side for a game and write its 
 which also needs stats on, since a side is picked by what each kid is good at. Then "Play
 a game" goes to the lot first.
 
-- **All twenty kids stand on the lot**, with the player and the family already on the
-  player's side, on the left, and an empty side on the right for the other captain. Under
-  each kid is their name, and a small picture for each thing they are known for: the bat
-  for contact, the burst for power, the bolt for speed, the glove for fielding and the
-  ball for pitching.
-- **A tap on a kid is how to meet them.** They come up on a card of their own, doing what
-  they do best, with what is said about them, the places they are best at, and five bars:
-  contact, power, speed, fielding, which is the glove and range evened out, and pitching,
-  which is the four pitching stats evened out. The arrows on the card go to the next kid
-  and the one before. The big button picks them.
+- **The player's side starts as only the player.** Everybody else stands on the lot: the
+  rest of the family, and all twenty kids. Nobody is on a side until they are picked, and
+  the other captain's side starts empty. Under each of them is their name, and a small
+  picture for each thing they are known for: the bat for contact, the burst for power, the
+  bolt for speed, the glove for fielding and the ball for pitching.
+- **A tap on somebody is how to meet them.** They come up on a card of their own, doing
+  what they do best, with what is said about them, the places they are best at, and five
+  bars: contact, power, speed, fielding, which is the glove and range evened out, and
+  pitching, which is the four pitching stats evened out. The arrows on the card go to the
+  next one and the one before. The big button picks them.
 - **The captains take turns, the player first.** Whoever is picked puts on their side's
   shirt and runs over to it. The other captain, in `site/js/sides.js`, takes whoever has
   the most in them, with some luck in it, and an arm first if they have nobody to pitch.
   The kid they have an eye on shifts from foot to foot a moment before they say so.
-- **A side is nine.** The player's is the player, the family, and as many kids as make
-  nine, so a bigger family picks fewer. The other side is nine kids. Once the player's
-  side is full the other captain takes the rest of theirs quickly, and whoever is left
-  waves and plays next time.
-- **"Pick for me" takes who a coach would**: the same as the other captain, with no luck
-  in it. "Pick the rest" has the coach finish the player's side. "Start over" puts every
-  kid back on the lot.
-- **The side is kept in the player's save**, as the kids' names, so the next game goes
-  straight to the lineup card. "New sides" on the card picks again. A kept side that
-  no longer makes nine, because the family is bigger or smaller today, is picked again.
-  The other side is the one its captain took, until the player stops. After that it is
-  nine of the kids the player doesn't have, picked afresh each game.
+- **A side is nine.** The player picks eight, and is the ninth. The other side is nine
+  kids. Once the player's side is full the other captain takes the rest of theirs
+  quickly, and whoever is left waves and plays next time.
+- **The family is the player's to pick, or not.** A brother or a sister is on the side
+  only if the player taps them. The other captain never takes one of them, and neither
+  does "Pick for me" or "Pick the rest", which take who a coach would from the kids: the
+  same as the other captain, with no luck in it. "Start over" puts everybody back on the
+  lot.
+- **The side is kept in the player's save**, as who was picked, so the next game goes
+  straight to the lineup card. "New sides" on the card picks again. A kept side is picked
+  again if any of it is no longer there to be picked. The other side is the one its
+  captain took, until the player stops. After that it is nine of the kids the player
+  doesn't have, picked afresh each game.
 
 ## The lineup card
 
 After the sides are picked, and before every game with picked sides.
 
 - **The card is the order they bat in**, one to nine: a face, a name, the place they play
-  and their five bars as five small columns. Beside it is a field with each of them at
-  their place.
-- **A tap picks somebody out**, on the card or on the field, and shows their five bars and
-  the places they are best at. Then a tap on another row changes the two of them over in
-  the order, and a tap on a place in the field moves them there, with whoever was there
-  going to where they came from. A tap on the same one again lets go of them.
+  and their five bars as five small columns. Beside it is the field, bigger than the
+  card, with each of them standing at their place: on the mound, behind the plate, at a
+  base or between two, and out in the grass.
+- **Somebody is dragged to where they go.** On to a row of the card, they bat there, and
+  everybody between where they were and where they are now moves up or down one. On to a
+  place in the field, they play there, and whoever was there goes to where they came
+  from. It works from the card or from the field, with a finger or a mouse.
+- **Or a tap picks them out**, which shows their five bars and the places they are best
+  at in a corner of the field. Then a tap on another row changes the two of them over in
+  the order, and a tap on a place in the field moves them there. A tap on the same one
+  again lets go of them.
 - **A place is green, yellow or red**: green when it suits whoever is there, yellow when
   it nearly does, and red when they are out of place. What suits a place is in
   `site/js/positions.js`: short and centre want range and speed, first only a glove, and
   the mound an arm.
-- **A coach says what they would change**, a thing at a time, the mound first and then up
-  the middle, and only about somebody who is out of place where the coach has somebody
-  who isn't. "Do it" makes the change. "Coach's lineup" writes the whole card again the
-  way a coach would, which is also how it starts: the best arm on the mound, the fast
-  ones with range at centre and short, whoever gets on and runs batting first and the one
-  who hits it furthest fourth.
+- **A coach says what they would change**, in the other corner of the field, a thing at a
+  time, the mound first and then up the middle, and only about somebody who is out of
+  place where the coach has somebody who isn't. "Do it" makes the change. "Lineup" writes
+  the whole card again the way a coach would, which is also how it starts: the best arm
+  on the mound, the fast ones with range at centre and short, whoever gets on and runs
+  batting first and the one who hits it furthest fourth.
 - **Whoever is on the mound pitches.** The player still aims and works the meter, but the
   green is as wide as that pitcher's control, the pitch as fast as their velocity and the
   arm lasts as long as their pitching, and they throw with their own hand. With the

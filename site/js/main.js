@@ -240,6 +240,7 @@ const show = (screen) => {
   if (screen !== 'bench') bench.shut();
   if (screen !== 'lineup') dugout.shut();
   if (screen !== 'build') builder.shut();
+  if (screen !== 'done') breakItUp();
   main.dataset.screen = screen;
 };
 const playing = () => main.dataset.screen === 'practice';
@@ -433,16 +434,18 @@ function cast(others, kept = []) {
   };
   me = made(player);
   // A brother or a sister pitches, when there is one, and the rest bat after the player.
-  const rest = others.map((who, nth) => made(who, kept[nth]));
+  // The rest of the family are the player's own: nobody else's captain picks them.
+  const rest = others.map((who, nth) => ({ ...made(who, kept[nth]), ours: true }));
   arm = rest[Math.floor(Math.random() * rest.length)] ?? { ...made(undefined), id: 'arm' };
   mates = rest.filter((each) => each !== arm);
   pickSides();
   sides();
 }
 
-// The rest of the family, and how many of the kids there is room for beside them on a side of nine.
+// The rest of the family.
 const family = () => (arm.who ? [arm, ...mates] : []).slice(0, OUR_SIDE);
-const roomFor = () => OUR_SIDE - family().length;
+// Everybody who is there to be picked for a side: the rest of the family, and the kids.
+const toPickFrom = () => [...family(), ...ROSTER.map(inTheGame)];
 
 // One of the kids as somebody in the game: who they are, and what their stats do at the
 // plate, on the mound and in the field.
@@ -460,20 +463,22 @@ function pickSides() {
 const drafted = () => Boolean(game && rules.picking && nine && card);
 const ofTheNine = (id) => nine.find((each) => each.id === id);
 
-// Takes some kids on to the player's side, with the family. Whoever was there before is
-// done with. `others` are the kids the other captain took, when they were picked too.
+// Takes the eight the player picked on to their side: the player is the ninth. Whoever
+// was there before is done with. `others` are the kids the other captain took, when they
+// were picked too.
 function takeSides(mine, others) {
   for (const each of nine ?? []) if (each.kid) each.figure.stop();
-  nine = [me, ...family(), ...mine.map((kid) => ({ ...inTheGame(kid), figure: figureOf(asPlayer(kid)) }))];
+  nine = [me, ...mine.map((each) => (each.kid ? { ...inTheGame(each.kid), figure: figureOf(asPlayer(each.kid)) } : each))];
   theirs = others;
 }
 
-// The kids a player kept for their side, if they still make nine with the family that is
-// here today: as many as there is room for, all of them real, and none of them twice.
+// The eight a player kept for their side, if all of them are still there to be picked:
+// eight of them, each somebody real, and none of them twice.
 function keptSide() {
   const ids = choices.team ?? [];
-  const found = ids.map((id) => ROSTER.find((kid) => kid.id === id));
-  return found.length === roomFor() && found.every(Boolean) && new Set(ids).size === ids.length ? found : undefined;
+  const pool = toPickFrom();
+  const found = ids.map((id) => pool.find((each) => each.id === id));
+  return found.length === OUR_SIDE && found.every(Boolean) && new Set(ids).size === ids.length ? found : undefined;
 }
 
 // The other side for a game with picked sides: the kids their captain took, or when the
@@ -830,8 +835,6 @@ async function toAGame() {
   sounds.play('tap');
   const kept = nine ? undefined : keptSide();
   if (kept) takeSides(kept);
-  // A family of nine has nobody to pick, and goes straight to its card.
-  if (!nine && roomFor() === 0) takeSides([]);
   if (nine) toTheCard();
   else pickASide();
 }
@@ -843,15 +846,16 @@ const backToReady = () => {
   getReady();
 };
 
-// Two captains pick sides from the kids, the player first. Then it is the lineup card.
+// Two captains pick sides, the player first: the player is on their own side already, and
+// picks eight from the rest of the family and the kids. Then it is the lineup card.
 function pickASide() {
   show('bench');
   bench.open({
-    mine: [me, ...family()],
-    kids: ROSTER.map(inTheGame),
+    mine: [me],
+    kids: toPickFrom(),
     dress: (each, whose) => inShirt(each, whose === 'us' ? SHIRT : THEIR_SHIRT),
     done: ({ us, them }) => {
-      takeSides(us.map((each) => each.kid), them.map((each) => each.kid));
+      takeSides(us, them.map((each) => each.kid));
       choices.team = us.map((each) => each.id);
       choices.lineup = undefined;
       keep();
@@ -1522,6 +1526,51 @@ function battingTable(name, batting, whose) {
     <tfoot>${row(totals(batting), 'All')}</tfoot></table>`;
 }
 
+// After a win the player's side is up behind the card with the score on it, each of them
+// jumping, cheering or pumping a fist, over and over, and none of them in time.
+const HUDDLES = ['jump', 'cheer', 'fist-pump', 'jump', 'clap'].filter((move) => knows.includes(move));
+let huddle = [];
+let huddles = 0;
+function celebrate(side) {
+  breakItUp();
+  find('.done').dataset.won = '';
+  const mine = huddles;
+  const pause = (most) => wait(120 + Math.random() * most);
+  huddle = side.map((each) => {
+    const figure = figureOf(each.who);
+    figure.wear?.(inShirt(each, SHIRT));
+    figure.mood?.('glad');
+    const spot = document.createElement('div');
+    spot.append(figure.element);
+    find('.huddle').append(spot);
+    void (async () => {
+      await pause(500);
+      while (mine === huddles && HUDDLES.length > 0) {
+        await figure.play(HUDDLES[Math.floor(Math.random() * HUDDLES.length)]);
+        await pause(380);
+      }
+    })();
+    return figure;
+  });
+  requestAnimationFrame(standBehindTheCard);
+}
+
+// They stand so that their heads and shoulders are over the top of the card.
+function standBehindTheCard() {
+  const first = find('.huddle').firstElementChild;
+  if (!first) return;
+  const [card, stage] = [find('.done').getBoundingClientRect(), find('.stage').getBoundingClientRect()];
+  find('.huddle').style.top = `${card.top - stage.top - first.getBoundingClientRect().height * 0.56}px`;
+}
+
+function breakItUp() {
+  huddles += 1;
+  for (const figure of huddle) figure.stop();
+  huddle = [];
+  find('.huddle').replaceChildren();
+  delete find('.done').dataset.won;
+}
+
 // A game is over: who won, the box score, and what the arcade is told.
 function endGame(ended) {
   const { them, us } = score(game);
@@ -1553,11 +1602,13 @@ function endGame(ended) {
   find('.ended').textContent = outcome === 'won' ? `You win, ${us} to ${them}!` : outcome === 'lost' ? `The visitors win, ${them} to ${us}` : `A tie game, ${us} all`;
   find('.tally').textContent = ended;
   find('.record').textContent = outcome === 'won' ? (choices.won === 1 ? 'Your first win!' : `${choices.won} games won`) : '';
+  const winners = outcome === 'won' ? (drafted() ? nine : [me, ...family()]) : undefined;
   game = undefined;
   scene.aim(null);
   keep();
   sounds.play(outcome === 'lost' ? 'out' : 'homer');
   show('done');
+  if (winners) celebrate(winners);
 }
 
 function finish() {
@@ -1890,7 +1941,10 @@ find('.sound').addEventListener('click', () => {
   sounds.play('tap');
 });
 
-new ResizeObserver(() => scene.fit()).observe(find('.stage'));
+new ResizeObserver(() => {
+  scene.fit();
+  standBehindTheCard();
+}).observe(find('.stage'));
 scene.fit();
 requestAnimationFrame(frame);
 

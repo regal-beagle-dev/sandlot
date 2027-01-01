@@ -43,6 +43,8 @@
       <div class="arm" role="img"><span>Arm</span><i></i><b class="thrown-so-far"></b></div>
       <div class="throws" role="group" aria-label="Which pitch to throw" hidden></div>
 
+      <div class="huddle" aria-hidden="true"></div>
+
       <section class="card menu">
         <h2>Who is batting?</h2>
         <div class="players"></div>
@@ -153,16 +155,18 @@
           <ol class="order"></ol>
         </div>
         <div class="field-side">
-          <p class="coach" role="status">
-            <span class="coach-says"></span>
-            <button type="button" class="do-it" hidden>Do it</button>
-          </p>
-          <div class="diamond"></div>
-          <div class="chosen"></div>
+          <div class="ground">
+            <div class="diamond"></div>
+            <p class="coach" role="status">
+              <span class="coach-says"></span>
+              <button type="button" class="do-it" hidden>Do it</button>
+            </p>
+            <div class="chosen"></div>
+          </div>
           <div class="row">
             <button type="button" class="dugout-back quiet">Back</button>
             <button type="button" class="new-sides quiet">New sides</button>
-            <button type="button" class="as-coached">Coach’s lineup</button>
+            <button type="button" class="as-coached">Lineup</button>
             <button type="button" class="start-game big">Play ball!</button>
           </div>
         </div>
