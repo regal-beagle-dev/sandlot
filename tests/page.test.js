@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { USUAL_BALLS } from '../site/js/bucket.js';
+import { rulesFrom } from '../site/js/kept.js';
 import { PITCHES, SPEEDS, USUAL_SPEED, pitchesFor } from '../site/js/pitch.js';
 
 const read = (path) => readFileSync(new URL(`../site/${path}`, import.meta.url), 'utf8');
@@ -41,7 +42,13 @@ test('what the game tells the arcade about itself is what it reads back', () => 
   const about = JSON.parse(read('arcade.json'));
   assert.equal(about.title, 'Sandlot');
   assert.ok(read(about.picture).startsWith('<svg'));
-  const [speed, balls, pitches] = about.settings;
+  const [speed, balls, pitches, pitching] = about.settings;
+  // A player pitches only once a grown-up turns it on, and the game reads it as it is written.
+  assert.equal(pitching.key, 'pitching');
+  assert.deepEqual(pitching.choices, ['off', 'on']);
+  assert.equal(pitching.default, 'off');
+  assert.equal(rulesFrom({ pitching: pitching.default }).pitching, false);
+  assert.equal(rulesFrom({ pitching: 'on' }).pitching, true);
   // Any of the pitches can be let in, and only fastballs are until a grown-up says.
   assert.equal(pitches.key, 'pitches');
   assert.deepEqual(pitches.choices, Object.keys(PITCHES));

@@ -17,13 +17,14 @@ const LOOKS = [
   ['#8d5a3b', 'hair.braids', '#20222e'],
   ['#e0ac7e', 'hair.shaggy', '#4a2f1b'],
 ];
-const dressed = (look) => {
+/** What one of them wears, by which of the looks they have and the color of their shirt. */
+export const dressed = (look, shirt = SHIRT) => {
   const [skin, hair, color] = LOOKS[look % LOOKS.length];
   return {
     body: { item: 'body.round', color: skin },
     hair: { item: hair, color },
-    head: { item: 'head.cap', color: SHIRT },
-    top: { item: 'top.jersey', color: SHIRT },
+    head: { item: 'head.cap', color: shirt },
+    top: { item: 'top.jersey', color: shirt },
     bottom: { item: 'bottom.long-shorts', color: '#f2f4fb' },
     feet: { item: 'feet.sneakers' },
   };

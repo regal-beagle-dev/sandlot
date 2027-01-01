@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BOX, FENCE, MOUND, PLATE, PLAYER_TALL, ZONE, ofFigure, onTheGround, seen, standing } from '../site/js/field.js';
+import { BEHIND_THE_PLATE, BOX, FENCE, MOUND, PLATE, PLAYER_TALL, ZONE, ofFigure, onTheGround, seen, standing, thisFarOut } from '../site/js/field.js';
 
 const near = (actual, expected, within, what) => assert.ok(Math.abs(actual - expected) <= within, `${what}: ${actual} is not near ${expected}`);
 
@@ -62,4 +62,17 @@ test('a figure is put with its feet on its spot, and its hand is a place on the 
   near(hand.x, 1, 1e-9, 'a foot to the right');
   near(hand.y, MOUND.tall + 2, 1e-9, 'two feet up');
   assert.equal(hand.z, MOUND.z);
+});
+
+test('a place in the picture is a spot on the strike zone, for a pitcher to aim at', () => {
+  const spot = { x: 0.4, y: 1.1, z: ZONE.z };
+  for (const wide of [1.5, 16 / 9, 2.1]) {
+    const { x, y } = seen(spot, wide);
+    const back = thisFarOut({ x, y }, ZONE.z, wide);
+    near(back.x, spot.x, 1e-9, 'across');
+    near(back.y, spot.y, 1e-9, 'up');
+    assert.equal(back.z, ZONE.z);
+  }
+  // A camera never sees a spot that is behind it.
+  assert.equal(thisFarOut({ x: 0.5, y: 0.5 }, -60, 1.7, BEHIND_THE_PLATE), undefined);
 });

@@ -1,6 +1,7 @@
 // The game's few sounds, made here so there is nothing to download: a tap, the crack of the
 // bat, a swing through the air, a ball into the backstop or a glove, two notes down for an
-// out and two up for safe, a quick two for a run, and a tune for a home run.
+// out and two up for safe, a quick two for a run, a tune for a home run, and a note for where
+// a pitcher stopped their meter.
 
 const NOTES = {
   tap: [[660, 0, 0.05, 'triangle', 0.12]],
@@ -14,6 +15,9 @@ const NOTES = {
   safe: [[523, 0, 0.1, 'triangle', 0.18], [659, 0.1, 0.18, 'triangle', 0.18]],
   pop: [[190, 0, 0.06, 'sine', 0.28, 80]],
   run: [[784, 0, 0.08, 'triangle', 0.2], [1047, 0.08, 0.18, 'triangle', 0.2]],
+  green: [[988, 0, 0.09, 'triangle', 0.18]],
+  yellow: [[587, 0, 0.09, 'triangle', 0.16]],
+  red: [[196, 0, 0.2, 'sawtooth', 0.07, 110]],
 };
 
 export class Sounds {

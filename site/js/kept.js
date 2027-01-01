@@ -25,8 +25,9 @@ export function keepSound(on, kept = globalThis.localStorage) {
 
 /**
  * A player's choices from their save: the hand they bat with, how they stand, where pitches
- * go and which ones come in practice, and which park they play in, with their best bucket and
- * the most runs they have scored in an inning.
+ * go and which ones come in practice, and which park they play in, with their best bucket,
+ * the most runs they have scored in an inning and the most batters they have struck out in
+ * one.
  */
 export function choicesFrom(saved, stances = []) {
   const kept = saved && typeof saved === 'object' ? saved : {};
@@ -38,12 +39,13 @@ export function choicesFrom(saved, stances = []) {
     park: parkCalled(kept.park).id,
     best: kept.best && typeof kept.best === 'object' ? kept.best : undefined,
     mostRuns: Number.isInteger(kept.mostRuns) && kept.mostRuns > 0 ? kept.mostRuns : 0,
+    mostStruckOut: Number.isInteger(kept.mostStruckOut) && kept.mostStruckOut > 0 ? kept.mostStruckOut : 0,
   };
 }
 
 /**
- * What a grown-up set: how fast the pitches come, how many balls are in a bucket, and which
- * pitches are thrown in an inning.
+ * What a grown-up set: how fast the pitches come, how many balls are in a bucket, which
+ * pitches are thrown, and whether a player can pitch.
  */
 export function rulesFrom(settings) {
   const set = settings && typeof settings === 'object' ? settings : {};
@@ -52,5 +54,6 @@ export function rulesFrom(settings) {
     speed: Object.hasOwn(SPEEDS, set['pitch-speed']) ? set['pitch-speed'] : USUAL_SPEED,
     balls: Number.isInteger(balls) && balls >= 5 && balls <= 30 ? balls : USUAL_BALLS,
     pitches: pitchesFor(set.pitches),
+    pitching: set.pitching === 'on',
   };
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { after, begun, calledOut, over } from '../site/js/inning.js';
+import { BALLS_WALK, RUN_RULE, after, begun, calledOut, over } from '../site/js/inning.js';
 
 const plays = (results, from = begun()) => results.reduce(after, from);
 
@@ -57,4 +57,57 @@ test('a ball in play is called by what came of it', () => {
   assert.deepEqual(calledOut({ bases: 1, by: 'left', outs: 0, runs: 2 }), { call: 'Single', says: '2 runs score' });
   assert.deepEqual(calledOut({ bases: 4, outs: 0, runs: 1 }, 231), { call: 'Home run!', says: '231 feet' });
   assert.deepEqual(calledOut({ bases: 4, outs: 0, runs: 4 }, 231), { call: 'Home run!', says: '4 runs score' });
+});
+
+test('an inning with a run rule is over at that many runs, and only a home run takes it past them', () => {
+  const double = { what: 'play', outs: 0, runs: 2, on: [false, true, false], hit: true, bases: 2, far: 140 };
+  const four = plays([double, double], begun(RUN_RULE));
+  assert.equal(four.runs, 4);
+  assert.equal(over(four), false);
+  // Two more come in, and only the fifth counts.
+  const five = after(four, double);
+  assert.equal(five.runs, RUN_RULE);
+  assert.equal(over(five), true);
+  assert.equal(five.outs, 0);
+  // Nothing more happens in an inning that is over.
+  assert.equal(after(five, double), five);
+  // A home run with two on counts all three of them.
+  const slam = after(four, { what: 'play', outs: 0, runs: 3, on: [false, false, false], hit: true, bases: 4, far: 230 });
+  assert.equal(slam.runs, 7);
+  assert.equal(over(slam), true);
+  // An inning without the rule goes on.
+  assert.equal(over(plays([double, double, double, double])), false);
+});
+
+test('a play is called for whoever is watching it: the batter, or the one who pitched to them', () => {
+  const forced = { bases: 1, outs: 1, runs: 0, by: 'short', runners: [{ from: 1, to: 2, out: { base: 2, when: 2 } }, { from: 0, to: 1 }] };
+  assert.deepEqual(calledOut(forced, 60), { call: 'Out at second', says: 'You’re safe at first' });
+  assert.deepEqual(calledOut(forced, 60, true), { call: 'Out at second', says: 'The batter is safe at first' });
+});
+
+test('four balls is a walk: the batter takes first, and only whoever has to moves up', () => {
+  const ball = { what: 'ball', who: 'the batter' };
+  const three = plays([ball, { what: 'missed' }, ball, ball]);
+  assert.deepEqual([three.balls, three.strikes], [BALLS_WALK - 1, 1]);
+  const walked = after(three, ball);
+  assert.deepEqual([walked.balls, walked.strikes, walked.outs, walked.runs, walked.hits], [0, 0, 0, 0, 0]);
+  assert.deepEqual(walked.on, ['the batter', false, false]);
+  // A runner on second, with first open, stays where they are.
+  const open = after({ ...three, on: [false, 'two', false] }, ball);
+  assert.deepEqual(open.on, ['the batter', 'two', false]);
+  // First and third: the one on first is pushed to second, and the one on third stays.
+  const corners = after({ ...three, on: ['one', false, 'three'] }, ball);
+  assert.deepEqual(corners.on, ['the batter', 'one', 'three']);
+  assert.equal(corners.runs, 0);
+  // With the bases full, a run walks in.
+  const full = after({ ...three, on: ['one', 'two', 'three'] }, ball);
+  assert.deepEqual(full.on, ['the batter', 'one', 'two']);
+  assert.equal(full.runs, 1);
+});
+
+test('the count starts again for the next batter, whatever ended the last one’s turn', () => {
+  const ball = { what: 'ball' };
+  assert.equal(plays([ball, ball, { what: 'missed' }, { what: 'missed' }, { what: 'taken' }]).balls, 0);
+  assert.equal(plays([ball, ball, single]).balls, 0);
+  assert.equal(plays([ball, { what: 'foul' }]).balls, 1);
 });

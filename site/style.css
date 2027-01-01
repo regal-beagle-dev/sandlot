@@ -80,6 +80,13 @@ main {
 .zone rect { fill: none; }
 .zone .on { fill: rgb(255 255 255 / 0.16); }
 .zone .frame { stroke: rgb(255 255 255 / 0.85); stroke-width: 4; }
+/* A pitcher's aim: a ring on the spot, and the catcher's mitt, which is nearer than the
+   batter and so is drawn over them. */
+.zone .target { fill: none; stroke: var(--gold); stroke-width: 5; }
+.zone .mitt .leather { fill: #a8672f; stroke: #1d2136; stroke-width: 7; stroke-linejoin: round; }
+.zone .mitt .seam { fill: none; stroke: #7c4a20; stroke-width: 4; stroke-linecap: round; }
+.zone .mitt .strap { fill: #7c4a20; stroke: #1d2136; stroke-width: 5; stroke-linejoin: round; }
+main[data-mode="pitching"] .zone { z-index: 5500; }
 
 /* A player stands where the game puts them. Only the batter can be taken hold of. */
 .pitcher, .batter, .fielder { position: absolute; pointer-events: none; }
@@ -94,7 +101,7 @@ main {
   border-radius: 50%;
   background: rgb(0 0 0 / 0.22);
 }
-main:is([data-screen="ready"], [data-screen="practice"]) .batter { pointer-events: auto; cursor: grab; }
+main:is([data-screen="ready"], [data-screen="practice"]):not([data-mode="pitching"]) .batter { pointer-events: auto; cursor: grab; }
 .batter.held { cursor: grabbing; }
 main[data-screen="loading"] :is(.pitcher, .batter, .fielders) { visibility: hidden; }
 
@@ -114,7 +121,7 @@ main[data-screen="loading"] :is(.pitcher, .batter, .fielders) { visibility: hidd
 }
 .shade { background: rgb(0 0 0 / 0.25); }
 
-.count, .said, .map, .where { position: absolute; z-index: 7000; }
+.count, .said, .map, .where, .meter, .throws { position: absolute; z-index: 7000; }
 
 .count {
   left: 2cqw;
@@ -126,9 +133,10 @@ main[data-screen="loading"] :is(.pitcher, .batter, .fielders) { visibility: hidd
   font-size: clamp(0.8rem, 3.6cqh, 1.1rem);
 }
 
-/* The count in marks: outs and strikes as dots that fill in. */
+/* The count in marks: balls, strikes and outs as dots that fill in. */
 .pips { display: inline-flex; gap: 0.22em; margin: 0 0.5em 0 0.1em; vertical-align: -0.08em; }
 .pips i { width: 0.72em; height: 0.72em; border-radius: 50%; border: 2px solid #fff; }
+.pips.balls .made { background: #6fdc9a; border-color: #6fdc9a; }
 .pips.outs .made { background: #ff7a59; border-color: #ff7a59; }
 .pips.strikes .made { background: var(--gold); border-color: var(--gold); }
 .count b { font-size: 1.15em; }
@@ -163,8 +171,8 @@ main[data-screen="loading"] :is(.pitcher, .batter, .fielders) { visibility: hidd
 .map .landed { fill: #fff; stroke: #1d2136; stroke-width: 2; }
 .map .runners circle { fill: var(--gold); stroke: #1d2136; stroke-width: 2.5; }
 .map .gloves circle { fill: #2a6f97; stroke: #fff; stroke-width: 1.2; }
-/* In an inning the pitcher picks where the pitches go, so the picker is put away. */
-main[data-mode="inning"][data-screen="practice"] .where { display: none; }
+/* The picker is for batting practice. In an inning the pitcher picks where the pitches go. */
+main:not([data-mode="practice"][data-screen="practice"]) .where { display: none; }
 /* While the camera is out after the ball, the zone and its picker are behind it. */
 main[data-view="field"] :is(.zone, .where) { visibility: hidden; }
 main[data-view="field"] .map { width: 34cqh; }
@@ -201,8 +209,68 @@ main[data-view="field"] .map { width: 34cqh; }
 .where .kinds button:hover { background: rgb(255 255 255 / 0.2); }
 .where .kinds button[aria-pressed="true"],
 .where .kinds button[aria-pressed="true"]:hover { background: #fff; color: #1d2136; }
-main:not([data-screen="ready"], [data-screen="practice"]) :is(.where, .count) { display: none; }
+main:not([data-screen="ready"], [data-screen="practice"]) .count { display: none; }
 main:not([data-screen="practice"]) :is(.said, .map) { display: none; }
+
+/* A pitcher's meter: red at the ends, yellow, and green in the middle, as much of each as
+   the game says, with a marker that runs along it. It is beside the zone, on the side the
+   batter isn't, where the eyes already are. */
+.meter {
+  --green: 0.3;
+  --yellow: 0.13;
+  --from: calc((0.5 - var(--green) / 2) * 100%);
+  --to: calc((0.5 + var(--green) / 2) * 100%);
+  left: 56%;
+  top: 60cqh;
+  width: min(34cqw, 22rem);
+  height: clamp(1rem, 5cqh, 1.7rem);
+  border: 3px solid #1d2136;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #e5484d 0 calc(var(--from) - var(--yellow) * 100%),
+    #ffc93c calc(var(--from) - var(--yellow) * 100%) var(--from),
+    #2f9e5b var(--from) var(--to),
+    #ffc93c var(--to) calc(var(--to) + var(--yellow) * 100%),
+    #e5484d calc(var(--to) + var(--yellow) * 100%) 100%
+  );
+  box-shadow: 0 0.2rem 0 rgb(29 33 54 / 0.35);
+  pointer-events: none;
+}
+main[data-mode="pitching"][data-screen="practice"][data-step="aim"] .stage { cursor: crosshair; }
+.meter i {
+  position: absolute;
+  top: -35%;
+  bottom: -35%;
+  left: 0;
+  width: 0.5rem;
+  margin-left: -0.25rem;
+  border: 3px solid #1d2136;
+  border-radius: 0.3rem;
+  background: #fff;
+}
+.meter[data-made="green"] i { background: #7be0a0; }
+.meter[data-made="yellow"] i { background: #ffe08a; }
+.meter[data-made="red"] i { background: #ff9a9d; }
+main:not([data-mode="pitching"][data-screen="practice"]:is([data-step="aim"], [data-step="meter"])) .meter { display: none; }
+
+/* What a pitcher throws. */
+.throws {
+  right: 2cqw;
+  bottom: 3cqh;
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.4rem;
+  border-radius: 0.8rem;
+  background: rgb(29 33 54 / 0.72);
+  font-size: clamp(0.75rem, 3.4cqh, 1rem);
+}
+.throws button { padding: 0.25rem 0.7rem; border-color: #fff; background: transparent; color: #fff; text-transform: capitalize; }
+.throws button:hover { background: rgb(255 255 255 / 0.2); }
+.throws button[aria-pressed="true"],
+.throws button[aria-pressed="true"]:hover { background: #fff; color: #1d2136; }
+main:not([data-mode="pitching"][data-screen="practice"][data-view="bat"]) .throws { display: none; }
+main[data-mode="pitching"]:not([data-step="aim"]) .throws { opacity: 0.45; }
 
 /* What is asked, on a card over the field, on the side the batter isn't. */
 .card {
@@ -210,7 +278,7 @@ main:not([data-screen="practice"]) :is(.said, .map) { display: none; }
   top: 3cqh;
   right: 2cqw;
   width: min(21rem, 44cqw);
-  max-height: 67cqh;
+  max-height: 94cqh;
   overflow: auto;
   padding: clamp(0.6rem, 3cqh, 1.2rem);
   z-index: 8000;
@@ -225,7 +293,7 @@ main:not([data-screen="practice"]) :is(.said, .map) { display: none; }
   box-shadow: 0 0.35rem 0 rgb(29 33 54 / 0.35);
 }
 main[data-side="left"] .card { right: auto; left: 2cqw; }
-main[data-side="left"] .where { right: auto; left: 2cqw; }
+main[data-side="left"]:not([data-mode="pitching"]) .where { right: auto; left: 2cqw; }
 main[data-side="left"] .count { left: auto; right: 2cqw; }
 main[data-side="left"] .map { right: auto; left: 2cqw; }
 .card.menu { top: 50%; right: auto; left: 50%; transform: translate(-50%, -50%); width: min(34rem, 80cqw); max-height: 92cqh; }

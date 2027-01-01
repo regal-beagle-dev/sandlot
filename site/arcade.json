@@ -15,6 +15,7 @@
       "choices": ["fastball", "changeup", "curve"],
       "several": true,
       "default": ["fastball"]
-    }
+    },
+    { "key": "pitching", "name": "Players can pitch an inning", "choices": ["off", "on"], "default": "off" }
   ]
 }
