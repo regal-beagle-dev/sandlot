@@ -71,13 +71,37 @@ const SEAM = 15.5;
  * How much taller than its wall a building that is part of a fence is drawn, in feet: a
  * ball that is over the wall is behind this much more of it.
  */
-export const ROOFS = { barn: 1, 'lean-to': 3.5, dugout: 1.2 };
+export const ROOFS = { barn: 1, 'lean-to': 3.5 };
 
 // A tin roof's ribs: lines down it from its top to its eave, every so far along. `top`
 // says how high the roof is at each.
 const ribs = (flat, from, to, every, top, eave) =>
   sweep(from, to, every, (u) => stroke(flat, [[u, top(u) - 0.3], [u, eave + 0.2]], '#7f4627', 1.5, { opacity: 0.5 }));
 const hay = (flat, u) => [blob(flat, u, 2.4, 7.6, 4.8, HAY[0], outlined), blob(flat, u, 2.4, 3.2, 2.1, HAY[1])];
+
+// The old shed, as a dugout: a bench along the back, bats in a rack and a cooler, chain
+// link to the waist across the front, and a tin roof on timber posts. `front` is how high
+// the roof's front edge is, and `tall` its back.
+function dugoutOn(flat, tall = 9, front = 7.4) {
+  const { wide } = flat;
+  return [
+    box(flat, 0, 0, wide, front, '#33302c'),
+    box(flat, wide * 0.08, 1.5, wide * 0.6, 0.6, '#c49a63', thin),
+    ...[0.12, 0.38, 0.64].map((share) => box(flat, share * wide, 0, 0.5, 1.5, '#8a6a45')),
+    ...[0, 1.1, 2.2].map((u) => stroke(flat, [[wide * 0.74 + u, 0.3], [wide * 0.76 + u, 4.4]], '#d9a05b', 3)),
+    box(flat, wide * 0.87, 0, 2.6, 2.6, '#f28c28', thin),
+    box(flat, wide * 0.87 - 0.15, 2.6, 2.9, 0.6, '#fff', thin),
+    box(flat, 0, 0, wide, 3.6, '#c9cfd6', { opacity: 0.3 }),
+    stroke(flat, [[0, 3.6], [wide, 3.6]], '#8a93a3', 3),
+    ...[0, 1 / 3, 2 / 3, 1].map((share) => box(flat, share * (wide - 1.4), 0, 1.4, front, TIMBER, thin)),
+    shape(flat, [[-2, front - 0.6], [-0.5, tall + 1.2], [wide + 0.5, tall + 1.2], [wide + 2, front - 0.6]], TIN, outlined),
+    shape(flat, [[wide * 0.2, front - 0.4], [wide * 0.22, tall], [wide * 0.34, tall + 0.6], [wide * 0.37, front - 0.4]], RUST, { opacity: 0.55 }),
+    shape(flat, [[wide * 0.7, front - 0.4], [wide * 0.7, tall - 0.6], [wide * 0.78, tall - 0.2], [wide * 0.8, front - 0.4]], RUST, { opacity: 0.45 }),
+  ];
+}
+
+// A part of something flat: so far along it, and so wide.
+const partOf = (flat, from, wide) => ({ at: (u, v) => flat.at(from + u, v), wide });
 
 // What stands around a field, each as the pieces it is made of.
 const THINGS = {
@@ -172,15 +196,27 @@ const THINGS = {
       blob(flat, wide * 0.37, 1.9, 6, 4, '#5cab55', outlined),
     ];
   },
+  // The barn, seen from somewhere it isn't the fence: the same barn, with its low end.
+  barn({ far, at, wide = 84 }) {
+    const flat = facing(far, at, wide);
+    const main = wide * 0.74;
+    const made = { tall: 22, eave: 9.5 };
+    return [...WALLS.barn(partOf(flat, 0, main), made), ...WALLS['lean-to'](partOf(flat, main, wide - main), made)];
+  },
+  // The dugout, in foul ground beside a line. It is turned to face home, so that whoever
+  // is looking can see into it.
+  dugout({ far, at, wide = 40 }) {
+    return dugoutOn(facing(far, at, wide));
+  },
   // A tin shop with two big doors.
   garage({ far, at, wide = 40 }) {
     const flat = facing(far, at, wide);
     const door = (u) => box(flat, u, 0, wide * 0.34, 8.6, '#2d313c', thin);
     return [shape(flat, [[-1.5, 11], [wide / 2, 16], [wide + 1.5, 11]], '#aab1b9', outlined), box(flat, 0, 0, wide, 11, '#dcdfe2', outlined), door(wide * 0.1), door(wide * 0.56)];
   },
-  // Swings: a wooden tower with a green roof, and a yellow slide off it.
+  // The playground: a wooden tower with a green roof, a yellow slide off it, and swings.
   playset({ far, at }) {
-    const flat = facing(far, at, 16);
+    const flat = facing(far, at, 36);
     const wood = '#a8733f';
     return [
       box(flat, 0.6, 0, 0.7, 9.4, wood, thin),
@@ -189,6 +225,11 @@ const THINGS = {
       box(flat, 0.6, 7.3, 6.3, 0.5, wood, thin),
       shape(flat, [[-0.6, 9.2], [3.75, 13.2], [8.1, 9.2]], '#3f8f4e', outlined),
       shape(flat, [[6.9, 5.8], [13.4, 0], [15.4, 0], [8, 6.6]], '#ffd166', outlined),
+      // And the swings beside it: a frame, two chains each and two seats.
+      stroke(flat, [[17, 0], [19, 9], [21, 0]], wood, 3),
+      stroke(flat, [[31, 0], [33, 9], [35, 0]], wood, 3),
+      box(flat, 18.6, 8.7, 14.8, 0.7, wood, thin),
+      ...[22.5, 28.5].flatMap((u) => [stroke(flat, [[u - 0.9, 8.7], [u - 0.9, 2.4]], '#8a93a3', 1.5), stroke(flat, [[u + 0.9, 8.7], [u + 0.9, 2.4]], '#8a93a3', 1.5), box(flat, u - 1.3, 2, 2.6, 0.5, '#e5484d', thin)]),
     ];
   },
   // A pickup, side on.
@@ -254,25 +295,6 @@ const WALLS = {
       ...ribs(flat, 3, wide, 4.5, top, eave),
     ];
   },
-  // The old shed, as a dugout: a bench along the back, bats in a rack and a cooler, chain
-  // link to the waist across the front, and a tin roof on timber posts.
-  dugout(flat, { tall, eave: front }) {
-    const { wide } = flat;
-    return [
-      box(flat, 0, 0, wide, front, '#33302c'),
-      box(flat, wide * 0.08, 1.5, wide * 0.6, 0.6, '#c49a63', thin),
-      ...[0.12, 0.38, 0.64].map((share) => box(flat, share * wide, 0, 0.5, 1.5, '#8a6a45')),
-      ...[0, 1.1, 2.2].map((u) => stroke(flat, [[wide * 0.74 + u, 0.3], [wide * 0.76 + u, 4.4]], '#d9a05b', 3)),
-      box(flat, wide * 0.87, 0, 2.6, 2.6, '#f28c28', thin),
-      box(flat, wide * 0.87 - 0.15, 2.6, 2.9, 0.6, '#fff', thin),
-      box(flat, 0, 0, wide, 3.6, '#c9cfd6', { opacity: 0.3 }),
-      stroke(flat, [[0, 3.6], [wide, 3.6]], '#8a93a3', 3),
-      ...[0, 1 / 3, 2 / 3, 1].map((share) => box(flat, share * (wide - 1.4), 0, 1.4, front, TIMBER, thin)),
-      shape(flat, [[-2, front - 0.6], [-0.5, tall + ROOFS.dugout], [wide + 0.5, tall + ROOFS.dugout], [wide + 2, front - 0.6]], TIN, outlined),
-      shape(flat, [[wide * 0.2, front - 0.4], [wide * 0.22, tall], [wide * 0.34, tall + 0.6], [wide * 0.37, front - 0.4]], RUST, { opacity: 0.55 }),
-      shape(flat, [[wide * 0.7, front - 0.4], [wide * 0.7, tall - 0.6], [wide * 0.78, tall - 0.2], [wide * 0.8, front - 0.4]], RUST, { opacity: 0.45 }),
-    ];
-  },
 };
 
 // The ground inside the bases, by what kind of place it is.
@@ -324,21 +346,22 @@ export function drawn(field) {
     const share = (degrees - rightEnd.at) / (360 + leftEnd.at - rightEnd.at);
     return around(rightEnd.far + (leftEnd.far - rightEnd.far) * share, degrees);
   });
-  // A plowed field past the fence goes a long way back: bare earth out to far trees, with
-  // its furrows running away. Anywhere else the trees are not far past the fence.
-  const plowed = look.beyond.plowed;
-  const treesAt = (degrees) => field.furthest + (plowed && degrees >= plowed.from && degrees <= plowed.to ? 420 : 34);
+  // The trees are not far past the fence, but where the ground `reaches` a long way back:
+  // so many degrees round, and so many feet further out. A reach that is `plowed` is bare
+  // earth, with its furrows running away.
+  const reaches = look.beyond.reaches ?? [];
+  const treesAt = (degrees) => field.furthest + (reaches.find((reach) => degrees >= reach.from && degrees <= reach.to)?.out ?? 34);
   const ridge = sweep(SIDES, -SIDES, -2, (degrees) => around(treesAt(degrees), degrees, 9 + 4 * Math.abs(Math.sin(degrees * 0.31)) + 2 * Math.abs(Math.sin(degrees * 0.83))));
   const outThere = sweep(-SIDES, SIDES, 2, (degrees) => around(treesAt(degrees), degrees));
-  const ploughed = plowed
-    ? [
-        {
-          area: [...sweep(plowed.from, plowed.to, 2, (degrees) => around(field.fenceAt(degrees).far, degrees)), ...sweep(plowed.to, plowed.from, -2, (degrees) => around(treesAt(degrees), degrees))],
-          fill: '#b89262',
-        },
-        ...sweep(plowed.from + 1, plowed.to, 2, (degrees) => ({ line: [around(field.fenceAt(degrees).far + 4, degrees), around(treesAt(degrees) - 2, degrees)], stroke: '#9b7647', width: 2, opacity: 0.5 })),
-      ]
-    : [];
+  const ploughed = reaches
+    .filter((reach) => reach.plowed)
+    .flatMap((reach) => [
+      {
+        area: [...sweep(reach.from, reach.to, 2, (degrees) => around(field.fenceAt(degrees).far, degrees)), ...sweep(reach.to, reach.from, -2, (degrees) => around(treesAt(degrees), degrees))],
+        fill: '#b89262',
+      },
+      ...sweep(reach.from + 1, reach.to, 2, (degrees) => ({ line: [around(field.fenceAt(degrees).far + 4, degrees), around(treesAt(degrees) - 2, degrees)], stroke: '#9b7647', width: 2, opacity: 0.5 })),
+    ]);
   // Bare ground along the foot of the fence, so many feet wide: a gravel drive, or a yard worn to dirt.
   const track = look.track
     ? [
@@ -372,7 +395,9 @@ export function drawn(field) {
   const half = PLATE.wide / 2;
   // Chalk is put down on a ball field. In a yard the lines are only worn in.
   const chalked = look.infield === 'skinned' ? 0.92 : 0.5;
-  const things = park.things.flatMap((thing) => THINGS[thing.kind]?.(thing) ?? []);
+  // What stands past the fence is drawn before the grass, and what is `near`, on the grass
+  // inside it, after everything that is on the ground.
+  const thingsThatAre = (near) => park.things.filter((thing) => Boolean(thing.near) === near).flatMap((thing) => THINGS[thing.kind]?.(thing) ?? []);
 
   // Where there is open ground past the fence, the ridge stands at the far side of it.
   // Otherwise the trees come right down to the fence.
@@ -381,7 +406,7 @@ export function drawn(field) {
     { area: [...ridge, ...(open ? outThere : foot)], fill: look.beyond.ridge },
     ...(open ? [{ area: [...[...outThere].reverse(), ...foot], fill: open }] : []),
     ...ploughed,
-    ...things,
+    ...thingsThatAre(false),
     { area: [...foot, ...behind], fill: look.grass },
     ...mown,
     ...worn,
@@ -408,5 +433,6 @@ export function drawn(field) {
       stroke: LINE,
       width: 3,
     },
+    ...thingsThatAre(true),
   ];
 }

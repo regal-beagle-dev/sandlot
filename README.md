@@ -451,7 +451,7 @@ A park is a size of its own, and so the game plays differently in each. They are
 
 | Park | Bases | Pitcher | Fence | What is there |
 | --- | --- | --- | --- | --- |
-| The barn | 52 ft | 40 ft | 135 ft to the barn, 160 to 168 ft down the lines | The barn is the wall straight out, 22 feet tall, with its low end, 12 feet, to the right. The dugout is to its left |
+| The barn | 52 ft | 40 ft | 131 ft to the barn, 160 to 168 ft down the lines | The barn is all of center field, 22 feet tall, with its low end, 12 feet, to the right |
 | Travis field | 60 ft | 46 ft | 200 ft, 4 ft tall | A ball field: a skinned infield, chalk, a scoreboard, lights |
 | Oma's front yard | 45 ft | 34 ft | 122 to 131 ft of rails | The gravel drive is the warning track, with the farmhouse across it |
 
@@ -460,27 +460,31 @@ A park is a size of its own, and so the game plays differently in each. They are
   count as picked.
 - **The barn and Oma's front yard are real places**, drawn from photographs of them. The
   photographs are not in this repository, and must not be: it is public.
-- **The barn is close and tall.** It is straight out, 135 feet away where the fence is 160
-  and more down the lines, so about one ball in six comes off it. A ball hit on a line
-  comes back off its front. One hit higher comes down on its tin roof, with a clang, runs
-  down the roof and drops off the eave, which gives a batter time for second. Only one
-  hit high clears the ridge, 22 feet up, for a home run. Its low end, to the right, is 12
-  feet, and takes less.
-- **Round the barn**: the old shed to its left is the dugout, with a bench, bats and a
-  cooler, and it is a wall too, 9 feet tall. Left field is chain link, with the farmhouse
-  and a big oak beyond it. Right field is a rail fence, with a plowed field past it that
-  goes back to far trees. The yard is worn bare along the foot of the barn.
+- **The barn is close and tall, and it is all of center field.** From behind the plate it
+  is the only thing to see: 131 feet away, where the fence is 160 and more down the
+  lines, so about one ball in six comes off it. A ball hit on a line comes back off its
+  front. One hit higher comes down on its tin roof, with a clang, runs down the roof and
+  drops off the eave, which gives a batter time for second. Only one hit high clears the
+  ridge, 22 feet up, for a home run. Its low end, to the right, is 12 feet, and takes
+  less.
+- **Round the barn**: the old shed is the dugout, in foul ground down the third base
+  line, with a bench, bats and a cooler. It is turned to face home, so that it can be
+  seen into. Left field is chain link, with grass going a long way back to the farmhouse
+  and a big oak. Right field is a rail fence, with a plowed field past it that goes back
+  to far trees. The yard is worn bare along the foot of the barn.
 - **Oma's front yard**: home plate is by her front door, so her house is behind whoever
   bats and is not in the picture. The gravel drive is the warning track, all the way
-  round inside a rail fence. Across it are the white farmhouse, with its porch and its
-  dormer, the swings, the tin shop with its trucks, an oak and two cedars.
+  round inside a rail fence. Past the left field corner is the barn, with the tin shop
+  beside it. Left field is the playground: a tower with a slide, and swings. The white
+  farmhouse, with its porch and its dormer, is from right of center round toward the
+  right field line, with cedars and an oak past it.
 - **A fence is as far and as tall as it is wherever the ball gets to it.** A park says it
   as a run of spots round from left to right, and a ball over a low part of it is a home
   run where the same ball comes back off the barn.
 - **A ball off a wall is never caught.** Whoever is nearest picks it up where it comes
-  down, and it is called for what it came off: "Off the barn roof", "Off the dugout",
-  "Off the fence".
-- **A smaller park has a less lively ball**, at 93 and 82 hundredths of the speed off the
+  down, and it is called for what it came off: "Off the barn roof", "Off the barn", "Off
+  the fence".
+- **A smaller park has a less lively ball**, at 94 and 82 hundredths of the speed off the
   bat, the way a yard is played with a softer one. Without it the yard would be all home
   runs. With it, a batter with loose timing scores a little under two runs an inning in
   every park. The barn and the yard have about twice the home runs of the ball field and

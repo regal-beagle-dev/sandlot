@@ -22,8 +22,8 @@ const CHAIN = { fill: '#c9cfd6', top: '#8a93a3', sheer: 0.4, posts: 6 };
 // How far out a straight wall is part of the way along it: one whose ends are both `far`
 // out and `end` degrees each side of its middle, at so many degrees from that middle.
 const alongWall = (far, end, at) => (far * Math.cos((end * Math.PI) / 180)) / Math.cos((at * Math.PI) / 180);
-// The barn and its low end are one wall, from 9 degrees left of straight out to 27 right.
-const BARN = { from: -9, to: 27, far: 140, low: 17 };
+// The barn and its low end are one wall, right across center field.
+const BARN = { from: -20, to: 22, far: 140, low: 12 };
 const BARN_MIDDLE = (BARN.from + BARN.to) / 2;
 
 /** Where somebody plays until they pick somewhere else. */
@@ -57,21 +57,21 @@ export const PARKS = [
       { kind: 'pole', far: 200, at: 45 },
     ],
   },
-  // The barn is straight out, close and tall: a ball off its roof comes back, and only one
-  // hit high goes over. Its low end, to the right, is easier. The old shed to its left is
-  // the dugout. The house is beyond left field, and right field is the plowed field.
+  // The barn is all of center field, close and tall: a ball off its roof comes back, and
+  // only one hit high goes over. Its low end, to the right, is easier. The old shed is
+  // the dugout, down the third base line. The house is a long way past left field, and
+  // right field is the plowed field.
   {
     id: 'the-barn',
     name: 'The barn',
     icon: '<path d="M3.5 13v8h17v-8" fill="#2b211c" stroke="#1d2136" stroke-width="2" stroke-linejoin="round"/><path d="M15 13h5.5v8H15z" fill="#ebe8df" stroke="#1d2136" stroke-width="1.4"/><path d="M9.2 13v8" stroke="#b48a5c" stroke-width="1.8"/><path d="M1.8 13 6 5.5h9l7.2 7.5Z" fill="#a4623a" stroke="#1d2136" stroke-width="2" stroke-linejoin="round"/>',
     bases: 52,
     mound: { z: 40, tall: 0.3, wide: 8 },
-    lively: 0.93,
+    lively: 0.94,
     fence: [
       { at: -100, far: 160, tall: 4, ...CHAIN },
       { at: -46, far: 168 },
-      { at: -31, far: 156, tall: 9, eave: 7.4, fill: '#33302c', top: '#b9bec4', straight: true, wall: 'dugout' },
-      { at: -12, far: 144, tall: 5, ...CHAIN },
+      { at: -24, far: 146 },
       { at: BARN.from, far: BARN.far, tall: 22, eave: 9.5, fill: '#2b211c', top: '#a4623a', straight: true, wall: 'barn' },
       { at: BARN.low, far: alongWall(BARN.far, BARN.to - BARN_MIDDLE, BARN.low - BARN_MIDDLE), tall: 12, eave: 9.5, fill: '#ebe8df', top: '#a4623a', straight: true, wall: 'lean-to' },
       { at: BARN.to, far: BARN.far, tall: 3.5, ...RAILS },
@@ -82,28 +82,30 @@ export const PARKS = [
       grass: '#86c25c',
       dirt: '#d2a56d',
       infield: 'paths',
-      // The yard is worn bare in front of the barn and the dugout, and here and there.
-      track: { from: -31, to: 27, wide: 11, fill: '#d2a56d' },
-      worn: [[-24, 102, 30], [10, 96, 22], [36, 112, 18], [-48, 118, 16]],
-      beyond: { ridge: '#6fa653', ground: '#9ccc6e', far: ['#e9f0cf', '#cfe0a0', '#b5d183'], plowed: { from: 28, to: 100 } },
+      // The yard is worn bare in front of the barn, and here and there.
+      track: { from: -24, to: 22, wide: 11, fill: '#d2a56d' },
+      worn: [[-30, 110, 26], [8, 94, 22], [36, 112, 18], [-52, 124, 16]],
+      // Past left field the grass goes a long way back to the house, and past right is the plowed field.
+      beyond: { ridge: '#6fa653', ground: '#9ccc6e', far: ['#e9f0cf', '#cfe0a0', '#b5d183'], reaches: [{ from: -100, to: -24, out: 250 }, { from: 24, to: 100, out: 420, plowed: true }] },
     },
     things: [
-      { kind: 'utility', far: 380, at: 44 },
-      { kind: 'utility', far: 330, at: 66 },
-      { kind: 'farmhouse', far: 236, at: -47 },
-      { kind: 'tree', far: 232, at: -70, tall: 44 },
-      { kind: 'garage', far: 206, at: -64, wide: 34 },
-      { kind: 'oak', far: 192, at: -23, tall: 66 },
-      { kind: 'tree', far: 190, at: 1, tall: 42 },
-      { kind: 'slim', far: 172, at: 31, tall: 44 },
-      { kind: 'slim', far: 168, at: 38, tall: 40 },
-      { kind: 'slim', far: 172, at: 47, tall: 46 },
+      { kind: 'utility', far: 380, at: 46 },
+      { kind: 'utility', far: 330, at: 68 },
+      { kind: 'tree', far: 330, at: -58, tall: 50 },
+      { kind: 'farmhouse', far: 310, at: -41 },
+      { kind: 'garage', far: 262, at: -70, wide: 34 },
+      { kind: 'oak', far: 232, at: -29, tall: 66 },
+      { kind: 'slim', far: 172, at: 30, tall: 44 },
+      { kind: 'slim', far: 168, at: 37, tall: 40 },
+      { kind: 'slim', far: 172, at: 46, tall: 46 },
       { kind: 'slim', far: 176, at: 62, tall: 42 },
-      { kind: 'barrel', far: 158, at: 35 },
+      { kind: 'barrel', far: 158, at: 34 },
+      { kind: 'dugout', far: 78, at: -63, near: true },
     ],
   },
   // Home plate is by Oma's front door, so her house is behind whoever bats. The gravel
-  // drive is the warning track, and across it are the farmhouse, the swings and the shop.
+  // drive is the warning track. The barn is past the left field corner, the swings are
+  // left field, and the farmhouse is from right of center round to the right field line.
   {
     id: 'omas-front-yard',
     name: 'Oma’s front yard',
@@ -126,17 +128,17 @@ export const PARKS = [
       beyond: { ridge: '#3d9a56', ground: '#86cc72', far: ['#d9ecd0', '#a9d893', '#86cc72'] },
     },
     things: [
-      { kind: 'utility', far: 226, at: -29 },
-      { kind: 'oak', far: 214, at: 33, tall: 70 },
-      { kind: 'oak', far: 222, at: 72, tall: 60 },
-      { kind: 'garage', far: 204, at: -40, wide: 42 },
-      { kind: 'cedar', far: 190, at: 49, tall: 40 },
-      { kind: 'cedar', far: 186, at: 58, tall: 34 },
-      { kind: 'truck', far: 186, at: -54, fill: '#5b6b7d' },
-      { kind: 'truck', far: 178, at: -66, fill: '#2f3a4a' },
-      { kind: 'oak', far: 184, at: -15, tall: 56 },
-      { kind: 'farmhouse', far: 176, at: 9 },
-      { kind: 'playset', far: 156, at: -22 },
+      { kind: 'utility', far: 236, at: -34 },
+      { kind: 'oak', far: 226, at: 58, tall: 64 },
+      { kind: 'garage', far: 226, at: -70, wide: 40 },
+      { kind: 'barn', far: 208, at: -50, wide: 84 },
+      { kind: 'truck', far: 182, at: -63, fill: '#5b6b7d' },
+      { kind: 'cedar', far: 190, at: 41, tall: 40 },
+      { kind: 'cedar', far: 184, at: 49, tall: 34 },
+      { kind: 'oak', far: 192, at: -4, tall: 58 },
+      { kind: 'farmhouse', far: 170, at: 19, wide: 64 },
+      { kind: 'truck', far: 166, at: -34, fill: '#2f3a4a' },
+      { kind: 'playset', far: 150, at: -19 },
     ],
   },
 ];

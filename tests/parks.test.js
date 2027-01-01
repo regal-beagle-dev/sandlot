@@ -90,12 +90,17 @@ test('the barn is straight out, close and tall, with a low end, and it is all on
     assert.ok(Math.abs(off) < 1e-6, `${degrees}: ${off}`);
     assert.equal(wall.tall, degrees < low.at ? 22 : degrees < low.to.at ? 12 : wall.tall);
   }
-  // Straight out is the barn, and nowhere else is as near.
-  assert.equal(field.runs[field.fenceAt(0).run].wall, 'barn');
+  // All of center field is the barn: whatever a batter sees from behind the plate, and
+  // nowhere else is as near.
+  for (let degrees = -18; degrees <= 20; degrees += 2) assert.ok(['barn', 'lean-to'].includes(field.runs[field.fenceAt(degrees).run].wall), `${degrees}`);
   for (const degrees of [-45, -30, 40, 45]) assert.ok(field.fenceAt(degrees).far > field.fenceAt(0).far + 10, `${degrees}`);
-  // The old shed is the dugout, to the left of it, and every building has a roof that begins somewhere.
-  const dugout = field.runs.find((run) => run.wall === 'dugout');
-  assert.ok(dugout.to.at < barn.at && dugout.at > -FAIR);
+  // The old shed is the dugout, in foul ground on the third base side, inside the fence.
+  const dugout = park('the-barn').things.find((thing) => thing.kind === 'dugout');
+  assert.ok(dugout.near && dugout.at < -FAIR - 10 && dugout.far < field.fenceAt(dugout.at).far - 40);
+  // The house is a long way past the left field fence.
+  const house = park('the-barn').things.find((thing) => thing.kind === 'farmhouse');
+  assert.ok(house.at < -30 && house.at > -FAIR - 5 && house.far > field.fenceAt(house.at).far + 100);
+  // Every building that is part of the fence has a roof that begins somewhere.
   for (const run of field.runs.filter((each) => each.wall)) {
     assert.ok(run.eave > 0 && run.eave < run.tall, run.wall);
     assert.ok(ROOFS[run.wall] > 0, run.wall);
@@ -106,8 +111,8 @@ test('the barn is straight out, close and tall, with a low end, and it is all on
 test('a ball that clears a low fence comes back off the barn, unless it is hit high', () => {
   const field = called('the-barn');
   // The same ball to right, over the rails, and straight out, at the barn.
-  const overRails = hit(100, 26, 40, field);
-  const atBarn = hit(100, 26, 0, field);
+  const overRails = hit(90, 30, 40, field);
+  const atBarn = hit(90, 30, 0, field);
   assert.equal(overRails.kind, 'homer');
   assert.equal(overRails.off, undefined);
   assert.notEqual(atBarn.kind, 'homer');
@@ -115,13 +120,13 @@ test('a ball that clears a low fence comes back off the barn, unless it is hit h
   // Hit high enough it goes over the barn too, and its low end takes less.
   assert.equal(hit(100, 40, 0, field).kind, 'homer');
   assert.notEqual(hit(88, 30, 0, field).kind, 'homer');
-  assert.equal(hit(88, 30, 22, field).kind, 'homer');
+  assert.equal(hit(88, 30, 17, field).kind, 'homer');
 });
 
 test('a ball that comes down on the barn roof runs down it and drops off the eave', () => {
   const field = called('the-barn');
   const barn = field.runs.find((run) => run.wall === 'barn');
-  const onTheRoof = hit(100, 26, 0, field);
+  const onTheRoof = hit(88, 30, 0, field);
   const offTheFront = hit(96, 20, 0, field);
   assert.deepEqual([onTheRoof.off.roof, field.runs[onTheRoof.off.run].wall], [true, 'barn']);
   assert.deepEqual([offTheFront.off.roof, field.runs[offTheFront.off.run].wall], [false, 'barn']);
@@ -142,7 +147,7 @@ test('a ball that comes down on the barn roof runs down it and drops off the eav
 
 test('a ball off a wall is picked up, and never caught', () => {
   const field = called('the-barn');
-  const offTheBarn = hit(100, 26, 0, field);
+  const offTheBarn = hit(88, 30, 0, field);
   const play = played(offTheBarn, { field });
   assert.equal(play.caught, false);
   assert.equal(play.outs, 0);
@@ -213,6 +218,15 @@ test('every park can be drawn: every piece has spots that are somewhere, and som
     const bare = drawn(laidOut({ ...each, things: [] })).length;
     for (const thing of each.things) assert.ok(drawn(laidOut({ ...each, things: [thing] })).length > bare, `${each.id}: ${thing.kind}`);
   }
+  // What is near, on the grass, is drawn after the ground it stands on, and so is on top of it.
+  const barnyard = drawn(called('the-barn'));
+  const plate = barnyard.findLastIndex((piece) => piece.fill === '#fff' && piece.area?.length === 5);
+  assert.ok(plate > 0 && plate < barnyard.length - 10);
+  // In Oma's yard the barn is past the left field corner, the swings are left field, and
+  // the farmhouse is right of center.
+  const yard = Object.fromEntries(park('omas-front-yard').things.map((thing) => [thing.kind, thing]));
+  assert.ok(yard.barn.at < -FAIR && yard.playset.at < -10 && yard.playset.at > -FAIR && yard.farmhouse.at > 10 && yard.farmhouse.at < FAIR);
+  for (const thing of Object.values(yard)) assert.ok(thing.far > called('omas-front-yard').fenceAt(thing.at).far + 10, thing.kind);
   // The barn has bare ground along its foot and a plowed field past its right field, and
   // Oma's yard a gravel drive all the way round.
   const fills = (id) => drawn(called(id)).map((piece) => piece.fill);

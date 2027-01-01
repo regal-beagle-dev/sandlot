@@ -1383,7 +1383,7 @@ function struckOutLooks(swinging) {
 
 // What a ball came back off, for saying so: a building by its name, and its roof when it
 // was the roof, or else the fence. Nothing for a ball that came off nothing.
-const BUILDINGS = { barn: 'the barn', 'lean-to': 'the barn', dugout: 'the dugout' };
+const BUILDINGS = { barn: 'the barn', 'lean-to': 'the barn' };
 function cameOff(flight) {
   if (!flight.off) return '';
   const building = BUILDINGS[field.runs[flight.off.run]?.wall];
