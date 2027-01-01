@@ -19,6 +19,10 @@ const ROLLS_UNDER = 4;
 const ROLLS = 18;
 // How much of its speed a ball comes back off the fence with.
 const OFF_THE_FENCE = 0.3;
+// A ball that comes down on a roof runs down it to the eave, gathering this much speed
+// downward every second, and drops off it this fast back toward home.
+const DOWN_A_ROOF = 6;
+const OFF_THE_EAVE = 4;
 // A ball hit high that comes down within this many bases' lengths of home is a pop-up.
 const POPPED = 110 / 60;
 const STEP = 1 / 120;
@@ -33,7 +37,9 @@ const FENCED = 100;
  * was, and how `far` it went: to where it came down, or for a ball on the ground to where it
  * stopped. A ball that first comes down before it is past the bases is on the ground.
  * `field` is the one it is hit on: its bases, and its fence, which is as far and as tall as
- * it is wherever the ball gets to it.
+ * it is wherever the ball gets to it. A ball that comes off the fence in the air says so in `off`:
+ * `after` how many seconds, which `run` of the fence, and whether that was a `roof`, which
+ * a wall is above its `eave`.
  */
 export function flown(from, velocity, field = USUAL) {
   const BASES = field.bases;
@@ -46,10 +52,23 @@ export function flown(from, velocity, field = USUAL) {
   let high = from.y;
   let over = false;
   let rolling = false;
+  let off;
+  let onRoof;
   let time = 0;
 
   for (let step = 0; time < LONGEST; step += 1, time += STEP) {
     if (step % 2 === 0) path.push({ ...ball });
+    if (onRoof) {
+      // Down the roof it goes, and off the eave, a little way back toward home.
+      going.y -= DOWN_A_ROOF * STEP;
+      ball.y += going.y * STEP;
+      if (ball.y <= onRoof.eave) {
+        going.x = -onRoof.x * OFF_THE_EAVE;
+        going.z = -onRoof.z * OFF_THE_EAVE;
+        onRoof = undefined;
+      }
+      continue;
+    }
     if (rolling) {
       const speed = Math.hypot(going.x, going.z);
       if (speed < 1.5) break;
@@ -96,11 +115,19 @@ export function flown(from, velocity, field = USUAL) {
     }
     // A ball on the ground is fair or foul where it passes the bases.
     if (!judged && landed && out >= BASES) judged = { x: ball.x, z: ball.z };
-    // What doesn't clear the fence comes back off it, and drops.
+    // What doesn't clear the fence comes back off it, and drops. On a roof it stays, and
+    // runs down it first.
     if (!over && out >= wall.far && ball.y <= wall.tall && Math.abs(spray) <= FENCED) {
       const [x, z] = [ball.x / out, ball.z / out];
+      const eave = field.runs?.[wall.run]?.eave;
+      const roof = eave !== undefined && ball.y > eave && !landed;
+      // Only a ball still in the air comes off it. One that rolls to it has only stopped there.
+      if (!landed) off ??= { after: time, run: wall.run, roof };
       const outward = going.x * x + going.z * z;
-      if (outward > 0) {
+      if (roof) {
+        onRoof = { x, z, eave };
+        Object.assign(going, { x: 0, y: 0, z: 0 });
+      } else if (outward > 0) {
         going.x -= (1 + OFF_THE_FENCE) * outward * x;
         going.z -= (1 + OFF_THE_FENCE) * outward * z;
       }
@@ -128,6 +155,7 @@ export function flown(from, velocity, field = USUAL) {
     high,
     lands: landed,
     rests,
+    ...(off && !over ? { off } : {}),
     at(seconds) {
       const along = Math.min(path.length - 1, Math.max(0, seconds / (2 * STEP)));
       const before = path[Math.floor(along)];

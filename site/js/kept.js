@@ -2,7 +2,7 @@
 // set for this game in the arcade's settings. Anything that doesn't fit is the usual.
 
 import { USUAL_BALLS } from './bucket.js';
-import { parkCalled } from './parks.js';
+import { HOME_PARK, parkCalled } from './parks.js';
 import { LEVELS, USUAL_LEVEL } from './mound.js';
 import { SPEEDS, USUAL_SPEED, partsFrom, pitchesFor } from './pitch.js';
 import { pointsFrom } from './stats.js';
@@ -40,7 +40,9 @@ export function choicesFrom(saved, stances = []) {
     stance: stances.includes(kept.stance) ? kept.stance : (stances[0] ?? 'classic'),
     parts: partsFrom(kept.parts),
     throws: Array.isArray(kept.throws) ? kept.throws.filter((name) => typeof name === 'string') : undefined,
-    park: parkCalled(kept.park).id,
+    // A park is somebody's own once they have picked one. Until then they play at the home park.
+    park: kept.parkPicked === true ? parkCalled(kept.park).id : HOME_PARK,
+    parkPicked: kept.parkPicked === true,
     best: kept.best && typeof kept.best === 'object' ? kept.best : undefined,
     mostRuns: Number.isInteger(kept.mostRuns) && kept.mostRuns > 0 ? kept.mostRuns : 0,
     mostStruckOut: Number.isInteger(kept.mostStruckOut) && kept.mostStruckOut > 0 ? kept.mostStruckOut : 0,

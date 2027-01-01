@@ -149,12 +149,18 @@ are.
   picked up, so it is another four tenths of a second before it could be thrown, and with
   nobody to be had they just hold on to it. A hit to the outfield becomes a single that
   goes nowhere.
+- **Whoever dived gets up before they run anywhere.** From the ground they can throw, to
+  whoever is covering a base. To take the ball to a base themselves they are a second
+  getting to their feet first, so nobody slides along the ground to a bag.
 - **A ball over an outfielder's head is a double.** They have to go back for it and turn
   round before they can throw.
 - **A throw can be a bad one**: about one in ten is in the dirt, which whoever takes it
   digs out a moment later, and about one in twenty-five is wide, which pulls them off the
   base. Either can let a runner off. A fielder can have rates of their own, `low` and
   `wide`, for when players have arms of their own.
+- **Whoever scores goes off to their dugout.** A runner who comes home gets up, if they
+  slid, is pleased about it for a moment, and jogs off to their side's dugout, where the
+  park has one, or off to their side of the field. They are gone when they get there.
 - **A runner slides** when they and the ball get to a base within about half a second of
   each other, safe or out, and gets up afterwards. Nobody slides into first.
 - **A batter finishes the swing, drops the bat and goes.** The bat lies where they stood
@@ -264,7 +270,8 @@ button on the card.
   bats the bottom.
 - **The sides change over on the field.** After the third out the camera goes up over the
   infield, the side that was in the field jogs off to its side of it, and the other side
-  jogs on. The home side's is by first and the visitors' by third.
+  jogs on. The home side's is by third and the visitors' by first: its dugout, where
+  the park has one there.
 - **Two sides, in their own shirts.** The home side is the player and all of the family,
   who bat in order, with eight of the kids from down the road in blue behind them in the
   field. The visitors are nine more of those kids in orange, who bat in order when the
@@ -451,25 +458,69 @@ A park is a size of its own, and so the game plays differently in each. They are
 
 | Park | Bases | Pitcher | Fence | What is there |
 | --- | --- | --- | --- | --- |
-| Travis field | 60 ft | 46 ft | 200 ft, 4 ft tall | A ball field: a skinned infield, chalk, a scoreboard, lights |
-| The barn | 52 ft | 40 ft | 146 to 176 ft of rails | The barn is the wall in right, 20 feet tall, with a silo beyond it |
-| Oma's front yard | 45 ft | 34 ft | 118 to 132 ft | The house is the wall in left, 17 feet tall, with a hedge, pickets and the road |
+| The barn | 52 ft | 40 ft | 131 ft to the barn, 160 to 168 ft down the lines | The barn is all of center field, 23 feet to its ridge, with its low end to the right |
+| Travis field | 60 ft | 46 ft | 200 ft, 4 ft tall | A ball field, all turf: green, and red where dirt would be, with a warning track, black chain link, a scoreboard that keeps the score, lights and a dugout each side |
+| Oma's front yard | 45 ft | 34 ft | 122 to 131 ft of rails | The gravel drive is the warning track, with the farmhouse across it |
 
+- **The barn is home.** It is where somebody plays until they pick another park, and the
+  first of the three to pick from. A park kept from before there was a home park doesn't
+  count as picked.
+- **All three are real places**, drawn from photographs of them. The photographs are not
+  in this repository, and must not be: it is public.
+- **Travis field is turf all over.** The green is carpet, and so is the red where a ball
+  field has dirt: the infield, the mound, round the plate, and a warning track all the
+  way round inside black chain link with a yellow cap.
+- **It is in a town, and there are no hills behind it.** Past the fence is a gravel walk,
+  then a parking lot behind center field with cars in it, whose roofs show over the fence
+  from behind the plate, and a small park either side: a playground with a slide and
+  swings and a picnic shelter to the left, and trees. The trees beyond are a long way
+  back.
+- **Its scoreboard keeps the score.** It stands past the fence in left center, where all
+  of it is seen from behind the plate, and says what the count at the top of the screen
+  says: in a game each side's runs and the inning, in an inning by itself the runs of
+  whoever is batting, in practice the fair balls, and a lamp for each ball, strike and
+  out, three, two and two, lit as they come.
+- **The barn is close and tall, and it is all of center field.** From behind the plate it
+  is the only thing to see: 131 feet away, where the fence is 160 and more down the
+  lines, so about one ball in six comes off it. A ball hit on a line comes back off its
+  front. One hit higher comes down on its tin roof, with a clang, runs down the roof and
+  drops off the eave, which gives a batter time for second. Only one hit high clears the
+  ridge, 23 feet up, for a home run. Its low end, to the right, is lower, and takes less.
+- **Round the barn**: the old shed is the dugout, in foul ground along the third base
+  line, open toward the field, with a bench down its back, bats and a cooler, and chain
+  link behind. From the seat up high it is seen from behind: a long tin roof down the
+  line. It is the home side's. Left field is chain link, with grass going a long way back to the farmhouse
+  and a big oak. Right field is a rail fence, with a plowed field past it that goes back
+  to far trees. The yard is worn bare along the foot of the barn.
+- **Oma's front yard**: home plate is by her front door, so her house is behind whoever
+  bats and is not in the picture. The gravel drive is the warning track, all the way
+  round inside a rail fence. Past the left field corner is the barn, with the tin shop
+  beside it. Left field is the playground: a tower with a slide, and swings. The white
+  farmhouse, with its porch and its dormer, is from right of center round toward the
+  right field line, with cedars and an oak past it.
 - **A fence is as far and as tall as it is wherever the ball gets to it.** A park says it
   as a run of spots round from left to right, and a ball over a low part of it is a home
   run where the same ball comes back off the barn.
-- **A smaller park has a less lively ball**, at 92 and 82 hundredths of the speed off the
+- **The barn is as tall as its roof is drawn**, wherever a ball gets to it: 23 feet along
+  the ridge, less where the roof is hipped at its left end, and from 15 feet down to 9
+  along its low end. A ball that gets to it below the roof just there comes back, however
+  near the top it was, and only one that clears what is drawn is gone.
+- **A ball off a wall is never caught.** Whoever is nearest picks it up where it comes
+  down, and it is called for what it came off: "Off the barn roof", "Off the barn", "Off
+  the fence".
+- **A smaller park has a less lively ball**, at 94 and 82 hundredths of the speed off the
   bat, the way a yard is played with a softer one. Without it the yard would be all home
-  runs. With it, a batter with loose timing scores about two runs an inning in every
-  park, and the yard has more home runs and fewer doubles.
+  runs. With it, a batter with loose timing scores a little under two runs an inning in
+  every park. The barn and the yard have about twice the home runs of the ball field and
+  fewer doubles.
 - **The fielders stand where the park puts them**: the infield by how far apart its bases
   are, and each outfielder about three quarters of the way to the fence behind them.
 - **What a park looks like is drawn from the same measures**, in `site/js/scenery.js`: the
-  fence, a wall that is the side of a building, the ground inside the bases (skinned, worn
-  into paths, or bare patches at the bases), and the things around it, each standing where
-  the park says. A new park is a new entry in the list.
-
-These three are a first drawing of each, from their names alone.
+  fence, a wall that is the side of a building, with a roof that begins at its eave, the
+  ground inside the bases (skinned, worn into paths, or bare patches at the bases), bare
+  ground along the foot of a fence, a plowed field, a walk or a parking lot past it, and
+  the things around it, each standing where the park says. A new park is a new entry in
+  the list.
 
 ## The field is to scale
 

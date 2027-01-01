@@ -22,6 +22,7 @@ import { faced } from './hitter.js';
 import { BALLS_WALK, OUTS, RUN_RULE, STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
 import { LEVELS, MIDDLE, YELLOW, goesTo, greenFor, inTheZone, markerAt, outside, stoppedAt } from './mound.js';
 import { PARKS, parkCalled } from './parks.js';
+import { doorOf } from './scenery.js';
 import { choicesFrom, keepSound, rulesFrom, soundOn } from './kept.js';
 import { PLACES, lineupFrom, statsOf } from './lineup.js';
 import { battingOrder, inTheField } from './positions.js';
@@ -102,10 +103,8 @@ const BACK_LOBBED = 2.2;
 const CATCH_MS = 640 * 0.5;
 // How fast the legs go for a batter walking back to first, as a share of a walk's.
 const WALKS_BACK = 1.4;
-// How far round the fence goes, each side of straight out, in degrees, and how much taller
-// than its wall a building that is part of it is drawn, with its roof, in feet.
+// How far round the fence goes, each side of straight out, in degrees.
 const FENCED = 100;
-const ROOFS = { barn: 9, house: 10 };
 
 // A player's pitch is caught as it crosses the zone, so that where the mitt takes it is
 // where it was against the zone's frame. For a batter nobody is there, and a pitch goes on
@@ -120,6 +119,10 @@ const AIM_STEP = 0.12;
 // The kids from down the road, in their own shirts. They are the other side in a game,
 // and bat when a player pitches an inning and there aren't three of the family to.
 const THEIR_SHIRT = '#c2410c';
+// Whoever scores goes off to their side's dugout: after this long at the plate, or this
+// long for one who slid in and has to get up, in seconds, and this fast, in feet a
+// second. A play they score on goes on this much longer, so that they are seen to go.
+const OFF_THE_PLATE = { after: 0.15, slid: 1, jogs: 15, seen: 1.3 };
 // When the sides change over in a game, one runs off the field and then the other runs on
 // to it: for this long each way, in milliseconds.
 const CHANGING_SIDES_MS = 2600;
@@ -128,8 +131,8 @@ const CHANGING_SIDES_MS = 2600;
 const SET_AFTER_MS = { theirs: 650, mine: 350 };
 // How much of the field the camera has in its picture while they do, as a share of how far
 // apart the bases are, which is the infield and a little round it. And how far along a
-// base line and out from it each side comes and goes from, the home side by first and the
-// visitors by third.
+// base line and out from it each side comes and goes from, the home side by third and the
+// visitors by first, where the park has no dugout there.
 const CHANGING_SHOWS = 1.2;
 const BENCH = { along: 0.5, out: 0.42 };
 
@@ -258,8 +261,21 @@ function say(call, says, big = false) {
 const pips = (name, of, filled) =>
   `<span class="pips ${name}">${Array.from({ length: of }, (_, nth) => `<i${nth < filled ? ' class="made"' : ''}></i>`).join('')}</span>`;
 
+// What a scoreboard says, where the park has one: each side's runs and the inning in a
+// game, the runs of whoever is batting in an inning by itself, the fair balls in practice,
+// and lamps for balls, strikes and outs, as a scoreboard has them: three, two and two.
+function onTheBoard(outs, runs) {
+  const lit = (name, many, of) => Array.from({ length: of }, (_, nth) => [`${name}-${nth}`, fielded() && many > nth]);
+  const lamps = Object.fromEntries([...lit('ball', inning.balls, 3), ...lit('strike', inning.strikes, 2), ...lit('out', outs, 2)]);
+  if (!fielded()) return { words: { home: String(tally.fair) }, lamps };
+  if (!game) return { words: { [pitching() ? 'guest' : 'home']: String(runs) }, lamps };
+  const { them, us } = score(game, runs);
+  return { words: { guest: String(them), home: String(us), inning: String(game.inning) }, lamps };
+}
+
 // While a play is on, the outs and runs it has made so far show before it is called.
 function count(sofar = { outs: 0, runs: 0 }) {
+  scene.board(onTheBoard(Math.min(OUTS, inning.outs + sofar.outs), inning.runs + sofar.runs));
   if (fielded()) {
     const board = find('.count');
     const [outs, runs] = [Math.min(OUTS, inning.outs + sofar.outs), inning.runs + sofar.runs];
@@ -399,6 +415,7 @@ const keep = () =>
     parts: choices.parts,
     throws: choices.throws,
     park: choices.park,
+    parkPicked: choices.parkPicked,
     best: choices.best,
     mostRuns: choices.mostRuns,
     mostStruckOut: choices.mostStruckOut,
@@ -613,8 +630,10 @@ function stand(where) {
 
 // The parks to choose from, each a small picture of itself.
 function fillParks() {
+  // The home park is the first to choose from, and the others come after it.
+  const home = parkCalled();
   find('.parks').replaceChildren(
-    ...PARKS.map((park) => {
+    ...[home, ...PARKS.filter((park) => park !== home)].map((park) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.setAttribute('aria-label', park.name);
@@ -622,6 +641,7 @@ function fillParks() {
       button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${park.icon}</svg>`;
       button.addEventListener('click', () => {
         choices.park = park.id;
+        choices.parkPicked = true;
         sounds.play('tap');
         goTo(park.id);
         fillReady();
@@ -1241,6 +1261,20 @@ function rule(since) {
   }
 }
 
+// Whoever has scored, so long after the ball was hit: a moment at the plate, pleased with
+// themselves if they slid in, and then off to their side's dugout at a jog. Once they are
+// there they are gone.
+function offToTheDugout(runner, since) {
+  const home = runner.sets + ((4 - runner.from) * field.bases) / runner.speed;
+  const gone = since - home - (runner.slides ? OFF_THE_PLATE.slid : OFF_THE_PLATE.after);
+  if (gone < 0) return { where: field.around[4], doing: runner.slides ? 'safe' : 'waiting' };
+  const bench = benchOf(pitching() ? 'them' : 'us');
+  const far = Math.hypot(bench.x, bench.z);
+  const ran = gone * OFF_THE_PLATE.jogs;
+  if (ran >= far) return { where: undefined, doing: 'waiting' };
+  return { where: { x: (bench.x * ran) / far, y: 0, z: (bench.z * ran) / far }, doing: bench.x < 0 ? 'left' : 'right' };
+}
+
 // Everybody who is running the bases, the batter and whoever was on ahead of them, in the
 // picture and on the map, `since` the ball was hit. Answers where the batter is.
 function runOn(since) {
@@ -1291,7 +1325,8 @@ function runOn(since) {
     const far = beyond(since + AHEAD)?.far;
     if (mine) put(atBat, far === undefined ? soon : { x: first.x + far * Math.SQRT1_2, y: 0, z: first.z + far * Math.SQRT1_2 }, doing, since);
     else if (scored && homer) onBases.push({ from: runner.from, who: runner.who, where: WELCOME[3 - runner.from], doing: hitterHome ? 'cheering' : 'clapping' });
-    else onBases.push({ from: runner.from, who: runner.who, where: scored ? undefined : soon, doing });
+    else if (scored) onBases.push({ from: runner.from, who: runner.who, ...offToTheDugout(runner, since) });
+    else onBases.push({ from: runner.from, who: runner.who, where: soon, doing });
     if (!isOut && !scored) shown.push(where);
     if (mine) batterAt = where;
   }
@@ -1378,6 +1413,15 @@ function struckOutLooks(swinging) {
   }, SPINS_MS + 40);
 }
 
+// What a ball came back off, for saying so: a building by its name, and its roof when it
+// was the roof, or else the fence. Nothing for a ball that came off nothing.
+const BUILDINGS = { barn: 'the barn', 'lean-to': 'the barn' };
+function cameOff(flight) {
+  if (!flight.off) return '';
+  const building = BUILDINGS[field.runs[flight.off.run]?.wall];
+  return building ? `${building}${flight.off.roof ? ' roof' : ''}` : 'the fence';
+}
+
 // A ball that was hit has come to something: it is counted and called.
 function countHit() {
   const { flight, play, timing } = hit;
@@ -1398,7 +1442,7 @@ function countHit() {
     const home = play.runners.filter((runner) => !runner.out && runner.to === 4).map((runner) => runner.who);
     intoTheBox('play', { play, home, scored: inning.runs - before.runs });
     if (game && play.muffed) (pitching() ? box.us : box.them).errors += 1;
-    const { call, says } = calledOut(play, flight.far, pitching());
+    const { call, says } = calledOut(play, flight.far, pitching(), cameOff(flight));
     // What is good news for a batter is bad news for whoever threw it.
     say(call, says, pitching() ? play.outs > 1 : homer || play.outs > 1);
     // An out has been heard already, when it was made.
@@ -1456,10 +1500,13 @@ function changeSides() {
   changing = { way: 'off', since: performance.now(), bench: benchOf(pitching() ? 'us' : 'them') };
 }
 
-// Where a side comes on to the field from, and goes off it to: out from the middle of a
-// base line, the home side's by first and the visitors' by third.
+// Where a side comes on to the field from, and goes off it to: the home side's by third
+// and the visitors' by first. It is the way in to its dugout, where the park has one on
+// that side, and otherwise out from the middle of its base line.
 function benchOf(whose) {
-  const sign = whose === 'us' ? 1 : -1;
+  const sign = whose === 'us' ? -1 : 1;
+  const dugout = field.park.things.find((thing) => thing.kind === 'dugout' && Math.sign(thing.line) === sign);
+  if (dugout) return doorOf(dugout);
   const along = (field.bases * BENCH.along) / Math.SQRT2;
   const out = (field.bases * BENCH.out) / Math.SQRT2;
   return { x: sign * (along + out), y: 0, z: along - out };
@@ -1624,8 +1671,7 @@ function overTheFence(ball) {
   const wall = field.fenceAt(spray);
   const far = farFromHome(ball);
   if (Math.abs(spray) > FENCED || far <= wall.far) return { past: false, behind: false };
-  const tall = wall.tall + (ROOFS[field.runs[wall.run]?.wall] ?? 0);
-  const top = scene.seen({ x: (ball.x / far) * wall.far, y: tall, z: (ball.z / far) * wall.far });
+  const top = scene.seen({ x: (ball.x / far) * wall.far, y: wall.tall, z: (ball.z / far) * wall.far });
   return { past: true, behind: scene.seen(ball).y > top.y };
 }
 
@@ -1634,6 +1680,11 @@ function overTheFence(ball) {
 function inPlay(now, seconds) {
   const since = (now - hit.since) / 1000;
   const { flight, play } = hit;
+  // A ball off a tin roof clangs, and off anything else thuds.
+  if (flight.off && !hit.cameOff && since >= flight.off.after) {
+    hit.cameOff = true;
+    sounds.play(flight.off.roof ? 'clang' : 'thud');
+  }
   // Once a fielder has it the ball is theirs. Until then it is where its flight has it.
   const flying = flight.at(since);
   const ball = (play.legs ? team.show(play, since, flying) : undefined) ?? flying;
@@ -1658,8 +1709,10 @@ function inPlay(now, seconds) {
     hit.called = true;
     countHit();
   }
-  // The play is over when it has been called and everybody is where they were going.
-  if (hit.called && since >= play.ends && !hit.over) {
+  // The play is over when it has been called and everybody is where they were going, and a
+  // little after that when somebody scored, who is still on their way off.
+  const ends = play.ends + (play.runs > 0 && flight.kind !== 'homer' ? OFF_THE_PLATE.seen : 0);
+  if (hit.called && since >= ends && !hit.over) {
     hit.over = true;
     void goOn(flight.kind === 'homer' ? AFTER_A_HOMER_MS : BETWEEN_MS);
   }
