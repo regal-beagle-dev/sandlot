@@ -16,7 +16,10 @@
 // The barn and Oma's front yard are real places, drawn from photographs of them. The
 // photographs are not kept here.
 
-const BLUE = { fill: '#2a6f97', top: '#ffd166' };
+// The ball field is turf all over: green where there would be grass and red where there
+// would be dirt, inside black chain link with a yellow cap.
+const TURF = { green: '#3f9f4b', red: '#b5532f' };
+const BLACK_CHAIN = { fill: '#20242e', top: '#ffd166', sheer: 0.6, posts: 5 };
 const RAILS = { fill: '#8a5a34', top: '#6e4526' };
 // Chain link is seen through, and has a post every so many degrees round.
 const CHAIN = { fill: '#c9cfd6', top: '#8a93a3', sheer: 0.4, posts: 6 };
@@ -40,15 +43,17 @@ export const PARKS = [
     mound: { z: 46, tall: 0.5, wide: 9 },
     lively: 1,
     fence: [
-      { at: -100, far: 200, tall: 4, ...BLUE },
+      { at: -100, far: 200, tall: 4, ...BLACK_CHAIN },
       { at: 100, far: 200 },
     ],
     look: {
-      grass: '#6cc45a',
-      mown: '#7fd06a',
-      dirt: '#d9a86c',
+      grass: TURF.green,
+      dirt: TURF.red,
+      mound: TURF.red,
       infield: 'skinned',
-      beyond: { ridge: '#2f8f4e', far: ['#cfe9cf', '#9fd68a', '#7fca6c'] },
+      // The warning track, all the way round, and a gravel walk past the fence.
+      track: { from: -100, to: 100, wide: 12, fill: TURF.red },
+      beyond: { ridge: '#2f8f4e', ground: '#cfc9b8', far: ['#cfe9cf', '#9fd68a', '#7fca6c'] },
       sign: true,
     },
     things: [
@@ -57,8 +62,8 @@ export const PARKS = [
       { kind: 'lights', far: 232, at: 58 },
       { kind: 'pole', far: 200, at: -45 },
       { kind: 'pole', far: 200, at: 45 },
-      { kind: 'dugout', line: -45, from: 18, to: 62, out: 18, paint: '#2a6f97', near: true },
-      { kind: 'dugout', line: 45, from: 18, to: 62, out: 18, paint: '#2a6f97', near: true },
+      { kind: 'dugout', line: -45, from: 18, to: 62, out: 18, paint: '#aeb6c2', near: true },
+      { kind: 'dugout', line: 45, from: 18, to: 62, out: 18, paint: '#aeb6c2', near: true },
     ],
   },
   // The barn is all of center field, close and tall: a ball off its roof comes back, and

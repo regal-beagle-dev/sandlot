@@ -328,7 +328,7 @@ function infield(field, look) {
       { area: ring(50 * size, moundAt), fill: look.dirt },
       { area: [{ x: 0, y: 0, z: inset }, { x: corner - inset, y: 0, z: corner }, { x: 0, y: 0, z: 2 * corner - inset }, { x: -(corner - inset), y: 0, z: corner }], fill: look.grass },
       { area: ring(11 * size, { x: 0, z: 1 }), fill: look.dirt },
-      { area: ring(mound.wide / 2, moundAt), fill: '#e3b77e' },
+      { area: ring(mound.wide / 2, moundAt), fill: look.mound ?? '#e3b77e' },
       slab,
     ];
   }
@@ -394,16 +394,6 @@ export function drawn(field) {
     : [];
   // And patches worn bare, each so many degrees round, so far out and so far across.
   const worn = (look.worn ?? []).map(([degrees, far, across]) => ({ area: ring(across / 2, around(far, degrees)), fill: look.dirt, opacity: 0.75 }));
-  const mown = look.mown
-    ? [0.525, 0.675, 0.825].map((share) => {
-        const far = (degrees) => field.fenceAt(degrees).far;
-        return {
-          area: [...sweep(-FAIR, FAIR, 5, (degrees) => around(far(degrees) * share, degrees)), ...sweep(FAIR, -FAIR, -5, (degrees) => around(far(degrees) * (share + 0.075), degrees))],
-          fill: look.mown,
-          opacity: 0.35,
-        };
-      })
-    : [];
   const batters = (side) => [
     { x: side * BOX.near, y: 0, z: BOX.back },
     { x: side * BOX.near, y: 0, z: BOX.front },
@@ -426,7 +416,6 @@ export function drawn(field) {
     ...ploughed,
     ...thingsThatAre(false),
     { area: [...foot, ...behind], fill: look.grass },
-    ...mown,
     ...worn,
     ...track,
     ...runs.flatMap((run, nth) => {

@@ -149,6 +149,9 @@ are.
   picked up, so it is another four tenths of a second before it could be thrown, and with
   nobody to be had they just hold on to it. A hit to the outfield becomes a single that
   goes nowhere.
+- **Whoever dived gets up before they run anywhere.** From the ground they can throw, to
+  whoever is covering a base. To take the ball to a base themselves they are a second
+  getting to their feet first, so nobody slides along the ground to a bag.
 - **A ball over an outfielder's head is a double.** They have to go back for it and turn
   round before they can throw.
 - **A throw can be a bad one**: about one in ten is in the dirt, which whoever takes it
@@ -456,14 +459,17 @@ A park is a size of its own, and so the game plays differently in each. They are
 | Park | Bases | Pitcher | Fence | What is there |
 | --- | --- | --- | --- | --- |
 | The barn | 52 ft | 40 ft | 131 ft to the barn, 160 to 168 ft down the lines | The barn is all of center field, 23 feet to its ridge, with its low end to the right |
-| Travis field | 60 ft | 46 ft | 200 ft, 4 ft tall | A ball field: a skinned infield, chalk, a scoreboard, lights, a dugout each side |
+| Travis field | 60 ft | 46 ft | 200 ft, 4 ft tall | A ball field, all turf: green, and red where dirt would be, with a warning track, black chain link, a scoreboard, lights and a dugout each side |
 | Oma's front yard | 45 ft | 34 ft | 122 to 131 ft of rails | The gravel drive is the warning track, with the farmhouse across it |
 
 - **The barn is home.** It is where somebody plays until they pick another park, and the
   first of the three to pick from. A park kept from before there was a home park doesn't
   count as picked.
-- **The barn and Oma's front yard are real places**, drawn from photographs of them. The
-  photographs are not in this repository, and must not be: it is public.
+- **All three are real places**, drawn from photographs of them. The photographs are not
+  in this repository, and must not be: it is public.
+- **Travis field is turf all over.** The green is carpet, and so is the red where a ball
+  field has dirt: the infield, the mound, round the plate, and a warning track all the
+  way round inside black chain link with a yellow cap.
 - **The barn is close and tall, and it is all of center field.** From behind the plate it
   is the only thing to see: 131 feet away, where the fence is 160 and more down the
   lines, so about one ball in six comes off it. A ball hit on a line comes back off its
