@@ -49,9 +49,12 @@ const roomFor = (takes) => Math.min(1.3, Math.max(0.85, takes / SPEEDS[USUAL_SPE
 
 const between = (value, from, to) => Math.min(1, Math.max(0, (value - from) / (to - from)));
 
-/** What to tell a batter about their timing. `early` is negative for a swing too soon. */
-export function timingOf(early, takes = SPEEDS[USUAL_SPEED]) {
-  const room = roomFor(takes);
+/**
+ * What to tell a batter about their timing. `early` is negative for a swing too soon, and
+ * `eye` is how much room this batter has, as a share of the usual.
+ */
+export function timingOf(early, takes = SPEEDS[USUAL_SPEED], eye = 1) {
+  const room = roomFor(takes) * eye;
   const out = Math.abs(early);
   if (out <= SQUARE * room) return 'just right';
   const little = out <= FAIR * room ? 'a little ' : 'too ';
@@ -61,11 +64,13 @@ export function timingOf(early, takes = SPEEDS[USUAL_SPEED]) {
 /**
  * What a swing does. `early` is how many milliseconds before the ball got there the bat
  * did, `ball` is where the ball crosses, `batter` is where they stand and which `hand`
- * they bat with, and `takes` is how long the pitch took to arrive.
+ * they bat with, and `takes` is how long the pitch took to arrive. A batter's `eye` is how
+ * much room they have to be early or late, and their `pop` how hard they hit it, each as a
+ * share of the usual.
  */
-export function swung({ early, ball, batter, hand, takes = SPEEDS[USUAL_SPEED] }, chance = Math.random) {
-  const room = roomFor(takes);
-  const timing = timingOf(early, takes);
+export function swung({ early, ball, batter, hand, takes = SPEEDS[USUAL_SPEED], eye = 1, pop = 1 }, chance = Math.random) {
+  const room = roomFor(takes) * eye;
+  const timing = timingOf(early, takes, eye);
   const out = Math.abs(early);
   if (out > TIPPED * room) return { kind: 'missed', timing, why: early < 0 ? 'early' : 'late' };
 
@@ -93,7 +98,7 @@ export function swung({ early, ball, batter, hand, takes = SPEEDS[USUAL_SPEED] }
   const wild = 8 + 22 * (1 - square);
   const loft = Math.min(70, Math.max(-12, 2 + 30 * height + (chance() - 0.5) * 2 * wild));
   // No two swings catch it quite the same.
-  const speed = HARDEST * (0.3 + 0.7 * square) * (0.84 + 0.16 * chance());
+  const speed = HARDEST * pop * (0.3 + 0.7 * square) * (0.84 + 0.16 * chance());
 
   const turned = (spray * Math.PI) / 180;
   const lifted = (loft * Math.PI) / 180;

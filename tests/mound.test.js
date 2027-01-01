@@ -24,11 +24,11 @@ test('the green is biggest for a fastball in the middle, and smaller for a curve
   assert.ok(greenFor('fastball') > greenFor('changeup'));
   assert.ok(greenFor('changeup') > greenFor('curve'));
   assert.ok(greenFor('fastball', CORNER) < greenFor('fastball', MIDDLE));
-  assert.ok(greenFor('curve', MIDDLE, 0.9) > greenFor('curve', MIDDLE, 0.5));
-  assert.ok(greenFor('curve', MIDDLE, 0.1) < greenFor('curve', MIDDLE, 0.5));
+  assert.ok(greenFor('curve', MIDDLE, 1.3) > greenFor('curve', MIDDLE));
+  assert.ok(greenFor('curve', MIDDLE, 0.7) < greenFor('curve', MIDDLE));
   // There is always some of it, and always some red at each end.
-  assert.ok(greenFor('curve', CORNER, 0) > 0.05);
-  assert.ok(greenFor('fastball', MIDDLE, 1) / 2 + YELLOW < 0.5);
+  assert.ok(greenFor('curve', CORNER, 0.1) >= 0.05);
+  assert.ok(greenFor('fastball', MIDDLE, 4) / 2 + YELLOW < 0.5);
 });
 
 test('the marker goes along the meter and back, once', () => {

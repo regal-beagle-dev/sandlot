@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { USUAL_BALLS } from '../site/js/bucket.js';
 import { rulesFrom } from '../site/js/kept.js';
+import { POINTS, USUAL_POINTS } from '../site/js/stats.js';
 import { PITCHES, SPEEDS, USUAL_SPEED, pitchesFor } from '../site/js/pitch.js';
 
 const read = (path) => readFileSync(new URL(`../site/${path}`, import.meta.url), 'utf8');
@@ -42,7 +43,11 @@ test('what the game tells the arcade about itself is what it reads back', () => 
   const about = JSON.parse(read('arcade.json'));
   assert.equal(about.title, 'Sandlot');
   assert.ok(read(about.picture).startsWith('<svg'));
-  const [speed, balls, pitches, pitching, games, runRule] = about.settings;
+  const [speed, balls, pitches, pitching, games, runRule, stats, points] = about.settings;
+  // Stats are off until a grown-up turns them on, and a player has as many points as the game gives one.
+  assert.deepEqual([stats.key, stats.default], ['stats', 'off']);
+  assert.deepEqual([points.key, points.min, points.max, points.default], ['stat-points', POINTS.min, POINTS.max, USUAL_POINTS]);
+  assert.equal(rulesFrom({ 'stat-points': points.default }).points, USUAL_POINTS);
   // So is a whole game, and an inning at bat that ends at five runs.
   assert.deepEqual([games.key, games.default, runRule.key, runRule.default], ['games', 'off', 'run-rule', 'off']);
   assert.deepEqual(rulesFrom({ games: 'on', 'run-rule': 'on' }), { ...rulesFrom(undefined), games: true, runRule: true });

@@ -6,7 +6,8 @@
 // the middle. A changeup has a batter out in front, and a curve is missed more, but less so
 // when the pitch before was the same. A fat one is seen all the way. A pitch outside the
 // zone is mostly let go for a ball, less so the nearer it is, and one that is chased is
-// missed more and hit softer.
+// missed more and hit softer. A pitcher with more velocity is harder to time, and one with
+// more break fools a batter more.
 
 import { edgeOf, outside } from './mound.js';
 
@@ -31,6 +32,10 @@ const FAT = 0.4;
 const SOLID = { fat: 1, middle: 0.94, corner: 0.12, fooled: 0.06, outside: 0.2 };
 // How far outside a pitch is, in feet, for a chase at it to be as bad as it gets.
 const WELL_OUTSIDE = 0.5;
+// What each level of a pitcher's velocity above the usual does to a batter's timing and to
+// how often they miss, and what each level of break does to how much a pitch fools them.
+const HEAT = { timing: 0.08, misses: 0.02 };
+const BITE = 0.15;
 
 // Near enough a bell: mostly close to nothing, now and then a long way out.
 const bell = (chance) => (chance() + chance() + chance() - 1.5) * 2;
@@ -38,21 +43,25 @@ const bell = (chance) => (chance() + chance() + chance() - 1.5) * 2;
 /**
  * What a batter makes of a pitch: where it goes `to`, which `kind` it is, how many
  * `strikes` they have, the kind of the `last` pitch they saw, and whether it is a `fat` one.
- * Answers whether they swing, and for a swing whether it `misses`, how many milliseconds
- * `early` the bat is, less than nothing being too soon, and how `solid` the bat is on it.
+ * `heat` and `bite` are how many levels above the usual the pitcher's velocity and break
+ * are. Answers whether they swing, and for a swing whether it `misses`, how many
+ * milliseconds `early` the bat is, less than nothing being too soon, and how `solid` the bat
+ * is on it.
  */
-export function faced({ to, kind = 'fastball', strikes = 0, last, fat = false }, chance = Math.random) {
+export function faced({ to, kind = 'fastball', strikes = 0, last, fat = false, heat = 0, bite = 0 }, chance = Math.random) {
   const edge = edgeOf(to);
   const out = outside(to);
   const far = Math.min(1, out / WELL_OUTSIDE);
-  const fooled = kind === 'fastball' ? 0 : (last === kind ? SEEN_BEFORE : 1) * (fat ? FAT : 1);
+  const fooled = kind === 'fastball' ? 0 : (last === kind ? SEEN_BEFORE : 1) * (fat ? FAT : 1) * Math.max(0.4, 1 + BITE * bite);
+  // A fat one is seen all the way, however hard it was thrown.
+  const hot = fat ? 0 : heat;
   const protecting = strikes >= 2;
   const inTheZone = protecting ? SWINGS.protecting : SWINGS.middle + (SWINGS.corner - SWINGS.middle) * edge;
   // A pitch that fools them is chased further.
   const chased = Math.min(0.9, CHASES.just * 3 ** (-out / CHASES.fades) * (1 + 0.6 * fooled) * (protecting ? CHASES.protecting : 1));
   if (chance() >= (out > 0 ? chased : inTheZone)) return { swings: false };
-  const misses = chance() < MISSES.middle + MISSES.corner * edge + (MISSES[kind] ?? 0) * fooled + MISSES.outside * far;
-  const spread = TIMING.middle + (TIMING.corner - TIMING.middle) * edge + (kind === 'curve' ? TIMING.curve * fooled : 0);
+  const misses = chance() < Math.max(0.02, MISSES.middle + MISSES.corner * edge + (MISSES[kind] ?? 0) * fooled + MISSES.outside * far + HEAT.misses * hot);
+  const spread = (TIMING.middle + (TIMING.corner - TIMING.middle) * edge + (kind === 'curve' ? TIMING.curve * fooled : 0)) * Math.max(0.6, 1 + HEAT.timing * hot);
   const early = bell(chance) * spread + (kind === 'changeup' ? TIMING.changeup * fooled : 0);
   const solid = fat ? SOLID.fat : SOLID.middle - SOLID.corner * edge - SOLID.fooled * fooled - SOLID.outside * far;
   return { swings: true, misses, early, solid };

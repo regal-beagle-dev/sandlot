@@ -49,13 +49,19 @@ export const YELLOW = 0.13;
 const GREEN = { fastball: 0.3, changeup: 0.24, curve: 0.2 };
 const AT_A_CORNER = 0.6;
 
+// However good a pitcher is, there is this much of the meter at least that isn't green, and
+// however tired, this much that is.
+const GREENEST = 0.6;
+const LEAST_GREEN = 0.05;
+
 /**
  * How much of the meter is green: more for a fastball than for a curve, less the nearer the
- * edge it is aimed, and more for a pitcher with more `skill`, from 0 to 1.
+ * edge it is aimed, and as much more or less as a pitcher's `control` says, as a share of
+ * the usual.
  */
-export function greenFor(kind, aim = MIDDLE, skill = 0.5) {
+export function greenFor(kind, aim = MIDDLE, control = 1) {
   const usual = GREEN[kind] ?? GREEN.fastball;
-  return usual * (1 - (1 - AT_A_CORNER) * edgeOf(aim)) * (0.7 + 0.6 * clamp(skill, 0, 1));
+  return clamp(usual * (1 - (1 - AT_A_CORNER) * edgeOf(aim)) * control, LEAST_GREEN, GREENEST);
 }
 
 /**

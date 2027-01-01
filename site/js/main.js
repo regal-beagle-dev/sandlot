@@ -20,10 +20,11 @@ import { MIDDLE, YELLOW, goesTo, greenFor, inTheZone, markerAt, outside, stopped
 import { PARKS, parkCalled } from './parks.js';
 import { choicesFrom, keepSound, rulesFrom, soundOn } from './kept.js';
 import { PARTS, PITCHES, SPEEDS, USUAL_SPEED, aimedAt, arrivesAt, partPicked, pitchPicked, pitchesPicked, thrown } from './pitch.js';
-import { ranTo } from './running.js';
+import { RUNS, ranTo } from './running.js';
 import { Scene } from './scene.js';
 import { Sounds } from './sounds.js';
 import { standIn } from './standin.js';
+import { PLAIN, STATS, buildFrom, left, leftInTheArm, playsAs, stepped } from './stats.js';
 import { SHIRT, Team, dressed } from './team.js';
 import { VERSION } from './version.js';
 
@@ -120,6 +121,12 @@ let pitched = { pitches: 0, struckOut: 0, walked: 0 };
 let game;
 let batted = { hits: 0, homers: 0, longest: 0 };
 let again = 'inning';
+// The player's stats as they have placed them, and what that build does when they hit, run
+// or pitch: nothing, until a grown-up turns stats on.
+let build = buildFrom(undefined);
+let plays = PLAIN;
+// How much further a pitch breaks for each level of break a pitcher has above the usual.
+const BREAKS_MORE = 0.12;
 // A player who pitches: where they are aiming, the pitch they have picked, the meter while
 // it runs with the wind-up beside it, the pitch the batter saw last, and a finger that is
 // moving the aim.
@@ -275,6 +282,7 @@ const keep = () =>
     mostRuns: choices.mostRuns,
     mostStruckOut: choices.mostStruckOut,
     won: choices.won,
+    build: choices.build,
   });
 
 // Goes to a park: the field is laid out, and the pitcher stands on its mound.
@@ -297,6 +305,24 @@ function cast(others) {
   mates = family.filter((each) => each !== arm);
   visitors = undefined;
   sides();
+}
+
+// Works out what the player's build does, from what they kept and the points a grown-up
+// gives them. It is theirs alone: everybody else plays as the game does without stats.
+function buildUp() {
+  build = buildFrom(choices.build, rules.points);
+  plays = rules.stats ? playsAs(build) : PLAIN;
+  if (me) me.speed = RUNS * plays.legs;
+}
+
+// How much of the usual green the player has on the meter now: their control, less
+// whatever has gone out of their arm.
+const control = () => plays.green * leftInTheArm(pitched.pitches, plays.lasts);
+
+// A pitch as the player throws it: one with more break moves more on the way.
+function pitchOf(kind) {
+  const more = Math.max(0.5, 1 + BREAKS_MORE * plays.bite);
+  return { ...PITCHES[kind], down: PITCHES[kind].down * more, across: PITCHES[kind].across * more };
 }
 
 // Who throws and who bats, for the way that is being played. A player who pitches an inning
@@ -377,6 +403,9 @@ function fillReady() {
   find('.stance-name').textContent = choices.stance.replace('-', ' ');
   find('.pitch-inning').hidden = !rules.pitching;
   find('.play-game').hidden = !rules.games;
+  find('.statted').hidden = !rules.stats;
+  const spare = left(build, rules.points);
+  find('.to-build').textContent = spare === 0 ? 'Change them' : spare === 1 ? '1 point to place' : `${spare} points to place`;
   const bests = [];
   if (rules.games && choices.won) bests.push(`Games won: ${choices.won}`);
   if (choices.mostRuns) bests.push(`Most runs in an inning: ${choices.mostRuns}`);
@@ -427,6 +456,44 @@ function fillKinds() {
         keep();
       });
       return button;
+    }),
+  );
+}
+
+// The card a player places their points on: every stat with its level as dots, a button to
+// take a point off and one to put one on, and how many there are still to place.
+function fillBuild() {
+  const spare = left(build, rules.points);
+  find('.whose').textContent = player?.nickname ? `${player.nickname}’s stats` : 'Your stats';
+  find('.points').textContent = spare === 0 ? 'Every point is placed' : spare === 1 ? '1 point to place' : `${spare} points to place`;
+  // The ones that do nothing yet are only named, so nobody spends a point on them.
+  find('.soon').textContent = `Soon: ${STATS.filter((stat) => stat.soon).map((stat) => stat.name.toLowerCase()).join(', ')}`;
+  find('.stats').replaceChildren(
+    ...STATS.filter((stat) => !stat.soon).map((stat) => {
+      const row = document.createElement('div');
+      row.className = 'stat';
+      row.innerHTML = `<span><b>${stat.name}</b><small>${stat.says}</small></span>`;
+      const level = build[stat.key];
+      const button = (by, sign, word) => {
+        const made = document.createElement('button');
+        made.type = 'button';
+        made.textContent = sign;
+        made.setAttribute('aria-label', `${word} ${stat.name.toLowerCase()}`);
+        made.disabled = stepped(build, stat.key, by, rules.points) === build;
+        made.addEventListener('click', () => {
+          build = stepped(build, stat.key, by, rules.points);
+          sounds.play('tap');
+          fillBuild();
+        });
+        return made;
+      };
+      const dots = document.createElement('span');
+      dots.className = 'level';
+      dots.setAttribute('role', 'img');
+      dots.setAttribute('aria-label', `${level} of 5`);
+      dots.innerHTML = Array.from({ length: 5 }, (_, nth) => `<i${nth < level ? ' class="has"' : ''}></i>`).join('');
+      row.append(button(-1, '−', 'Less'), dots, button(1, '+', 'More'));
+      return row;
     }),
   );
 }
@@ -521,6 +588,7 @@ async function enter(who, players = []) {
   rules = rulesFrom(settings);
   goTo(choices.park);
   cast(players.filter((each) => each.id !== player?.id));
+  buildUp();
   getReady();
 }
 
@@ -545,6 +613,7 @@ async function playBall(as) {
   const settings = await jamma?.settings?.();
   if (settings) rules = rulesFrom(settings);
   fillKinds();
+  buildUp();
   again = as;
   // A grown-up can have turned a way of playing off since it was offered.
   game = as === 'game' && rules.games ? started() : undefined;
@@ -629,7 +698,7 @@ function takeAim() {
 // green and how much yellow, and how it was stopped, once it has been.
 function showMeter() {
   const bar = find('.meter');
-  bar.style.setProperty('--green', String(meter?.green ?? greenFor(throwing, aim)));
+  bar.style.setProperty('--green', String(meter?.green ?? greenFor(throwing, aim, control())));
   bar.style.setProperty('--yellow', String(YELLOW));
   bar.dataset.made = meter?.made ?? '';
   if (!meter) bar.firstElementChild.style.left = '0%';
@@ -645,7 +714,7 @@ function aimAt(spot) {
 function windUp() {
   if (main.dataset.step !== 'aim') return;
   main.dataset.step = 'meter';
-  meter = { since: performance.now(), green: greenFor(throwing, aim), mine: go };
+  meter = { since: performance.now(), green: greenFor(throwing, aim, control()), mine: go };
   showMeter();
   say('', '');
   sounds.play('tap');
@@ -674,11 +743,11 @@ async function deliver({ mine, made }) {
   pitched.pitches += 1;
   const kind = throwing;
   const to = goesTo(aim, kind, made);
-  const takes = SPEEDS[USUAL_SPEED] * PITCHES[kind].slower;
-  pitch = { from, to, takes, kind, since: performance.now(), at: thrown(from, to, takes, PITCHES[kind], choices.hand), over: false, ball: outside(to) > 0 };
+  const takes = SPEEDS[USUAL_SPEED] * PITCHES[kind].slower * plays.quick;
+  pitch = { from, to, takes, kind, since: performance.now(), at: thrown(from, to, takes, pitchOf(kind), choices.hand), over: false, ball: outside(to) > 0 };
   // The catcher's mitt goes to where the pitch is going, and the ring stays where it was aimed.
   scene.aim(aim, to);
-  swingAt(pitch, faced({ to, kind, strikes: inning.strikes, last: lastSeen, fat: made === 'red' }));
+  swingAt(pitch, faced({ to, kind, strikes: inning.strikes, last: lastSeen, fat: made === 'red', heat: plays.heat, bite: plays.bite }));
   lastSeen = kind;
 }
 
@@ -743,7 +812,9 @@ function meet(thrownThen) {
   const line = spot.z + OUT_FRONT;
   const crosses = arrivesAt(from, to, takes, line);
   const ball = pitch.at(crosses);
-  const result = swung({ early: swungAt + CONTACT_MS - (since + crosses), ball, batter: spot, hand: batsAs().hand, takes });
+  // The player's own stats are theirs. Whoever else they swing for hits as anybody does.
+  const mine = lineup[up] === me ? { eye: plays.room, pop: plays.pop } : {};
+  const result = swung({ early: swungAt + CONTACT_MS - (since + crosses), ball, batter: spot, hand: batsAs().hand, takes, ...mine });
   if (result.kind === 'missed') {
     pitch.missed = result;
     sounds.play('whiff');
@@ -759,7 +830,8 @@ function putInPlay(from, velocity, timing) {
   // A ball is as lively as the place it is hit in: a yard's doesn't carry like a ball field's.
   const off = { x: velocity.x * field.lively, y: velocity.y * field.lively, z: velocity.z * field.lively };
   const flight = flown(from, off, field);
-  const play = team.out ? played(flight, { on: inning.on, outs: inning.outs, field, who: lineup[up], chance: Math.random }) : alone(flight, { field });
+  const speed = lineup[up].speed;
+  const play = team.out ? played(flight, { on: inning.on, outs: inning.outs, field, who: lineup[up], speed, chance: Math.random }) : alone(flight, { field, speed });
   hit = { flight, play, since: performance.now(), timing, outs: 0, runs: 0, pops: 0, rulings: rulingsOf(play) };
   sounds.play(play.foul ? 'foul' : 'crack');
   // A batter is told how their timing was. A pitcher isn't told the batter's.
@@ -1243,6 +1315,19 @@ find('.play-inning').addEventListener('click', () => playBall('inning'));
 find('.pitch-inning').addEventListener('click', () => playBall('pitching'));
 find('.again').addEventListener('click', () => playBall(again));
 find('.play-game').addEventListener('click', () => playBall('game'));
+find('.to-build').addEventListener('click', () => {
+  sounds.play('tap');
+  fillBuild();
+  show('build');
+});
+find('.built').addEventListener('click', () => {
+  choices.build = build;
+  buildUp();
+  sounds.play('tap');
+  keep();
+  fillReady();
+  show('ready');
+});
 find('.change').addEventListener('click', getReady);
 
 find('.sound').setAttribute('aria-pressed', String(sounds.on));
