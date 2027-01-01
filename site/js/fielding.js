@@ -36,8 +36,14 @@ const OUTS = 3;
 const WITHIN_REACH = 4.5;
 // A ball in the air is caught this high, as it comes down.
 const CAUGHT_AT = 4;
-// How long after the ball is hit a batter is out of the box and running.
+// How long after the ball is hit a batter is out of the box and running. One who has hit
+// it over the fence stands and watches it go first.
 const GETS_GOING = 0.3;
+export const ADMIRES = 1;
+// After a ball over the fence the catcher comes out in front of the plate, this far, so
+// as not to be in the way of everybody coming home: from this long after it is hit, at a walk.
+const OUT_IN_FRONT = { x: 0, z: 12 };
+const STEPS_OUT = { after: 1.6, walks: 6 };
 // A runner on base goes this long after a ball is hit on the ground, and this long after
 // one in the air, which they watch first. With two out they go on anything.
 const JUMPS = 0.25;
@@ -51,8 +57,10 @@ const SURE_BY = 0.3;
 // A runner who didn't have to run has to be tagged, which takes this long once the ball
 // is there. One who had to is out when the ball is.
 const TAG_TAKES = 0.35;
-// A throw is still made at a runner who will beat it by less than this.
+// A throw is still made at a runner who will beat it by less than this, and from the
+// outfield at one coming home who will beat it by less than this.
 const WORTH_A_THROW = 1.1;
+const WORTH_A_THROW_HOME = 1.8;
 // A fielder dives for a ball they have run this far for: in the air, when they get under it
 // with less than this to spare, and on the ground, when it is going by this fast across the
 // way they are running. An outfielder has to have come a long way: a short run to a fly is
@@ -61,12 +69,12 @@ const DIVES_PAST = 12;
 const DIVES_PAST_DEEP = 26;
 const DIVES_WITHIN = 0.1;
 const DIVES_AT = 30;
-const GETS_UP = 0.5;
+const GETS_UP = 0.3;
 // Laid right out, an infielder stops a ball on the ground that is this much of a second
 // past where they could run to. It is knocked down, not picked up, so they are longer
 // again before they could throw it, and with nobody to be had they hold on to it.
 const DIVE_GAINS = 0.2;
-const KNOCKED_DOWN = 0.7;
+const KNOCKED_DOWN = 0.4;
 // An outfielder who went back on a ball hit over them has to turn round with it.
 const WENT_BACK = 15;
 const TURNS_ROUND = 0.5;
@@ -104,7 +112,8 @@ const reachesOn = (apart) => (runner, base = runner.to) =>
  */
 export function alone(flight, { speed = RUNS, field = USUAL } = {}) {
   if (flight.kind === 'foul') return { bases: 0, foul: true, runners: [], calls: flight.lasts, ends: flight.lasts };
-  const batter = { from: 0, to: flight.kind === 'homer' ? 4 : 1, speed, sets: GETS_GOING };
+  const homer = flight.kind === 'homer';
+  const batter = { from: 0, to: homer ? 4 : 1, speed, sets: homer ? ADMIRES : GETS_GOING };
   return { bases: batter.to, runners: [batter], calls: flight.lasts, ends: Math.max(flight.lasts, reachesOn(field.bases)(batter)) };
 }
 
@@ -177,6 +186,7 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
 
   if (flight.kind === 'homer') {
     for (const runner of runners) runner.to = 4;
+    batter.sets = ADMIRES;
     // The outfielder it goes over runs back for it as far as the fence, and watches it go.
     let when = 0;
     while (when < flight.lasts && Math.hypot(flight.at(when).x, flight.at(when).z) < field.fenceAt((Math.atan2(flight.at(when).x, flight.at(when).z) * 180) / Math.PI).far) when += 0.05;
@@ -185,6 +195,9 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
     const pullsUp = { x: (over.x / far) * (far - SHORT_OF_THE_FENCE), z: (over.z / far) * (far - SHORT_OF_THE_FENCE) };
     const chases = nearest(pullsUp, OUTFIELD.filter((name) => name in fielders));
     const legs = chases ? { [chases]: [{ to: pullsUp, by: getsTo(chases, pullsUp) }] } : {};
+    if (fielders.catcher) {
+      legs.catcher = [{ to: OUT_IN_FRONT, from: STEPS_OUT.after, by: STEPS_OUT.after + apart(fielders.catcher, OUT_IN_FRONT) / STEPS_OUT.walks }];
+    }
     return settled({ calls: flight.lasts, legs, ...(chases ? { watches: chases } : {}) });
   }
 
@@ -415,9 +428,15 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
         const most = ahead && ahead.to < 4 ? ahead.to - 1 : 4;
         while (runner.to < most && sureOf(runner, runner.to + 1, first)) runner.to += 1;
       });
+      // From the outfield, with somebody on their way home who won't be there long before
+      // the ball could be, it goes home for them, by way of the cutoff when it is a long
+      // way: a play at the plate, though they were sure of beating it. The last of them is
+      // the one to try for.
+      const home = deep && covers[4] ? sent(first, 4).arrives : 0;
+      const scoring = runners.findLast((runner) => runner.to === 4 && home - reaches(runner) < WORTH_A_THROW_HOME);
       // An infielder who was laid out to stop it just holds on to it.
       const lead = runners.find((runner) => runner.to < 4);
-      if (!(got.stopped && !deep)) goes(sent(first, lead ? lead.to + 1 : 2));
+      if (!(got.stopped && !deep)) goes(sent(first, scoring ? 4 : lead ? lead.to + 1 : 2));
     }
   }
 

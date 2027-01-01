@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BASES } from '../site/js/field.js';
-import { ARM, FIELDER_RUNS, HOLDS, POSITIONS, REACTS, RELAYS, alone, onTheWay, played, runnerAt } from '../site/js/fielding.js';
+import { ADMIRES, ARM, FIELDER_RUNS, HOLDS, POSITIONS, REACTS, RELAYS, alone, onTheWay, played, runnerAt } from '../site/js/fielding.js';
 import { flown } from '../site/js/flight.js';
 import { AROUND } from '../site/js/running.js';
 import { chances } from './chance.js';
@@ -181,11 +181,47 @@ test('a ball deep in the outfield comes in by way of a cutoff, and the other one
   const [out, on] = play.throws;
   assert.equal(out.takes, 'short');
   assert.equal(out.base, undefined);
+  // The runner from second is home long before it could be, so it comes in ahead of the batter.
   assert.deepEqual([on.by, on.base], ['short', 3]);
   assert.ok(on.leaves >= out.arrives + RELAYS - 1e-9);
   for (const thrown of play.throws) assert.ok(Math.hypot(thrown.to.x - thrown.from.x, thrown.to.z - thrown.from.z) <= ARM + 1e-9);
   // The cutoff goes out to where the throw is coming.
   assert.deepEqual(play.legs.short.at(-1).to, out.to);
+});
+
+test('with a runner coming home who won’t be there long before the ball, it goes home by the cutoff', () => {
+  // A double to centre with a runner on first, who scores.
+  const play = played(hit(74, 26, -12), { on: FIRST });
+  assert.equal(play.by, 'centre');
+  assert.equal(play.bases, 2);
+  const runner = from(play, 1);
+  assert.equal(runner.to, 4);
+  assert.equal(runner.out, undefined);
+  assert.equal(play.runs, 1);
+  // Out to the cutoff, and on to the catcher: not across to third, ahead of the batter.
+  assert.deepEqual(
+    play.throws.map((thrown) => [thrown.by, thrown.takes, thrown.base]),
+    [
+      ['centre', 'short', undefined],
+      ['short', 'catcher', 4],
+    ],
+  );
+  // They were sure of beating it, and do, but not by much: it is a play at the plate, with
+  // a slide, and isn't called until the ball is in.
+  const home = runner.sets + (3 * BASES) / runner.speed;
+  const ball = play.throws.at(-1).arrives;
+  assert.ok(home < ball + 0.4 && home > ball - 1.8, `${home} against ${ball}`);
+  assert.ok(runner.tight && runner.slides);
+  assert.ok(play.calls >= ball);
+  // With nobody on it is only a double, and the ball comes in ahead of the batter, to third.
+  const empty = played(hit(74, 26, -12));
+  assert.equal(empty.bases, 2);
+  assert.equal(empty.throws.at(-1).base, 3);
+  // A runner who will be home long before it isn't thrown at: from third on a single.
+  const single = played(hit(70, 22, 24), { on: [false, false, true] });
+  assert.equal(single.by, 'right');
+  assert.equal(from(single, 3).to, 4);
+  assert.equal(single.throws.at(-1).base, 2);
 });
 
 test('every base somebody could come to has a fielder going to it', () => {
@@ -251,9 +287,10 @@ test('an infielder laid out stops a ball that was going through, and holds it wh
   // Past the third baseman's glove side, hard: it was the left fielder's.
   const stop = played(hit(84, -2, -30));
   assert.deepEqual([stop.by, stop.stopped, stop.dived], ['third', true, true]);
-  // The ball is knocked down, so it is a long while before it can be thrown.
+  // The ball is knocked down, so it is a while before it can be thrown: they have to get
+  // up, and to pick it up.
   const [thrown] = stop.throws;
-  if (thrown) assert.ok(thrown.leaves >= stop.at + HOLDS + 1.2 - 1e-9);
+  if (thrown) assert.ok(thrown.leaves >= stop.at + HOLDS + 0.7 - 1e-9);
   assert.equal(stop.bases, 1);
   // A little further over nobody can reach it, and it is a single to left.
   const through = played(hit(84, -2, -26));
@@ -343,8 +380,10 @@ test('a fielder dives for a ball at full stretch, and a runner slides when it is
   assert.deepEqual([play.by, play.dived], ['third', true]);
   assert.equal(from(play, 1).slides, true);
   assert.equal(from(play, 0).slides, false);
-  // They are longer getting rid of it than a fielder who stayed on their feet.
-  assert.ok(play.throws[0].leaves >= play.at + HOLDS + 0.5 - 1e-9);
+  // They are longer getting rid of it than a fielder who stayed on their feet, but not by
+  // so much that a dive never gets anybody: up and throwing in a little over a second.
+  assert.ok(play.throws[0].leaves >= play.at + HOLDS + 0.3 - 1e-9);
+  assert.ok(played(hit(48, 25, -21)).throws[0].leaves <= play.at + HOLDS + 0.3 + 1e-9);
   // A ground ball hit at somebody is neither.
   const routine = played(hit(78, -3, -15));
   assert.equal(routine.dived, false);
@@ -441,7 +480,7 @@ test('a ball over the fence has the outfielder it goes over run back for it, and
   assert.equal(play.by, undefined);
   assert.deepEqual([play.bases, play.runs, play.outs], [4, 2, 0]);
   assert.equal(play.watches, 'left');
-  assert.deepEqual(Object.keys(play.legs), ['left']);
+  assert.deepEqual(Object.keys(play.legs).sort(), ['catcher', 'left']);
   const [{ to, by }] = play.legs.left;
   // They pull up short of the fence, under where it went over, having gone back from where they stood.
   const out = Math.hypot(to.x, to.z);
@@ -452,6 +491,31 @@ test('a ball over the fence has the outfielder it goes over run back for it, and
   // To the other side it is the right fielder's to chase, and straight away the centre fielder's.
   assert.equal(played(hit(108, 30, 25)).watches, 'right');
   assert.equal(played(hit(108, 30, 1)).watches, 'centre');
+});
+
+test('whoever hits one over the fence watches it go, and the catcher comes out in front of the plate', () => {
+  const play = played(hit(108, 30, -25), { on: [true, false, false] });
+  const batter = play.runners.find((runner) => runner.from === 0);
+  // The batter stands there a moment longer than on any other hit, and still gets home.
+  assert.equal(batter.sets, ADMIRES);
+  assert.ok(ADMIRES > runnerAt(0) + 0.5);
+  assert.ok(play.ends >= ADMIRES + (4 * BASES) / 17);
+  // A runner on base doesn't wait for them.
+  assert.ok(play.runners.find((runner) => runner.from === 1).sets < ADMIRES);
+  // The catcher walks out toward the mound once it is plain the ball is gone, clear of the
+  // lines from third and to first, and is there long before anybody comes home.
+  const [{ to, from, by }] = play.legs.catcher;
+  assert.ok(to.z > 6 && to.z < 15 && Math.abs(to.x) < 2, JSON.stringify(to));
+  assert.ok(to.z / Math.SQRT2 > 4);
+  assert.ok(from > 1 && by > from && by < 5);
+  const stands = onTheWay(POSITIONS.catcher, play.legs.catcher, 0.5);
+  assert.deepEqual([stands.x, stands.z, stands.moving], [POSITIONS.catcher.x, POSITIONS.catcher.z, false]);
+  assert.ok(onTheWay(POSITIONS.catcher, play.legs.catcher, (from + by) / 2).moving);
+  // On any other hit the batter is off at once.
+  assert.ok(played(hit(75, 5, -18)).runners.find((runner) => runner.from === 0).sets < 0.5);
+  // With nobody in the field there is nobody to step out, and the batter still watches.
+  const practice = alone(hit(108, 30, -25));
+  assert.equal(practice.runners[0].sets, ADMIRES);
 });
 
 test('a fielder on the way somewhere says where they are going, and nothing once they are there', () => {
