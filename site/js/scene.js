@@ -94,6 +94,13 @@ export class Scene {
     this.ground = made('rect', { fill: 'url(#far)' });
     this.field.append(this.sky, ...this.clouds.flat(), this.ground);
     this.pieces = drawn(field).map((piece) => {
+      // Words are written at a spot, and are as big as they are tall there.
+      if (piece.says !== undefined) {
+        const words = made('text', { 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-weight': 800, fill: piece.fill });
+        words.textContent = piece.says;
+        this.field.append(words);
+        return { element: words, at: piece.at, tall: piece.tall, name: piece.name };
+      }
       const element = made(piece.area ? 'polygon' : 'polyline', {
         fill: piece.area ? piece.fill : 'none',
         stroke: piece.stroke,
@@ -102,7 +109,7 @@ export class Scene {
         opacity: piece.opacity,
       });
       this.field.append(element);
-      return { element, spots: piece.area ?? piece.line, shut: Boolean(piece.area) };
+      return { element, spots: piece.area ?? piece.line, shut: Boolean(piece.area), name: piece.name, lit: piece.lit, dark: piece.dark };
     });
     // A ball field says how far it is to the fence.
     const straight = field.fenceAt(0);
@@ -111,7 +118,22 @@ export class Scene {
     this.signAt = { ...around(straight.far, 0, straight.tall * 0.3), tall: straight.tall * 0.55 };
     this.field.append(this.sign);
     this.mapped.innerHTML = this.mapArt();
+    this.board(this.boarded);
     this.draw();
+  }
+
+  /**
+   * Puts what a scoreboard says on it, where the field has one: `words` by the name of
+   * each place there is for some, and `lamps` by name, each of them lit or not. A field
+   * laid out later says the same.
+   */
+  board({ words = {}, lamps = {} } = {}) {
+    this.boarded = { words, lamps };
+    for (const piece of this.pieces ?? []) {
+      if (!piece.name) continue;
+      if (piece.at) piece.element.textContent = words[piece.name] ?? '';
+      else piece.element.setAttribute('fill', lamps[piece.name] ? piece.lit : piece.dark);
+    }
   }
 
   // The map's scale: how many of its units a foot is, so that the deepest fence fits.
@@ -189,8 +211,17 @@ export class Scene {
         puff.setAttribute('ry', (wide * scale * 0.3).toFixed(1));
       }
     });
-    for (const { element, spots, shut } of this.pieces) {
-      element.setAttribute('points', inFront(spots, view.deep, shut).map(at).join(' '));
+    for (const { element, spots, shut, at: spot, tall } of this.pieces) {
+      if (!spot) {
+        element.setAttribute('points', inFront(spots, view.deep, shut).map(at).join(' '));
+        continue;
+      }
+      // Words are only written where the camera can see them.
+      const seen = view.seen(spot);
+      element.setAttribute('visibility', view.deep(spot) > NEAR ? 'visible' : 'hidden');
+      element.setAttribute('x', (seen.x * across).toFixed(1));
+      element.setAttribute('y', (seen.y * TALL).toFixed(1));
+      element.setAttribute('font-size', Math.max(0, tall * seen.size * TALL).toFixed(1));
     }
     const sign = view.seen(this.signAt);
     this.sign.setAttribute('x', (sign.x * across).toFixed(1));

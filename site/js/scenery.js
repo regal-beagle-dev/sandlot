@@ -1,6 +1,8 @@
 // What a field looks like: its ground, its fence and what stands around it, as pieces for a
-// camera to draw, from the back of the picture to the front. An area is filled, and a line
-// is only a line. Every spot is in feet, where field.js says it is.
+// camera to draw, from the back of the picture to the front. An area is filled, a line is
+// only a line, and a piece that `says` something is words, so tall, at one spot. Every
+// spot is in feet, where field.js says it is. A piece with a `name` is one the game
+// changes as it goes: what a scoreboard says, and which of its lamps are `lit`.
 //
 // Nothing here is in the game: a ball goes by the field's own measures. This only draws
 // what those measures are.
@@ -125,13 +127,34 @@ const partOf = (flat, from, wide) => ({ at: (u, v) => flat.at(from + u, v), wide
 
 // What stands around a field, each as the pieces it is made of.
 const THINGS = {
+  // A scoreboard that says how the game stands: each side's runs and the inning, in
+  // frames of their own, and lamps for balls, strikes and outs. What it says is put on it
+  // as the game goes, by the names given here.
   scoreboard({ far, at }) {
     const flat = facing(far, at, 46);
-    const squares = [0, 1, 2, 3, 4, 5, 6].flatMap((nth) => [
-      box(flat, 5 + nth * 5.4, 21, 3.8, 4, '#f2f4fb', { opacity: 0.9 }),
-      box(flat, 5 + nth * 5.4, 15, 3.8, 4, '#f2f4fb', { opacity: 0.9 }),
-    ]);
-    return [box(flat, 6, 0, 2, 12, '#59606e'), box(flat, 38, 0, 2, 12, '#59606e'), box(flat, 0, 11, 46, 20, '#1f5d3a', outlined), box(flat, 0, 27, 46, 4, '#ffd166', outlined), ...squares];
+    // It stands on two posts, with its foot this high, just over the fence from behind the plate.
+    const foot = 6;
+    const words = (says, u, v, tall, more = {}) => ({ says, at: flat.at(u, foot + v), tall, fill: '#f2f4fb', ...more });
+    const frame = (name, u) => [box(flat, u - 3.6, foot + 5.4, 7.2, 5.6, '#14301f', thin), words('', u, 8.2, 4.6, { name, fill: '#ffd166' })];
+    const lamp = (name, u) => ({ ...blob(flat, u, foot + 2.3, 2.2, 2.2, '#2c4a39', thin), lit: '#ffd166', dark: '#2c4a39', name });
+    return [
+      box(flat, 6, 0, 2, foot + 1, '#59606e'),
+      box(flat, 38, 0, 2, foot + 1, '#59606e'),
+      box(flat, 0, foot, 46, 18, '#1f5d3a', outlined),
+      box(flat, 0, foot + 15, 46, 3, '#ffd166', outlined),
+      words('GUEST', 8.5, 12.7, 1.9),
+      ...frame('guest', 8.5),
+      words('INNING', 23, 12.7, 1.9),
+      ...frame('inning', 23),
+      words('HOME', 37.5, 12.7, 1.9),
+      ...frame('home', 37.5),
+      words('BALL', 4.4, 2.3, 1.7),
+      ...[0, 1, 2].map((nth) => lamp(`ball-${nth}`, 9.8 + nth * 2.8)),
+      words('STRIKE', 22.2, 2.3, 1.7),
+      ...[0, 1].map((nth) => lamp(`strike-${nth}`, 28.6 + nth * 2.8)),
+      words('OUT', 36.6, 2.3, 1.7),
+      ...[0, 1].map((nth) => lamp(`out-${nth}`, 40.6 + nth * 2.8)),
+    ];
   },
   lights({ far, at }) {
     const flat = facing(far, at, 16);
@@ -249,6 +272,31 @@ const THINGS = {
       stroke(flat, [[31, 0], [33, 9], [35, 0]], wood, 3),
       box(flat, 18.6, 8.7, 14.8, 0.7, wood, thin),
       ...[22.5, 28.5].flatMap((u) => [stroke(flat, [[u - 0.9, 8.7], [u - 0.9, 2.4]], '#8a93a3', 1.5), stroke(flat, [[u + 0.9, 8.7], [u + 0.9, 2.4]], '#8a93a3', 1.5), box(flat, u - 1.3, 2, 2.6, 0.5, '#e5484d', thin)]),
+    ];
+  },
+  // A car, side on, in whatever it is painted.
+  car({ far, at, fill = '#e5484d' }) {
+    const flat = facing(far, at, 15);
+    const wheel = (u) => blob(flat, u, 1.3, 2.6, 2.6, '#2b2f3a', thin);
+    return [
+      shape(flat, [[3, 3.4], [4.6, 5.6], [10, 5.6], [12, 3.4]], fill, outlined),
+      shape(flat, [[4.1, 3.6], [5.1, 5.1], [7.2, 5.1], [7.2, 3.6]], GLASS),
+      shape(flat, [[7.8, 3.6], [7.8, 5.1], [9.7, 5.1], [10.9, 3.6]], GLASS),
+      box(flat, 0.3, 1.4, 14.4, 2.2, fill, outlined),
+      wheel(3.2),
+      wheel(11.8),
+    ];
+  },
+  // A picnic shelter: a green roof on white posts, over a table with its two benches.
+  shelter({ far, at }) {
+    const flat = facing(far, at, 26);
+    return [
+      ...[2, 12.5, 23].map((u) => box(flat, u, 0, 1, 9, BOARDS, thin)),
+      box(flat, 9.6, 0, 0.6, 2.6, '#8a6a45'),
+      box(flat, 15.8, 0, 0.6, 2.6, '#8a6a45'),
+      box(flat, 8.4, 2.5, 9.2, 0.6, '#c49a63', thin),
+      box(flat, 6.8, 1.2, 12.4, 0.5, '#c49a63', thin),
+      shape(flat, [[-1.5, 8.6], [5, 13.4], [21, 13.4], [27.5, 8.6]], '#2f7d46', outlined),
     ];
   },
   // A pickup, side on.
@@ -380,6 +428,16 @@ export function drawn(field) {
       },
       ...sweep(reach.from + 1, reach.to, 2, (degrees) => ({ line: [around(field.fenceAt(degrees).far + 4, degrees), around(treesAt(degrees) - 2, degrees)], stroke: '#9b7647', width: 2, opacity: 0.5 })),
     ]);
+  // Past the fence: a walk all the way round the outside of it, so many feet wide, and a
+  // parking lot, which is a stretch of blacktop so many degrees round, from so far out to
+  // so far, with a white line for each stall along each of its rows.
+  const walk = look.beyond.walk
+    ? [{ area: [...sweep(-SIDES, SIDES, 4, (degrees) => around(field.fenceAt(degrees).far, degrees)), ...sweep(SIDES, -SIDES, -4, (degrees) => around(field.fenceAt(degrees).far + look.beyond.walk.wide, degrees))], fill: look.beyond.walk.fill }]
+    : [];
+  const lots = (look.beyond.lots ?? []).flatMap((lot) => [
+    { area: [...sweep(lot.from, lot.to, 2, (degrees) => around(lot.near, degrees)), ...sweep(lot.to, lot.from, -2, (degrees) => around(lot.far, degrees))], fill: '#8b9099' },
+    ...lot.rows.flatMap((row) => sweep(lot.from + 1, lot.to - 1, lot.every ?? 2.4, (degrees) => ({ line: [around(row, degrees), around(row + 16, degrees)], stroke: '#f2f4fb', width: 1.5, opacity: 0.7 }))),
+  ]);
   // Bare ground along the foot of the fence, so many feet wide: a gravel drive, or a yard worn to dirt.
   const track = look.track
     ? [
@@ -414,6 +472,8 @@ export function drawn(field) {
     { area: [...ridge, ...(open ? outThere : foot)], fill: look.beyond.ridge },
     ...(open ? [{ area: [...[...outThere].reverse(), ...foot], fill: open }] : []),
     ...ploughed,
+    ...walk,
+    ...lots,
     ...thingsThatAre(false),
     { area: [...foot, ...behind], fill: look.grass },
     ...worn,

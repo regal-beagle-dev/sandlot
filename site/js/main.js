@@ -261,8 +261,21 @@ function say(call, says, big = false) {
 const pips = (name, of, filled) =>
   `<span class="pips ${name}">${Array.from({ length: of }, (_, nth) => `<i${nth < filled ? ' class="made"' : ''}></i>`).join('')}</span>`;
 
+// What a scoreboard says, where the park has one: each side's runs and the inning in a
+// game, the runs of whoever is batting in an inning by itself, the fair balls in practice,
+// and lamps for balls, strikes and outs, as a scoreboard has them: three, two and two.
+function onTheBoard(outs, runs) {
+  const lit = (name, many, of) => Array.from({ length: of }, (_, nth) => [`${name}-${nth}`, fielded() && many > nth]);
+  const lamps = Object.fromEntries([...lit('ball', inning.balls, 3), ...lit('strike', inning.strikes, 2), ...lit('out', outs, 2)]);
+  if (!fielded()) return { words: { home: String(tally.fair) }, lamps };
+  if (!game) return { words: { [pitching() ? 'guest' : 'home']: String(runs) }, lamps };
+  const { them, us } = score(game, runs);
+  return { words: { guest: String(them), home: String(us), inning: String(game.inning) }, lamps };
+}
+
 // While a play is on, the outs and runs it has made so far show before it is called.
 function count(sofar = { outs: 0, runs: 0 }) {
+  scene.board(onTheBoard(Math.min(OUTS, inning.outs + sofar.outs), inning.runs + sofar.runs));
   if (fielded()) {
     const board = find('.count');
     const [outs, runs] = [Math.min(OUTS, inning.outs + sofar.outs), inning.runs + sofar.runs];

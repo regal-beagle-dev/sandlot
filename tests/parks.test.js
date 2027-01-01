@@ -271,10 +271,11 @@ test('every park can be drawn: every piece has spots that are somewhere, and som
     const pieces = drawn(laidOut(park));
     assert.ok(pieces.length > 20, park.id);
     for (const piece of pieces) {
-      const spots = piece.area ?? piece.line;
+      // Words are at one spot, so tall, in some color. Anything else is an area or a line.
+      const spots = piece.says === undefined ? (piece.area ?? piece.line) : [piece.at, piece.at];
       assert.ok(Array.isArray(spots) && spots.length >= 2, park.id);
       for (const spot of spots) assert.ok([spot.x, spot.y ?? 0, spot.z].every(Number.isFinite), `${park.id}: ${JSON.stringify(spot)}`);
-      assert.ok(piece.area ? piece.fill : piece.stroke, park.id);
+      assert.ok(piece.says === undefined ? (piece.area ? piece.fill : piece.stroke) : piece.fill && piece.tall > 0, park.id);
     }
     // The foul lines go out to the fence where it is on each side.
     const lines = pieces.filter((piece) => piece.line?.length === 2 && piece.stroke === '#fff');
@@ -301,6 +302,22 @@ test('every park can be drawn: every piece has spots that are somewhere, and som
   assert.ok(fills('the-barn').includes('#b89262') && fills('the-barn').includes(park('the-barn').look.track.fill));
   assert.ok(fills('omas-front-yard').includes(park('omas-front-yard').look.track.fill));
   assert.ok(!fills('travis-field').includes('#b89262'));
+  // The ball field's scoreboard has a place for each side's runs and the inning, and lamps
+  // for three balls, two strikes and two outs, each of which can be lit.
+  const board = drawn(called('travis-field')).filter((piece) => piece.name);
+  assert.deepEqual(board.filter((piece) => piece.says !== undefined).map((piece) => piece.name).sort(), ['guest', 'home', 'inning']);
+  const lamps = board.filter((piece) => piece.area);
+  assert.deepEqual(lamps.map((piece) => piece.name).sort(), ['ball-0', 'ball-1', 'ball-2', 'out-0', 'out-1', 'strike-0', 'strike-1']);
+  for (const lamp of lamps) assert.ok(lamp.lit && lamp.dark && lamp.lit !== lamp.dark && lamp.fill === lamp.dark, lamp.name);
+  for (const id of ['the-barn', 'omas-front-yard']) assert.equal(drawn(called(id)).filter((piece) => piece.name).length, 0, id);
+  // Past its fence is a town and not hills: a walk, a parking lot with cars in it, a
+  // playground, and the trees a long way back.
+  const travis = park('travis-field');
+  assert.ok(travis.look.beyond.lots.length === 1 && travis.look.beyond.walk.wide > 0);
+  assert.ok(travis.things.filter((thing) => thing.kind === 'car' || thing.kind === 'truck').length >= 8);
+  assert.ok(travis.things.some((thing) => thing.kind === 'playset') && travis.things.some((thing) => thing.kind === 'shelter'));
+  assert.ok(travis.look.beyond.reaches.every((reach) => reach.out > 400));
+  for (const thing of travis.things.filter((each) => each.far)) assert.ok(thing.far >= 200, thing.kind);
   // Something a park names that nobody knows how to draw is left out, and the rest is drawn.
   const odd = { ...PARKS[0], things: [{ kind: 'spaceship', far: 240, at: 0 }] };
   assert.ok(drawn(laidOut(odd)).length > 15);
