@@ -467,7 +467,7 @@ A park is a size of its own, and so the game plays differently in each. They are
 | Park | Bases | Pitcher | Fence | What is there |
 | --- | --- | --- | --- | --- |
 | The barn | 52 ft | 40 ft | 131 ft to the barn, 160 to 168 ft down the lines | The barn is all of center field, 23 feet to its ridge, with its low end to the right |
-| Travis field | 60 ft | 46 ft | 200 ft, 4 ft tall | A ball field, all turf: green, and red where dirt would be, with a warning track, black chain link, a scoreboard, lights and a dugout each side |
+| Travis field | 60 ft | 46 ft | 200 ft, 4 ft tall | A ball field, all turf: green, and red where dirt would be, with a warning track, black chain link, a scoreboard that keeps the score, lights and a dugout each side |
 | Oma's front yard | 45 ft | 34 ft | 122 to 131 ft of rails | The gravel drive is the warning track, with the farmhouse across it |
 
 - **The barn is home.** It is where somebody plays until they pick another park, and the
@@ -478,6 +478,16 @@ A park is a size of its own, and so the game plays differently in each. They are
 - **Travis field is turf all over.** The green is carpet, and so is the red where a ball
   field has dirt: the infield, the mound, round the plate, and a warning track all the
   way round inside black chain link with a yellow cap.
+- **It is in a town, and there are no hills behind it.** Past the fence is a gravel walk,
+  then a parking lot behind center field with cars in it, whose roofs show over the fence
+  from behind the plate, and a small park either side: a playground with a slide and
+  swings and a picnic shelter to the left, and trees. The trees beyond are a long way
+  back.
+- **Its scoreboard keeps the score.** It stands past the fence in left center, where all
+  of it is seen from behind the plate, and says what the count at the top of the screen
+  says: in a game each side's runs and the inning, in an inning by itself the runs of
+  whoever is batting, in practice the fair balls, and a lamp for each ball, strike and
+  out, three, two and two, lit as they come.
 - **The barn is close and tall, and it is all of center field.** From behind the plate it
   is the only thing to see: 131 feet away, where the fence is 160 and more down the
   lines, so about one ball in six comes off it. A ball hit on a line comes back off its
@@ -516,8 +526,9 @@ A park is a size of its own, and so the game plays differently in each. They are
 - **What a park looks like is drawn from the same measures**, in `site/js/scenery.js`: the
   fence, a wall that is the side of a building, with a roof that begins at its eave, the
   ground inside the bases (skinned, worn into paths, or bare patches at the bases), bare
-  ground along the foot of a fence, a plowed field past it, and the things around it,
-  each standing where the park says. A new park is a new entry in the list.
+  ground along the foot of a fence, a plowed field, a walk or a parking lot past it, and
+  the things around it, each standing where the park says. A new park is a new entry in
+  the list.
 
 ## The field is to scale
 
