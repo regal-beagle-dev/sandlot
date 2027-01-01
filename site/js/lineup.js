@@ -74,6 +74,19 @@ export function batting(lineup, one, other) {
 }
 
 /**
+ * A lineup with somebody moved to bat so many from the top, counting from nothing.
+ * Everybody between where they were and where they are now moves one the other way.
+ */
+export function slotted(lineup, id, nth) {
+  const from = lineup.order.indexOf(id);
+  const to = Math.max(0, Math.min(lineup.order.length - 1, nth));
+  if (from < 0 || !Number.isInteger(nth) || from === to) return lineup;
+  const order = lineup.order.filter((each) => each !== id);
+  order.splice(to, 0, id);
+  return { ...lineup, order };
+}
+
+/**
  * A lineup with somebody moved to a place in the field. Whoever was there goes to where
  * they came from, so nobody is left out and no place is left empty.
  */

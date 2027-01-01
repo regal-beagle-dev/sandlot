@@ -56,6 +56,13 @@ export const PITCHES = {
   curve: { slower: 1.07, down: 1.9, across: 0.9, often: 2 },
 };
 
+/**
+ * The pitches in the order a pitcher picks them: the first with the 1 key, the second with
+ * 2 and the third with 3, whichever of them are allowed. And what each is called on its button.
+ */
+export const PICKED_WITH = ['fastball', 'curve', 'changeup'];
+export const CALLED = { fastball: 'Fastball', curve: 'Curveball', changeup: 'Changeup' };
+
 /** The pitches a grown-up's setting allows: the ones it names, and fastballs when it names none. */
 export function pitchesFor(setting) {
   const named = Object.keys(PITCHES).filter((name) => Array.isArray(setting) && setting.includes(name));

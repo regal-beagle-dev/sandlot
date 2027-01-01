@@ -87,6 +87,10 @@ export class Bench {
       this.others.push(figure);
       this.spots.us[nth].append(tile(each, figure, { tappable: false, captain: nth === 0 }));
     });
+    // They stand in three rows, however many of them there are.
+    const across = Math.max(7, Math.ceil(kids.length / 3));
+    this.find('.pool').style.setProperty('--across', String(across));
+    this.find('.pool').dataset.crowd = across > 7 ? 'big' : 'small';
     this.find('.pool').replaceChildren(
       ...kids.map((each) => {
         const figure = this.figureOf(each.who);

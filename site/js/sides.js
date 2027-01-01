@@ -44,11 +44,13 @@ const NEEDS_AN_ARM = 6;
 const LUCK_OF_A_PICK = 4;
 
 // Who of some kids is worth most to a side that has these already. A side with nobody
-// who can pitch wants somebody who can more than it wants anybody else.
+// who can pitch wants somebody who can more than it wants anybody else. The player's own
+// family, who are `ours`, are left for the player to pick for themselves.
 function worthMost(left, side, luck) {
   const needsAnArm = !side.some((each) => canPitch(each.stats));
   const worth = (kid) => points(kid) + (needsAnArm && canPitch(kid.stats) ? NEEDS_AN_ARM : 0) + luck();
-  return left.reduce((best, kid) => (best.worth >= worth(kid) ? best : { kid, worth: worth(kid) }), { kid: undefined, worth: -1 }).kid;
+  const kids = left.filter((each) => !each.ours);
+  return kids.reduce((best, kid) => (best.worth >= worth(kid) ? best : { kid, worth: worth(kid) }), { kid: undefined, worth: -1 }).kid;
 }
 
 /** Who the other captain picks next, from who is `left`, for a side that has `theirs` already. */
