@@ -143,8 +143,8 @@ are.
 - **Between pitches somebody now and then does something of their own**: an infielder
   claps or hops, an outfielder waves, or sits down in the grass when the wait has been a
   long one and gets up when the pitcher winds up. Only ever one of them at a time.
-- **The catcher is in the gear**: a helmet with a cage, a chest protector and shin guards,
-  which are items of the arcade's.
+- **The catcher is in the gear**: a cap on backwards under a cage, a chest protector and
+  shin guards, which are items of the arcade's.
 - **An infielder laid out stops a ball that was going through.** It is knocked down, not
   picked up, so it is another four tenths of a second before it could be thrown, and with
   nobody to be had they just hold on to it. A hit to the outfield becomes a single that

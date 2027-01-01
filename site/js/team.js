@@ -40,11 +40,12 @@ export const uniform = (shirt = SHIRT, number = undefined) => ({
 });
 
 /**
- * A catcher's gear, to go on over the rest: a helmet with a cage, a chest protector over a
- * shirt in the side's color, and shin guards. The shirt has a number when there is one.
+ * A catcher's gear, to go on over the rest: a cap on backwards under a cage, a chest
+ * protector over a shirt in the side's color, and shin guards. The shirt has a number when
+ * there is one.
  */
 export const catchersGear = (shirt = SHIRT, number = undefined) => ({
-  head: { item: 'head.catchers-helmet', color: shirt },
+  head: { item: 'head.catchers-mask', color: shirt },
   top: { item: 'top.chest-protector', color: shirt, ...(number === undefined ? {} : { number }) },
   feet: { item: 'feet.shin-guards' },
 });
