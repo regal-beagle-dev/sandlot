@@ -12,22 +12,25 @@ import { bestWith, called, counted, empty, fresh } from './bucket.js';
 import { BEHIND_THE_PLATE, following, turned } from './camera.js';
 import { OUT_FRONT, inTheBox, swung, usualSpot } from './contact.js';
 import { BACKSTOP, USUAL, ZONE, farFromHome, laidOut, onTheGround, sprayOf } from './field.js';
-import { ADMIRES, alone, played } from './fielding.js';
+import { ADMIRES, FIELDER_RUNS, LOW, REACTS, THROWS, WIDE, alone, played } from './fielding.js';
 import { flown } from './flight.js';
 import { afterHalf, lineOf, nth, outcomeOf, score, started, wonAlready } from './game.js';
 import { faced } from './hitter.js';
 import { BALLS_WALK, OUTS, RUN_RULE, STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
 import { LEVELS, MIDDLE, YELLOW, goesTo, greenFor, inTheZone, markerAt, outside, stoppedAt } from './mound.js';
 import { PARKS, parkCalled } from './parks.js';
+import { inTheField } from './positions.js';
+import { ROSTER, asPlayer } from './roster.js';
+import { picked } from './sides.js';
 import { choicesFrom, keepSound, rulesFrom, soundOn } from './kept.js';
 import { PARTS, PITCHES, SPEEDS, USUAL_SPEED, aimedAt, arrivesAt, partPicked, pitchPicked, pitchesPicked, thrown } from './pitch.js';
 import { RUNS, pastFirst, ranTo } from './running.js';
 import { Scene } from './scene.js';
 import { Sounds } from './sounds.js';
 import { standIn } from './standin.js';
-import { PLAIN, STATS, buildFrom, freshness, left, leftInTheArm, playsAs, stepped } from './stats.js';
+import { PLAIN, STATS, buildFrom, fieldsAs, freshness, left, leftInTheArm, playsAs, stepped } from './stats.js';
 import { AHEAD, Glide } from './glide.js';
-import { JOGS, SHIRT, Team, dressed, numberFor, plainShirt, uniform } from './team.js';
+import { JOGS, SHIRT, Team, numberFor, plainShirt, uniform } from './team.js';
 import { VERSION } from './version.js';
 
 // The arcade's script. Outside the arcade it isn't there, and the game plays on without it:
@@ -113,7 +116,6 @@ const AIM_STEP = 0.12;
 // The kids from down the road, in their own shirts. They are the other side in a game,
 // and bat when a player pitches an inning and there aren't three of the family to.
 const THEIR_SHIRT = '#c2410c';
-const VISITORS = ['Dusty', 'Birdie', 'Scout', 'Juniper'].map((nickname, look) => ({ nickname, avatar: dressed(look + 2, THEIR_SHIRT, [5, 12, 3, 21][look]) }));
 // When the sides change over in a game, one runs off the field and then the other runs on
 // to it: for this long each way, in milliseconds.
 const CHANGING_SIDES_MS = 2600;
@@ -150,6 +152,13 @@ let me;
 let arm;
 let mates = [];
 let visitors;
+// The kids from down the road, as two sides, picked afresh each time a player starts: the
+// nine who are the other team, in the order they bat, and the eight who play the field
+// behind the family. Each is somebody to draw, the kid they are, and what their stats do.
+let kids = { them: [], us: [] };
+// Who is at each place in the field just now, by place, and the one of them who pitches.
+let crew = {};
+let theirPitcher;
 // The batting order: the player first, then the rest of the family but whoever is
 // pitching. When the player pitches it is all the others. `up` is whose turn it is, and
 // `turnOver` says it has just ended.
@@ -386,8 +395,44 @@ function cast(others) {
   const family = others.map(made);
   arm = family[Math.floor(Math.random() * family.length)] ?? made(undefined);
   mates = family.filter((each) => each !== arm);
-  visitors = undefined;
+  pickSides();
   sides();
+}
+
+// One of the kids as somebody in the game: who they are, and what their stats do at the
+// plate, on the mound and in the field.
+const inTheGame = (kid) => ({ who: asPlayer(kid), kid, plays: playsAs(kid.stats), fields: fieldsAs(kid.stats) });
+
+// Picks the two sides again. Whoever was drawn for the last ones is done with.
+function pickSides() {
+  for (const each of visitors ?? []) each.figure.stop();
+  visitors = undefined;
+  const { them, us } = picked(ROSTER);
+  kids = { them: them.map(inTheGame), us: us.map(inTheGame) };
+}
+
+// Puts the kids who are in the field at their places: the other side when the player bats,
+// who have a pitcher of their own in a game, and the player's own side when they pitch.
+function placeTheCrew() {
+  const side = pitching() ? kids.us : kids.them;
+  const own = Boolean(game) && !pitching();
+  const places = inTheField(side.map((each) => each.kid), { pitcher: !own });
+  const one = (kid) => side.find((each) => each.kid === kid);
+  crew = Object.fromEntries(Object.entries(places).map(([place, kid]) => [place, one(kid)]));
+  theirPitcher = own ? visitors?.find((each) => each.kid === places.pitcher) : undefined;
+}
+
+// Where everybody in the field stands, for working a play out, and with stats on how each
+// of the kids runs, throws, reacts and handles the ball. Anybody else is as the game has them.
+function fielders() {
+  if (!rules.stats) return field.positions;
+  return Object.fromEntries(
+    Object.entries(field.positions).map(([place, stands]) => {
+      const does = crew[place]?.fields;
+      if (!does) return [place, stands];
+      return [place, { ...stands, runs: FIELDER_RUNS * does.runs, throws: THROWS * does.throws, reacts: REACTS + does.reacts, low: LOW * does.slips, wide: WIDE * does.slips }];
+    }),
+  );
 }
 
 // Works out what the player's build does, from what they kept and the points a grown-up
@@ -403,8 +448,8 @@ function buildUp() {
 const control = () => plays.green * LEVELS[rules.level] * leftInTheArm(pitched.pitches, plays.lasts);
 
 // A pitch as the player throws it: one with more break moves more on the way.
-function pitchOf(kind) {
-  const more = Math.max(0.5, 1 + BREAKS_MORE * plays.bite);
+function pitchOf(kind, bite = plays.bite) {
+  const more = Math.max(0.5, 1 + BREAKS_MORE * bite);
   return { ...PITCHES[kind], down: PITCHES[kind].down * more, across: PITCHES[kind].across * more };
 }
 
@@ -413,18 +458,24 @@ function pitchOf(kind) {
 // family is one side, and all of them bat, and the kids from down the road are the other.
 function sides() {
   const family = arm.who ? [arm, ...mates] : [];
-  if (pitching() || game) visitors ??= VISITORS.map((who) => ({ who, figure: figureOf(who) }));
+  // The other side are the kids who were picked for it, each as fast as their legs are
+  // when a grown-up has turned stats on.
+  if (pitching() || game) visitors ??= kids.them.map((each) => ({ ...each, figure: figureOf(each.who) }));
+  for (const each of visitors ?? []) each.speed = rules.stats ? RUNS * each.plays.legs : undefined;
+  placeTheCrew();
   // In a game played in jerseys the family is in the home side's shirt and cap, each with
   // the number they picked, or one made from their name. Any other time they wear what
-  // they came in, and then the visitors are in plain shirts too.
+  // they came in. The other side is in its own color in a game: jerseys, or plain shirts.
   for (const { who, figure } of [me, ...family]) {
     const theirs = who?.avatar?.body?.number;
     figure.wear?.(game && choices.jerseys ? uniform(SHIRT, Number.isInteger(theirs) ? undefined : numberFor(who?.nickname)) : null);
   }
-  for (const { figure } of visitors ?? []) figure.wear?.(game && !choices.jerseys ? plainShirt(THEIR_SHIRT) : null);
+  for (const { who, figure } of visitors ?? []) {
+    figure.wear?.(game ? (choices.jerseys ? uniform(THEIR_SHIRT, numberFor(who.nickname)) : plainShirt(THEIR_SHIRT)) : null);
+  }
   if (game) {
     lineup = pitching() ? visitors : [me, ...family];
-    pitcher = (pitching() ? me : visitors[0]).figure;
+    pitcher = (pitching() ? me : (theirPitcher ?? visitors[0])).figure;
   } else {
     lineup = pitching() ? [...family, ...visitors.slice(0, Math.max(0, 3 - family.length))] : [me, ...mates];
     pitcher = (pitching() ? me : arm).figure;
@@ -449,7 +500,7 @@ function comeUp(nth) {
 // How whoever is up bats: the player the way they chose, and each of the others right
 // handed, in a stance of their own.
 const batsAs = () =>
-  lineup[up] === me ? { hand: choices.hand, stance: choices.stance } : { hand: 'right', stance: stances[(up * 3) % stances.length] ?? 'classic' };
+  lineup[up] === me ? { hand: choices.hand, stance: choices.stance } : { hand: lineup[up].kid?.bats ?? 'right', stance: stances[(up * 3) % stances.length] ?? 'classic' };
 
 // Stands the batter in their box, the way they like to stand.
 function stand(where) {
@@ -718,6 +769,7 @@ async function playBall(as) {
   pitched = { pitches: 0, struckOut: 0, walked: 0 };
   longest = 0;
   box = { them: side(), us: side() };
+  pickSides();
   run = jamma?.start({ version: VERSION });
   sounds.play('tap');
   // A game starts with the visitors at bat, so the player pitches first.
@@ -739,7 +791,10 @@ function half(as, comingOut = false) {
   sides();
   stand();
   // Whoever isn't batting is in the field, in their own side's shirts.
-  if (fielded()) team.takeTheField(pitcher, find('.pitcher'), field, game && !pitching() ? THEIR_SHIRT : SHIRT, !game || choices.jerseys);
+  if (fielded()) {
+    const places = Object.fromEntries(Object.entries(crew).map(([place, each]) => [place, { ...each.who, throws: each.kid.throws }]));
+    team.takeTheField(pitcher, find('.pitcher'), field, game && !pitching() ? THEIR_SHIRT : SHIRT, !game || choices.jerseys, places);
+  }
   else team.leave();
   // In an inning the pitcher throws where they like. In practice the batter says.
   scene.pitchTo(fielded() ? ANYWHERE : choices.parts);
@@ -758,7 +813,11 @@ async function throwOne(mine) {
   if (pitching()) return takeAim();
   pitcher.hold('ball');
   team.getSet(SET_AFTER_MS.theirs);
-  await pitcher.play('wind-up', { windup: 'classic', slot: 'three-quarter', hand: 'right' });
+  // One of the kids throws with the hand they throw with, and with stats on as hard as
+  // they can and with as much break as they have.
+  const throwsWith = theirPitcher?.kid.throws ?? 'right';
+  const theirs = rules.stats ? theirPitcher?.plays : undefined;
+  await pitcher.play('wind-up', { windup: 'classic', slot: 'three-quarter', hand: throwsWith });
   if (mine !== go) return;
   const from = await release(mine);
   if (!from) return;
@@ -766,8 +825,9 @@ async function throwOne(mine) {
   // The pitcher throws whichever pitches a grown-up has let them. In practice the batter
   // picks among those.
   const kind = pitchPicked(mode === 'inning' ? rules.pitches : pitchesPicked(rules.pitches, choices.throws));
-  const takes = SPEEDS[rules.speed] * PITCHES[kind].slower;
-  pitch = { from, to, takes, kind, since: performance.now(), at: thrown(from, to, takes, PITCHES[kind]), over: false };
+  const takes = SPEEDS[rules.speed] * PITCHES[kind].slower * (theirs?.quick ?? 1);
+  const moves = theirs ? pitchOf(kind, theirs.bite) : PITCHES[kind];
+  pitch = { from, to, takes, kind, since: performance.now(), at: thrown(from, to, takes, moves, throwsWith), over: false };
 }
 
 // The ball out of the pitcher's hand. Answers where the hand was as it let go, or nothing
@@ -905,12 +965,16 @@ function swingAt(thrownThen, plan) {
   }, Math.max(0, crosses + plan.early - CONTACT_MS));
 }
 
+// What one of the kids brings to the plate, with stats on: how much room they have to be
+// early or late, and how hard they hit it. Anybody else hits as the game has them.
+const atThePlate = () => (rules.stats && lineup[up].plays ? { eye: lineup[up].plays.room, pop: lineup[up].plays.pop } : {});
+
 // The computer's swing, as the ball gets to the bat. Answers whether it was hit.
 function settle({ plan, crosses }) {
   const ball = pitch.at(crosses);
   const result = plan.misses
     ? { kind: 'missed', why: plan.early < 0 ? 'early' : 'late' }
-    : swung({ early: plan.early, ball, batter: spot, hand: batsAs().hand, takes: SPEEDS[USUAL_SPEED] });
+    : swung({ early: plan.early, ball, batter: spot, hand: batsAs().hand, takes: SPEEDS[USUAL_SPEED], ...atThePlate() });
   if (result.kind === 'missed') {
     pitch.missed = result;
     sounds.play('whiff');
@@ -974,7 +1038,7 @@ function putInPlay(from, velocity, timing) {
   const off = { x: velocity.x * field.lively, y: velocity.y * field.lively, z: velocity.z * field.lively };
   const flight = flown(from, off, field);
   const speed = lineup[up].speed;
-  const play = team.out ? played(flight, { on: inning.on, outs: inning.outs, field, who: lineup[up], speed, chance: Math.random }) : alone(flight, { field, speed });
+  const play = team.out ? played(flight, { on: inning.on, outs: inning.outs, field, fielders: fielders(), who: lineup[up], speed, chance: Math.random }) : alone(flight, { field, speed });
   hit = { flight, play, since: performance.now(), timing, outs: 0, runs: 0, pops: 0, rulings: rulingsOf(play) };
   sounds.play(play.foul ? 'foul' : 'crack');
   // A batter is told how their timing was. A pitcher isn't told the batter's.

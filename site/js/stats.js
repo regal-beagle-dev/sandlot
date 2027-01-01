@@ -118,6 +118,27 @@ export function playsAs(build) {
   };
 }
 
+// What a level above or below the usual is worth to somebody in the field: how fast they
+// run and throw, as shares of the usual, how much sooner they are off after a ball, in
+// seconds, and how much less often a throw of theirs is a bad one.
+const IN_THE_FIELD = { runs: 0.05, throws: 0.06, reacts: 0.04, slips: 0.25 };
+
+/**
+ * What a kid's stats do in the field, each against a fielder as the game has them without
+ * stats: how fast they `runs` and `throws`, as shares of the usual, how many seconds
+ * sooner or later they `reacts`, and how often a throw `slips`, as a share of the usual.
+ * Speed is their legs, velocity their arm, defense their range and fielding their hands.
+ */
+export function fieldsAs(stats) {
+  const over = (key) => (stats[key] ?? USUAL) - USUAL;
+  return {
+    runs: 1 + IN_THE_FIELD.runs * over('speed'),
+    throws: 1 + IN_THE_FIELD.throws * over('velocity'),
+    reacts: -IN_THE_FIELD.reacts * over('defense'),
+    slips: Math.max(0.25, 1 - IN_THE_FIELD.slips * over('fielding')),
+  };
+}
+
 /** The game as it plays without stats: nothing changed, and a pitcher who tires as anybody does. */
 export const PLAIN = playsAs({});
 

@@ -222,17 +222,22 @@ export class Team {
   /**
    * Puts the fielders out on a field, where it has each of them stand, in their side's
    * `shirt`: a jersey with a number, or a plain one when the game isn't played in
-   * `jerseys`. The pitcher is a player the game has already.
+   * `jerseys`. The pitcher is a player the game has already. `crew` says who is at each
+   * place, as somebody the arcade can draw, with the hand they throw with. A place with
+   * nobody for it has a fielder made up here.
    */
-  takeTheField(pitcher, element, laid = USUAL, shirt = SHIRT, jerseys = true) {
+  takeTheField(pitcher, element, laid = USUAL, shirt = SHIRT, jerseys = true, crew = {}) {
     this.leave();
     this.laid = laid;
     this.players.set('pitcher', { name: 'pitcher', figure: pitcher, element, own: false, glide: new Glide() });
     Object.keys(laid.positions)
       .filter((name) => name !== 'pitcher')
       .forEach((name, nth) => {
-        const figure = this.figureOf(undefined);
-        const worn = { ...dressed(nth, shirt), ...(jerseys ? {} : plainShirt(shirt)) };
+        const who = crew[name];
+        const figure = this.figureOf(who);
+        // One of the kids wears what they wear, under their side's shirt.
+        const made = { ...dressed(nth, shirt), ...(jerseys ? {} : plainShirt(shirt)) };
+        const worn = who ? (jerseys ? uniform(shirt, numberFor(who.nickname)) : plainShirt(shirt)) : made;
         // The catcher is in the gear, on an arcade that has it.
         const gear = name === 'catcher' && this.newer ? catchersGear(shirt, worn.top.number) : {};
         figure.wear?.({ ...worn, ...gear });
@@ -242,7 +247,7 @@ export class Team {
         wrapped.dataset.plays = name;
         wrapped.append(figure.element);
         this.field.append(wrapped);
-        this.players.set(name, { name, figure, element: wrapped, own: true, glide: new Glide(), lags: Math.random() * LAGS.theirs });
+        this.players.set(name, { name, figure, element: wrapped, own: true, glide: new Glide(), lags: Math.random() * LAGS.theirs, hand: who?.throws });
       });
     this.home();
   }
@@ -291,7 +296,8 @@ export class Team {
 
   // Stands somebody the way they stand between pitches.
   easy(player, over) {
-    player.figure.pose?.(wayOf(player.name).easy, { over });
+    // The hand they throw with is said once, and is theirs from then on.
+    player.figure.pose?.(wayOf(player.name).easy, { over, ...(player.hand ? { hand: player.hand } : {}) });
   }
 
   // Does something `after` so many milliseconds, if whoever it is for is still `doing`
