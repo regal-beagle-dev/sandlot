@@ -72,8 +72,9 @@ const MUFFED = { wide: 'A wide throw!', low: 'A throw in the dirt!' };
 /**
  * What to say about a ball that was put in play: the call, and a few words under it. The
  * batter is the player's own unless `theirs` says it was somebody they were pitching to.
+ * `off` is what a hit came back off, such as `the barn roof`, when it came off anything.
  */
-export function calledOut(play, far, theirs = false) {
+export function calledOut(play, far, theirs = false, off = '') {
   const who = AT[play.by] ?? 'a fielder';
   if (play.bases === 4) return { call: 'Home run!', says: play.runs > 1 ? scored(play.runs) : `${far} feet` };
   if (play.outs >= 3) return { call: 'Triple play!', says: 'Three outs' };
@@ -84,5 +85,5 @@ export function calledOut(play, far, theirs = false) {
     const put = play.runners.find((runner) => runner.out);
     return { call: `Out at ${BASE[put.out.base]}`, says: theirs ? 'The batter is safe at first' : 'You’re safe at first' };
   }
-  return { call: HITS[play.bases], says: scored(play.runs) || MUFFED[play.muffed] || 'Safe!' };
+  return { call: HITS[play.bases], says: scored(play.runs) || MUFFED[play.muffed] || (off ? `Off ${off}` : 'Safe!') };
 }

@@ -36,11 +36,12 @@ const SIZED_FROM = 60;
 export function laidOut(park) {
   const corner = park.bases / Math.SQRT2;
   const home = { x: 0, y: 0, z: 0 };
-  // Each run of the fence is as tall as the one before it, and painted like it, unless it says.
+  // Each run of the fence is as tall as the one before it, and made like it, unless it
+  // says what it is painted, and then it is only what it says.
   const runs = [];
   park.fence.slice(0, -1).forEach((from, nth) => {
-    const { tall, fill, top } = runs.at(-1) ?? {};
-    runs.push({ tall, fill, top, ...from, to: park.fence[nth + 1] });
+    const { tall, fill, top, sheer, posts } = runs.at(-1) ?? {};
+    runs.push({ tall, ...(from.fill ? {} : { fill, top, sheer, posts }), ...from, to: park.fence[nth + 1] });
   });
   const fenceAt = (degrees) => {
     const within = Math.min(park.fence.at(-1).at, Math.max(park.fence[0].at, degrees));
@@ -74,7 +75,7 @@ export function laidOut(park) {
   };
 }
 
-/** The field everything is sized from, and the one played on unless another is said. */
+/** The field everything is sized from: the ball field, whose bases are as far apart as the fielders are placed for. */
 export const USUAL = laidOut(PARKS[0]);
 export const MOUND = USUAL.mound;
 export const BASES = USUAL.bases;

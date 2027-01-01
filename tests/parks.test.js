@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import { FAIR, USUAL, around, farFromHome, laidOut, sprayOf } from '../site/js/field.js';
 import { played, runnerAt } from '../site/js/fielding.js';
 import { flown } from '../site/js/flight.js';
-import { PARKS, parkCalled } from '../site/js/parks.js';
+import { HOME_PARK, PARKS, parkCalled } from '../site/js/parks.js';
 import { ranTo } from '../site/js/running.js';
-import { drawn } from '../site/js/scenery.js';
+import { ROOFS, drawn } from '../site/js/scenery.js';
+import { calledOut } from '../site/js/inning.js';
 
 const BAT = { x: 0, y: 1.5, z: 1.6 };
 const hit = (speed, loft, spray, field) => {
@@ -15,6 +16,7 @@ const hit = (speed, loft, spray, field) => {
   return flown(BAT, { x: fast * Math.cos(up) * Math.sin(round), y: fast * Math.sin(up), z: fast * Math.cos(up) * Math.cos(round) }, field);
 };
 const called = (id) => laidOut(parkCalled(id));
+const park = (id) => PARKS.find((each) => each.id === id);
 
 test('there are three parks, each with a name, a picture and a size of its own', () => {
   assert.deepEqual(PARKS.map((park) => park.id), ['travis-field', 'the-barn', 'omas-front-yard']);
@@ -23,12 +25,15 @@ test('there are three parks, each with a name, a picture and a size of its own',
     assert.match(park.icon, /^<path /);
     assert.equal(parkCalled(park.id), park);
   }
-  assert.equal(parkCalled('the-moon'), PARKS[0]);
-  assert.equal(parkCalled(undefined), PARKS[0]);
+  // Somebody who hasn't picked a park, or kept one there isn't, plays at the barn.
+  assert.equal(HOME_PARK, 'the-barn');
+  assert.equal(parkCalled('the-moon').id, 'the-barn');
+  assert.equal(parkCalled(undefined).id, 'the-barn');
   const sizes = PARKS.map((park) => laidOut(park)).map((field) => [field.bases, field.mound.z, field.furthest, field.lively]);
   // Each is smaller than the one before, in every way, and its ball a little less lively.
   for (let nth = 1; nth < sizes.length; nth += 1) for (const [which, size] of sizes[nth].entries()) assert.ok(size < sizes[nth - 1][which]);
-  assert.equal(USUAL.park, PARKS[0]);
+  // Everything is sized from the ball field, wherever anybody plays.
+  assert.equal(USUAL.park.id, 'travis-field');
 });
 
 test('a field has its bases a square apart, a mound inside them and nine fielders inside the fence', () => {
@@ -72,31 +77,85 @@ test('a fence is as far and as tall as its park says, all the way round, with no
   }
 });
 
-test('a wall runs straight from one end to the other', () => {
+test('the barn is straight out, close and tall, with a low end, and it is all one straight wall', () => {
   const field = called('the-barn');
-  const barn = field.runs.find((run) => run.wall === 'barn');
-  const [a, b] = [around(barn.far, barn.at), around(barn.to.far, barn.to.at)];
-  for (let degrees = barn.at; degrees < barn.to.at; degrees += 2) {
+  const [barn, low] = ['barn', 'lean-to'].map((wall) => field.runs.find((run) => run.wall === wall));
+  assert.deepEqual([barn.tall, low.tall, barn.to, low.straight], [22, 12, park('the-barn').fence.find((spot) => spot.wall === 'lean-to'), true]);
+  const [a, b] = [around(barn.far, barn.at), around(low.to.far, low.to.at)];
+  for (let degrees = barn.at; degrees <= low.to.at; degrees += 1) {
     const wall = field.fenceAt(degrees);
     const spot = around(wall.far, degrees);
-    // On the line between the two ends: no distance off it.
+    // On the line between the barn's two ends: no distance off it.
     const off = ((b.x - a.x) * (spot.z - a.z) - (b.z - a.z) * (spot.x - a.x)) / Math.hypot(b.x - a.x, b.z - a.z);
     assert.ok(Math.abs(off) < 1e-6, `${degrees}: ${off}`);
-    assert.equal(wall.tall, 20);
+    assert.equal(wall.tall, degrees < low.at ? 22 : degrees < low.to.at ? 12 : wall.tall);
   }
-  assert.ok(Math.abs(field.fenceAt(barn.at).far - barn.far) < 1e-9);
+  // Straight out is the barn, and nowhere else is as near.
+  assert.equal(field.runs[field.fenceAt(0).run].wall, 'barn');
+  for (const degrees of [-45, -30, 40, 45]) assert.ok(field.fenceAt(degrees).far > field.fenceAt(0).far + 10, `${degrees}`);
+  // The old shed is the dugout, to the left of it, and every building has a roof that begins somewhere.
+  const dugout = field.runs.find((run) => run.wall === 'dugout');
+  assert.ok(dugout.to.at < barn.at && dugout.at > -FAIR);
+  for (const run of field.runs.filter((each) => each.wall)) {
+    assert.ok(run.eave > 0 && run.eave < run.tall, run.wall);
+    assert.ok(ROOFS[run.wall] > 0, run.wall);
+  }
+  assert.deepEqual(Object.keys(ROOFS).sort(), PARKS.flatMap((each) => each.fence.map((spot) => spot.wall)).filter(Boolean).sort());
 });
 
-test('a ball that clears a low fence comes back off a tall wall', () => {
+test('a ball that clears a low fence comes back off the barn, unless it is hit high', () => {
   const field = called('the-barn');
-  // The same ball to left, where the fence is rails, and to right, at the barn.
-  const overRails = hit(100, 26, -25, field);
-  const atBarn = hit(100, 26, 25, field);
+  // The same ball to right, over the rails, and straight out, at the barn.
+  const overRails = hit(100, 26, 40, field);
+  const atBarn = hit(100, 26, 0, field);
   assert.equal(overRails.kind, 'homer');
+  assert.equal(overRails.off, undefined);
   assert.notEqual(atBarn.kind, 'homer');
-  assert.ok(farFromHome(atBarn.rests) < field.fenceAt(25).far);
-  // Hit high enough it goes over the barn too.
-  assert.equal(hit(104, 30, 25, field).kind, 'homer');
+  assert.ok(farFromHome(atBarn.rests) <= field.fenceAt(0).far + 1e-6);
+  // Hit high enough it goes over the barn too, and its low end takes less.
+  assert.equal(hit(100, 40, 0, field).kind, 'homer');
+  assert.notEqual(hit(88, 30, 0, field).kind, 'homer');
+  assert.equal(hit(88, 30, 22, field).kind, 'homer');
+});
+
+test('a ball that comes down on the barn roof runs down it and drops off the eave', () => {
+  const field = called('the-barn');
+  const barn = field.runs.find((run) => run.wall === 'barn');
+  const onTheRoof = hit(100, 26, 0, field);
+  const offTheFront = hit(96, 20, 0, field);
+  assert.deepEqual([onTheRoof.off.roof, field.runs[onTheRoof.off.run].wall], [true, 'barn']);
+  assert.deepEqual([offTheFront.off.roof, field.runs[offTheFront.off.run].wall], [false, 'barn']);
+  // On the roof it stays at the wall, coming down slower than a ball falls, as far as the eave.
+  const wall = field.fenceAt(0).far;
+  const [early, later] = [onTheRoof.at(onTheRoof.off.after + 0.2), onTheRoof.at(onTheRoof.off.after + 0.7)];
+  for (const spot of [early, later]) assert.ok(Math.abs(farFromHome(spot) - wall) < 0.5 && spot.y > barn.eave, JSON.stringify(spot));
+  assert.ok(later.y < early.y && early.y - later.y < 4);
+  // So it is a good deal longer coming down than one that only hits the front and drops.
+  assert.ok(onTheRoof.downAfter - onTheRoof.off.after > 1.2);
+  assert.ok(offTheFront.downAfter - offTheFront.off.after < 0.9);
+  // It comes down at the foot of the barn, a little way back toward home.
+  assert.ok(farFromHome(onTheRoof.lands) < wall && farFromHome(onTheRoof.lands) > wall - 8);
+  // A fence that is only a fence has no roof to land on.
+  assert.equal(hit(96, 16, 40, field).off?.roof ?? false, false);
+  assert.equal(hit(100, 24, 0, called('travis-field')).off?.roof ?? false, false);
+});
+
+test('a ball off a wall is picked up, and never caught', () => {
+  const field = called('the-barn');
+  const offTheBarn = hit(100, 26, 0, field);
+  const play = played(offTheBarn, { field });
+  assert.equal(play.caught, false);
+  assert.equal(play.outs, 0);
+  assert.ok(play.bases >= 1);
+  assert.ok(play.at >= offTheBarn.downAfter - 1e-6);
+  // The same fielder does catch one that comes down in front of the barn.
+  const inFront = hit(70, 40, 0, field);
+  assert.equal(inFront.off, undefined);
+  assert.equal(played(inFront, { field }).caught, true);
+  // And it is called for what it came off.
+  assert.equal(calledOut({ bases: 2, outs: 0, runs: 0, runners: [] }, 135, false, 'the barn roof').says, 'Off the barn roof');
+  assert.equal(calledOut({ bases: 2, outs: 0, runs: 1, runners: [] }, 135, false, 'the barn roof').says, 'A run scores');
+  assert.equal(calledOut({ bases: 1, outs: 0, runs: 0, runners: [] }, 90).says, 'Safe!');
 });
 
 test('a small yard is a home run sooner, though its ball is less lively', () => {
@@ -149,6 +208,17 @@ test('every park can be drawn: every piece has spots that are somewhere, and som
     const ends = lines.map((piece) => Math.round(farFromHome(piece.line[1])));
     for (const side of [-FAIR, FAIR]) assert.ok(ends.includes(Math.round(laidOut(park).fenceAt(side).far)), park.id);
   }
+  // Everything a park says stands around it is something that can be drawn.
+  for (const each of PARKS) {
+    const bare = drawn(laidOut({ ...each, things: [] })).length;
+    for (const thing of each.things) assert.ok(drawn(laidOut({ ...each, things: [thing] })).length > bare, `${each.id}: ${thing.kind}`);
+  }
+  // The barn has bare ground along its foot and a plowed field past its right field, and
+  // Oma's yard a gravel drive all the way round.
+  const fills = (id) => drawn(called(id)).map((piece) => piece.fill);
+  assert.ok(fills('the-barn').includes('#b89262') && fills('the-barn').includes(park('the-barn').look.track.fill));
+  assert.ok(fills('omas-front-yard').includes(park('omas-front-yard').look.track.fill));
+  assert.ok(!fills('travis-field').includes('#b89262'));
   // Something a park names that nobody knows how to draw is left out, and the rest is drawn.
   const odd = { ...PARKS[0], things: [{ kind: 'spaceship', far: 240, at: 0 }] };
   assert.ok(drawn(laidOut(odd)).length > 15);

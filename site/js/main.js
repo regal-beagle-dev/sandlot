@@ -22,6 +22,7 @@ import { faced } from './hitter.js';
 import { BALLS_WALK, OUTS, RUN_RULE, STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
 import { LEVELS, MIDDLE, YELLOW, goesTo, greenFor, inTheZone, markerAt, outside, stoppedAt } from './mound.js';
 import { PARKS, parkCalled } from './parks.js';
+import { ROOFS } from './scenery.js';
 import { choicesFrom, keepSound, rulesFrom, soundOn } from './kept.js';
 import { PLACES, lineupFrom, statsOf } from './lineup.js';
 import { battingOrder, inTheField } from './positions.js';
@@ -102,10 +103,8 @@ const BACK_LOBBED = 2.2;
 const CATCH_MS = 640 * 0.5;
 // How fast the legs go for a batter walking back to first, as a share of a walk's.
 const WALKS_BACK = 1.4;
-// How far round the fence goes, each side of straight out, in degrees, and how much taller
-// than its wall a building that is part of it is drawn, with its roof, in feet.
+// How far round the fence goes, each side of straight out, in degrees.
 const FENCED = 100;
-const ROOFS = { barn: 9, house: 10 };
 
 // A player's pitch is caught as it crosses the zone, so that where the mitt takes it is
 // where it was against the zone's frame. For a batter nobody is there, and a pitch goes on
@@ -399,6 +398,7 @@ const keep = () =>
     parts: choices.parts,
     throws: choices.throws,
     park: choices.park,
+    parkPicked: choices.parkPicked,
     best: choices.best,
     mostRuns: choices.mostRuns,
     mostStruckOut: choices.mostStruckOut,
@@ -613,8 +613,10 @@ function stand(where) {
 
 // The parks to choose from, each a small picture of itself.
 function fillParks() {
+  // The home park is the first to choose from, and the others come after it.
+  const home = parkCalled();
   find('.parks').replaceChildren(
-    ...PARKS.map((park) => {
+    ...[home, ...PARKS.filter((park) => park !== home)].map((park) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.setAttribute('aria-label', park.name);
@@ -622,6 +624,7 @@ function fillParks() {
       button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${park.icon}</svg>`;
       button.addEventListener('click', () => {
         choices.park = park.id;
+        choices.parkPicked = true;
         sounds.play('tap');
         goTo(park.id);
         fillReady();
@@ -1378,6 +1381,15 @@ function struckOutLooks(swinging) {
   }, SPINS_MS + 40);
 }
 
+// What a ball came back off, for saying so: a building by its name, and its roof when it
+// was the roof, or else the fence. Nothing for a ball that came off nothing.
+const BUILDINGS = { barn: 'the barn', 'lean-to': 'the barn', dugout: 'the dugout' };
+function cameOff(flight) {
+  if (!flight.off) return '';
+  const building = BUILDINGS[field.runs[flight.off.run]?.wall];
+  return building ? `${building}${flight.off.roof ? ' roof' : ''}` : 'the fence';
+}
+
 // A ball that was hit has come to something: it is counted and called.
 function countHit() {
   const { flight, play, timing } = hit;
@@ -1398,7 +1410,7 @@ function countHit() {
     const home = play.runners.filter((runner) => !runner.out && runner.to === 4).map((runner) => runner.who);
     intoTheBox('play', { play, home, scored: inning.runs - before.runs });
     if (game && play.muffed) (pitching() ? box.us : box.them).errors += 1;
-    const { call, says } = calledOut(play, flight.far, pitching());
+    const { call, says } = calledOut(play, flight.far, pitching(), cameOff(flight));
     // What is good news for a batter is bad news for whoever threw it.
     say(call, says, pitching() ? play.outs > 1 : homer || play.outs > 1);
     // An out has been heard already, when it was made.
@@ -1634,6 +1646,11 @@ function overTheFence(ball) {
 function inPlay(now, seconds) {
   const since = (now - hit.since) / 1000;
   const { flight, play } = hit;
+  // A ball off a tin roof clangs, and off anything else thuds.
+  if (flight.off && !hit.cameOff && since >= flight.off.after) {
+    hit.cameOff = true;
+    sounds.play(flight.off.roof ? 'clang' : 'thud');
+  }
   // Once a fielder has it the ball is theirs. Until then it is where its flight has it.
   const flying = flight.at(since);
   const ball = (play.legs ? team.show(play, since, flying) : undefined) ?? flying;

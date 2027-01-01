@@ -203,7 +203,9 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
 
   let got;
   // In the air: whoever can be under it soonest, if anybody can be there as it comes down.
-  if (flight.kind !== 'grounder') {
+  // A ball that has come off the fence first is not caught: it is only picked up.
+  const offTheFence = flight.off !== undefined;
+  if (flight.kind !== 'grounder' && !offTheFence) {
     let when = flight.downAfter;
     while (when > 0 && flight.at(when).y < CAUGHT_AT) when -= 0.02;
     const ball = flight.at(when);

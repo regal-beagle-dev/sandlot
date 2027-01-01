@@ -451,25 +451,47 @@ A park is a size of its own, and so the game plays differently in each. They are
 
 | Park | Bases | Pitcher | Fence | What is there |
 | --- | --- | --- | --- | --- |
+| The barn | 52 ft | 40 ft | 135 ft to the barn, 160 to 168 ft down the lines | The barn is the wall straight out, 22 feet tall, with its low end, 12 feet, to the right. The dugout is to its left |
 | Travis field | 60 ft | 46 ft | 200 ft, 4 ft tall | A ball field: a skinned infield, chalk, a scoreboard, lights |
-| The barn | 52 ft | 40 ft | 146 to 176 ft of rails | The barn is the wall in right, 20 feet tall, with a silo beyond it |
-| Oma's front yard | 45 ft | 34 ft | 118 to 132 ft | The house is the wall in left, 17 feet tall, with a hedge, pickets and the road |
+| Oma's front yard | 45 ft | 34 ft | 122 to 131 ft of rails | The gravel drive is the warning track, with the farmhouse across it |
 
+- **The barn is home.** It is where somebody plays until they pick another park, and the
+  first of the three to pick from. A park kept from before there was a home park doesn't
+  count as picked.
+- **The barn and Oma's front yard are real places**, drawn from photographs of them. The
+  photographs are not in this repository, and must not be: it is public.
+- **The barn is close and tall.** It is straight out, 135 feet away where the fence is 160
+  and more down the lines, so about one ball in six comes off it. A ball hit on a line
+  comes back off its front. One hit higher comes down on its tin roof, with a clang, runs
+  down the roof and drops off the eave, which gives a batter time for second. Only one
+  hit high clears the ridge, 22 feet up, for a home run. Its low end, to the right, is 12
+  feet, and takes less.
+- **Round the barn**: the old shed to its left is the dugout, with a bench, bats and a
+  cooler, and it is a wall too, 9 feet tall. Left field is chain link, with the farmhouse
+  and a big oak beyond it. Right field is a rail fence, with a plowed field past it that
+  goes back to far trees. The yard is worn bare along the foot of the barn.
+- **Oma's front yard**: home plate is by her front door, so her house is behind whoever
+  bats and is not in the picture. The gravel drive is the warning track, all the way
+  round inside a rail fence. Across it are the white farmhouse, with its porch and its
+  dormer, the swings, the tin shop with its trucks, an oak and two cedars.
 - **A fence is as far and as tall as it is wherever the ball gets to it.** A park says it
   as a run of spots round from left to right, and a ball over a low part of it is a home
   run where the same ball comes back off the barn.
-- **A smaller park has a less lively ball**, at 92 and 82 hundredths of the speed off the
+- **A ball off a wall is never caught.** Whoever is nearest picks it up where it comes
+  down, and it is called for what it came off: "Off the barn roof", "Off the dugout",
+  "Off the fence".
+- **A smaller park has a less lively ball**, at 93 and 82 hundredths of the speed off the
   bat, the way a yard is played with a softer one. Without it the yard would be all home
-  runs. With it, a batter with loose timing scores about two runs an inning in every
-  park, and the yard has more home runs and fewer doubles.
+  runs. With it, a batter with loose timing scores a little under two runs an inning in
+  every park. The barn and the yard have about twice the home runs of the ball field and
+  fewer doubles.
 - **The fielders stand where the park puts them**: the infield by how far apart its bases
   are, and each outfielder about three quarters of the way to the fence behind them.
 - **What a park looks like is drawn from the same measures**, in `site/js/scenery.js`: the
-  fence, a wall that is the side of a building, the ground inside the bases (skinned, worn
-  into paths, or bare patches at the bases), and the things around it, each standing where
-  the park says. A new park is a new entry in the list.
-
-These three are a first drawing of each, from their names alone.
+  fence, a wall that is the side of a building, with a roof that begins at its eave, the
+  ground inside the bases (skinned, worn into paths, or bare patches at the bases), bare
+  ground along the foot of a fence, a plowed field past it, and the things around it,
+  each standing where the park says. A new park is a new entry in the list.
 
 ## The field is to scale
 
