@@ -5,7 +5,7 @@
 // Nothing here is in the game: a ball goes by the field's own measures. This only draws
 // what those measures are.
 
-import { BOX, FAIR, PLATE, around } from './field.js';
+import { BOX, FAIR, PLATE, around, heightAlong } from './field.js';
 
 // The fence goes on round past the lines, this many degrees each side.
 const SIDES = 100;
@@ -64,39 +64,59 @@ const SHADE = '#2b211c';
 const BOARDS = '#f3f1ea';
 const GLASS = '#bfe3f5';
 const HAY = ['#e3c463', '#d1ae4c'];
-// How high a barn's roof still is where the barn ends and its low end begins.
-const SEAM = 15.5;
-
-/**
- * How much taller than its wall a building that is part of a fence is drawn, in feet: a
- * ball that is over the wall is behind this much more of it.
- */
-export const ROOFS = { barn: 1, 'lean-to': 3.5 };
-
 // A tin roof's ribs: lines down it from its top to its eave, every so far along. `top`
 // says how high the roof is at each.
 const ribs = (flat, from, to, every, top, eave) =>
   sweep(from, to, every, (u) => stroke(flat, [[u, top(u) - 0.3], [u, eave + 0.2]], '#7f4627', 1.5, { opacity: 0.5 }));
 const hay = (flat, u) => [blob(flat, u, 2.4, 7.6, 4.8, HAY[0], outlined), blob(flat, u, 2.4, 3.2, 2.1, HAY[1])];
 
-// The old shed, as a dugout: a bench along the back, bats in a rack and a cooler, chain
-// link to the waist across the front, and a tin roof on timber posts. `front` is how high
-// the roof's front edge is, and `tall` its back.
-function dugoutOn(flat, tall = 9, front = 7.4) {
-  const { wide } = flat;
+// How far back a dugout goes from its open side, unless it says.
+const DUGOUT_DEEP = 9;
+// A spot by a foul line: so far out from home along it, so far off it on the side that
+// isn't the field, and so high.
+const byTheLine = (line) => {
+  const along = around(1, line);
+  const away = around(1, line + (line < 0 ? -90 : 90));
+  return (far, off, y = 0) => ({ x: along.x * far + away.x * off, y, z: along.z * far + away.z * off });
+};
+
+/** Where somebody goes in to a dugout: at its end nearest home, half way back. */
+export const doorOf = ({ line, from, out, deep = DUGOUT_DEEP }) => byTheLine(line)(from - 1.5, out + deep / 2);
+
+// A dugout, beside a foul line and along it: a bench down its back, bats leaning by it
+// and a cooler, chain link to the waist along the back, and a roof on posts. It is open
+// toward the field, and is seen from behind, from the seat up high. `from` and `to` are
+// how far out from home its two ends are, `out` how far off the line its open side is,
+// and `deep` how far back it goes from there. Without `paint` it is the old shed: a tin
+// roof gone to rust, on timber.
+function dugoutBy({ line, from, to, out, deep = DUGOUT_DEEP, paint }) {
+  const at = byTheLine(line);
+  const back = out + deep;
+  // The roof is lower over the open side, and sticks out a little all round.
+  const roof = (far, off) => at(far, off, 7.6 + (2 * (off - out + 1.5)) / (deep + 3));
+  const post = (far, off) => [
+    { line: [at(far, off), roof(far, off)], stroke: LINE, width: 7 },
+    { line: [at(far, off), roof(far, off)], stroke: paint ? '#e7ebf2' : TIMBER, width: 4 },
+  ];
+  const ends = [from + 0.6, (from + to) / 2, to - 0.6];
+  const patch = (a, b, c, d, fill, opacity) => ({ area: [roof(a, c), roof(b, c), roof(b, d), roof(a, d)], fill, opacity });
   return [
-    box(flat, 0, 0, wide, front, '#33302c'),
-    box(flat, wide * 0.08, 1.5, wide * 0.6, 0.6, '#c49a63', thin),
-    ...[0.12, 0.38, 0.64].map((share) => box(flat, share * wide, 0, 0.5, 1.5, '#8a6a45')),
-    ...[0, 1.1, 2.2].map((u) => stroke(flat, [[wide * 0.74 + u, 0.3], [wide * 0.76 + u, 4.4]], '#d9a05b', 3)),
-    box(flat, wide * 0.87, 0, 2.6, 2.6, '#f28c28', thin),
-    box(flat, wide * 0.87 - 0.15, 2.6, 2.9, 0.6, '#fff', thin),
-    box(flat, 0, 0, wide, 3.6, '#c9cfd6', { opacity: 0.3 }),
-    stroke(flat, [[0, 3.6], [wide, 3.6]], '#8a93a3', 3),
-    ...[0, 1 / 3, 2 / 3, 1].map((share) => box(flat, share * (wide - 1.4), 0, 1.4, front, TIMBER, thin)),
-    shape(flat, [[-2, front - 0.6], [-0.5, tall + 1.2], [wide + 0.5, tall + 1.2], [wide + 2, front - 0.6]], TIN, outlined),
-    shape(flat, [[wide * 0.2, front - 0.4], [wide * 0.22, tall], [wide * 0.34, tall + 0.6], [wide * 0.37, front - 0.4]], RUST, { opacity: 0.55 }),
-    shape(flat, [[wide * 0.7, front - 0.4], [wide * 0.7, tall - 0.6], [wide * 0.78, tall - 0.2], [wide * 0.8, front - 0.4]], RUST, { opacity: 0.45 }),
+    { area: [at(from, out), at(to, out), at(to, back), at(from, back)], fill: '#b8a07c' },
+    ...ends.flatMap((far) => post(far, out + 0.4)),
+    // The bench, with its legs, and what is kept by it.
+    ...[from + 5, (from + to) / 2, to - 9].map((far) => ({ line: [at(far, back - 2), at(far, back - 2, 1.5)], stroke: '#8a6a45', width: 3 })),
+    { area: [at(from + 3, back - 2.8, 1.6), at(to - 7, back - 2.8, 1.6), at(to - 7, back - 1.3, 1.6), at(from + 3, back - 1.3, 1.6)], fill: '#c49a63', stroke: LINE, width: 2 },
+    { area: [at(to - 5, back - 2.4), at(to - 2.6, back - 2.4), at(to - 2.6, back - 2.4, 2.6), at(to - 5, back - 2.4, 2.6)], fill: '#f28c28', stroke: LINE, width: 2 },
+    { area: [at(to - 5.1, back - 2.4, 2.6), at(to - 2.5, back - 2.4, 2.6), at(to - 2.5, back - 2.4, 3.2), at(to - 5.1, back - 2.4, 3.2)], fill: '#fff', stroke: LINE, width: 2 },
+    ...[0, 1.1, 2.2].map((far) => ({ line: [at(from + 1.4 + far, back - 1.6), at(from + 1.8 + far, back - 0.5, 4.2)], stroke: '#d9a05b', width: 3 })),
+    // Chain link along the back, to the waist, with its rail.
+    { area: [at(from, back), at(to, back), at(to, back, 3.8), at(from, back, 3.8)], fill: '#c9cfd6', opacity: 0.32 },
+    { line: [at(from, back, 3.8), at(to, back, 3.8)], stroke: '#8a93a3', width: 3 },
+    ...ends.flatMap((far) => post(far, back - 0.3)),
+    // The roof, and the rust on it.
+    { area: [roof(from - 1.5, out - 1.5), roof(to + 1.5, out - 1.5), roof(to + 1.5, back + 1.5), roof(from - 1.5, back + 1.5)], fill: paint ?? TIN, stroke: LINE, width: 3 },
+    ...(paint ? [] : [patch(from + 6, from + 13, out + 1, back + 1.5, RUST, 0.55), patch(to - 15, to - 9, out - 1.5, back - 2, RUST, 0.45)]),
+    ...sweep(from + 2, to, 4, (far) => ({ line: [roof(far, out - 1.5), roof(far, back + 1.5)], stroke: paint ? '#1d2136' : '#8e949b', width: 1.5, opacity: paint ? 0.25 : 0.6 })),
   ];
 }
 
@@ -200,14 +220,13 @@ const THINGS = {
   barn({ far, at, wide = 84 }) {
     const flat = facing(far, at, wide);
     const main = wide * 0.74;
-    const made = { tall: 22, eave: 9.5 };
-    return [...WALLS.barn(partOf(flat, 0, main), made), ...WALLS['lean-to'](partOf(flat, main, wide - main), made)];
+    return [
+      ...WALLS.barn(partOf(flat, 0, main), { eave: 9.5, roof: [[0, 13.3], [0.1, 23], [0.8, 23], [1, 15.5]] }),
+      ...WALLS['lean-to'](partOf(flat, main, wide - main), { eave: 9.5, roof: [[0, 15.5], [1, 9.5]] }),
+    ];
   },
-  // The dugout, in foul ground beside a line. It is turned to face home, so that whoever
-  // is looking can see into it.
-  dugout({ far, at, wide = 40 }) {
-    return dugoutOn(facing(far, at, wide));
-  },
+  // The dugout, in foul ground beside a line and along it.
+  dugout: dugoutBy,
   // A tin shop with two big doors.
   garage({ far, at, wide = 40 }) {
     const flat = facing(far, at, wide);
@@ -257,16 +276,15 @@ const THINGS = {
 };
 
 // What is on a wall that is the side of a building, with the roof over it. It is drawn in
-// place of the wall: `flat` is the wall, `tall` how tall the game has it, and `eave` how
-// high up its roof begins.
+// place of the wall: `flat` is the wall, and the run of the fence it is says how high up
+// its roof begins, at its `eave`, and how tall its `roof` is all the way along it.
 const WALLS = {
   // The barn: open at the front, with a rail across its left bays and hay in its right,
   // under a great rusted tin roof that is hipped at its left end.
-  barn(flat, { tall, eave }) {
+  barn(flat, { eave, roof }) {
     const { wide } = flat;
-    const ridge = tall + ROOFS.barn;
-    const [hip, falls] = [wide * 0.1, wide * 0.8];
-    const top = (u) => (u < hip ? eave + ((ridge - eave) * (u + 3)) / (hip + 3) : u < falls ? ridge : ridge - ((ridge - SEAM) * (u - falls)) / (wide - falls));
+    const top = (u) => heightAlong(roof, u / wide);
+    const ridge = Math.max(...roof.map(([, high]) => high));
     const bays = [0.015, 0.26, 0.5, 0.74].map((share) => share * wide);
     return [
       box(flat, 0, 0, wide, eave, SHADE),
@@ -274,9 +292,9 @@ const WALLS = {
       ...hay(flat, wide * 0.87),
       ...[1.4, 3.7, 6].map((v) => box(flat, bays[0], v, bays[2] - bays[0], 1.1, '#b48a5c', thin)),
       ...[...bays, wide - 1.4].map((u) => box(flat, u, 0, 1.4, eave, TIMBER, thin)),
-      shape(flat, [[-3, eave], [hip, ridge], [falls, ridge], [wide, SEAM], [wide, eave]], RUST, outlined),
+      shape(flat, [[-3, eave], ...roof.map(([share, high]) => [share * wide, high]), [wide, eave]], RUST, outlined),
       // Where the rust hasn't got to yet, up by the ridge.
-      shape(flat, [[hip + 1, ridge - 0.5], [wide * 0.36, ridge - 0.5], [wide * 0.31, eave + 6.5], [wide * 0.06, eave + 4.5]], TIN, { opacity: 0.75 }),
+      shape(flat, [[wide * 0.11, ridge - 0.5], [wide * 0.36, ridge - 0.5], [wide * 0.31, eave + 6.5], [wide * 0.06, eave + 4.5]], TIN, { opacity: 0.75 }),
       shape(flat, [[wide * 0.58, eave + 0.4], [wide * 0.6, eave + 5], [wide * 0.7, eave + 5.6], [wide * 0.71, eave + 0.4]], TIN, { opacity: 0.6 }),
       ...ribs(flat, 2, wide - 1, 4.5, top, eave),
       stroke(flat, [[-3, eave], [wide, eave]], LINE, 3),
@@ -284,15 +302,15 @@ const WALLS = {
   },
   // Its low end: white tin sides, with a sheet come away at the bottom, and the roof
   // coming down over it.
-  'lean-to'(flat, { eave }) {
+  'lean-to'(flat, { eave, roof }) {
     const { wide } = flat;
-    const top = (u) => SEAM - ((SEAM - eave) * u) / (wide + 3);
+    const top = (u) => heightAlong(roof, u / wide);
     return [
       box(flat, 0, 0, wide, eave, '#ebe8df', outlined),
       ...sweep(2, wide - 1, 2.4, (u) => stroke(flat, [[u, 0.4], [u, eave - 0.4]], '#cdc8ba', 2)),
       shape(flat, [[wide * 0.12, 0], [wide * 0.12, 4.4], [wide * 0.4, 2.8], [wide * 0.4, 0]], SHADE, thin),
-      shape(flat, [[0, eave], [0, SEAM], [wide + 3, eave]], RUST, outlined),
-      ...ribs(flat, 3, wide, 4.5, top, eave),
+      shape(flat, [[0, eave], ...roof.map(([share, high]) => [share * wide, high])], RUST, outlined),
+      ...ribs(flat, 3, wide - 2, 4.5, top, eave),
     ];
   },
 };
