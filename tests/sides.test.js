@@ -76,7 +76,12 @@ test('sides picked with nobody asked are whole, and each has somebody to pitch',
   const done = pickedOut(begun, [], chances(5));
   assert.equal(done.us[0], kid('lonnie'));
   assert.equal(done.them[0], kid('tank'));
-  // A side that has a pitcher in the family doesn't spend its first pick on one.
+  // A side with nobody to pitch takes an arm first. One that has a pitcher in the family
+  // doesn't spend its pick on another, and takes the kid with the most in them.
+  const most = Math.max(...ROSTER.map(points));
+  const alone = pickedOut(picking(ROSTER, 1), [], chances(2)).us[0];
+  assert.ok(canPitch(alone.stats) && points(alone) < most, alone.id);
   const family = [{ id: 'ply_a', stats: kid('garfield').stats }];
-  assert.equal(pickedOut(picking(ROSTER, 1), family, chances(2)).us[0], coachPick(ROSTER, family));
+  const beside = pickedOut(picking(ROSTER, 1), family, chances(2)).us[0];
+  assert.ok(!canPitch(beside.stats) && points(beside) === most, beside.id);
 });

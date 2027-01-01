@@ -296,14 +296,19 @@ function bodyOf(who, used) {
   let body = onTheBases.find((each) => each.who === who && !used.has(each));
   if (!body) {
     const figure = figureOf(who.who);
-    // In a game they are in their side's shirt, as they were at the plate.
-    figure.wear?.(outfitOf(who, pitching() ? THEIR_SHIRT : SHIRT));
     const element = document.createElement('div');
     element.className = 'fielder';
     element.append(figure.element);
     find('.fielders').append(element);
     body = { who, figure, element, doing: '', glide: new Glide() };
     onTheBases.push(body);
+  }
+  // In a game they are in their side's shirt, as they were at the plate, and out of it
+  // again once the game is over. They are only dressed when that has changed.
+  const dressedFor = game ? `${pitching() ? 'them' : 'us'} ${choices.jerseys}` : '';
+  if (body.dressedFor !== dressedFor) {
+    body.dressedFor = dressedFor;
+    body.figure.wear?.(outfitOf(who, pitching() ? THEIR_SHIRT : SHIRT));
   }
   used.add(body);
   return body;
@@ -422,8 +427,8 @@ function cast(others, kept = []) {
   const made = (who, saved) => {
     const own = saved && typeof saved === 'object' ? choicesFrom(saved, stances) : undefined;
     // A build somebody made is taken as they made it: how many points a grown-up gave
-    // them is theirs, and isn't known here.
-    const stats = statsOf(buildFrom(own?.build, own?.build ? POINTS.max : rules.points), SOON);
+    // them is theirs, and isn't known here. Somebody with none plays as the game does.
+    const stats = own?.build ? statsOf(buildFrom(own.build, POINTS.max), SOON) : statsOf();
     return { id: who?.id ?? 'me', name: who?.nickname ?? 'You', who, figure: figureOf(who), stats, plays: playsAs(stats), fields: fieldsAs(stats), hand: own?.hand, stance: own?.stance };
   };
   me = made(player);
@@ -828,9 +833,11 @@ async function toAGame() {
   else pickASide();
 }
 
+// Back to the card before the first pitch, with the field as it is before one: a game that
+// has just ended is cleared away first.
 const backToReady = () => {
   sounds.play('tap');
-  show('ready');
+  getReady();
 };
 
 // Two captains pick sides from the kids, the player first. Then it is the lineup card.

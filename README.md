@@ -329,8 +329,9 @@ where a grown-up changes their stats, and the list here is copied from it.
 A brother's or a sister's own build comes along when they are on the player's side: the
 arcade's `jamma.loadFor(player)` reads what this game kept for them, which is the stats
 they built, the hand they bat with and how they stand. With stats on they hit, run, throw
-and field as they built themselves. Somebody who has never played has the usual build,
-and an arcade from before `loadFor` gives everybody that.
+and field as they built themselves, and in any way of playing they bat with their own
+hand, standing their own way. Somebody who has built nothing plays as the game does
+without stats, and on an arcade from before `loadFor` that is everybody but the player.
 
 ## Picking sides
 

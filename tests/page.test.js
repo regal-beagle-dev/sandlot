@@ -34,10 +34,31 @@ test('a name the page gives to one thing isn’t also put on things as they chan
   }
 });
 
+// Every name given to something made with `made(tag, name)`: whatever is written out in
+// the second thing it is given, in quotes or at the start of a piece of text made up as it goes.
+function madeIn(text) {
+  const names = [];
+  for (const found of text.matchAll(/\bmade\(/g)) {
+    const given = [''];
+    let deep = 0;
+    for (let at = found.index + found[0].length; at < text.length; at += 1) {
+      const mark = text[at];
+      if (mark === ')' && deep === 0) break;
+      if (mark === '(') deep += 1;
+      if (mark === ')') deep -= 1;
+      if (mark === ',' && deep === 0) given.push('');
+      else given[given.length - 1] += mark;
+    }
+    names.push(...named(given[1] ?? '', /['`]([a-z][a-z -]*)/g).flatMap((list) => list.trim().split(' ')));
+  }
+  return names;
+}
+
 test('what a screen makes for itself isn’t called what the page already calls something', () => {
   // A part made as the game goes has a name of its own, or the styles for one land on the other.
-  const makes = named(['js/people.js', ...SCREENS].map(read).join('\n'), /made\('[a-z]+', (?:[a-z]+ \? )?'([a-z -]+)'/g).flatMap((list) => list.split(' '));
-  assert.ok(makes.length > 20);
+  const makes = madeIn(['js/people.js', ...SCREENS].map(read).join('\n'));
+  assert.ok(makes.length > 30);
+  for (const name of ['kid', 'bar', 'has', 'new', 'slot', 'spot']) assert.ok(makes.includes(name), `the test no longer sees .${name} being made`);
   for (const name of new Set(makes)) assert.ok(!classes.includes(name), `.${name} is on the page already`);
   // The five bars are named for what they are, and none of those is a part of the page either.
   for (const key of SKILLS.map((skill) => skill.key)) assert.ok(!classes.includes(key), `.${key} is on the page already`);
