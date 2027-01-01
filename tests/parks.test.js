@@ -31,7 +31,7 @@ test('there are three parks, each with a name, a picture and a size of its own',
   assert.equal(USUAL.park, PARKS[0]);
 });
 
-test('a field has its bases a square apart, a mound inside them and eight fielders inside the fence', () => {
+test('a field has its bases a square apart, a mound inside them and nine fielders inside the fence', () => {
   for (const park of PARKS) {
     const field = laidOut(park);
     const [home, first, second, third, again] = field.around;
@@ -40,7 +40,9 @@ test('a field has its bases a square apart, a mound inside them and eight fielde
       assert.ok(Math.abs(Math.hypot(to.x - from.x, to.z - from.z) - field.bases) < 1e-9, park.id);
     }
     assert.ok(field.mound.z > field.bases * 0.6 && field.mound.z < second.z, park.id);
-    assert.deepEqual(Object.keys(field.positions), ['pitcher', 'first', 'second', 'short', 'third', 'left', 'centre', 'right']);
+    assert.deepEqual(Object.keys(field.positions), ['pitcher', 'catcher', 'first', 'second', 'short', 'third', 'left', 'centre', 'right']);
+    // The catcher is behind the plate, the same on every field.
+    assert.deepEqual(field.positions.catcher, { x: 0, z: -3 });
     for (const [name, spot] of Object.entries(field.positions)) {
       const wall = field.fenceAt(sprayOf(spot));
       assert.ok(farFromHome(spot) < wall.far - 20, `${name} at ${park.id} is ${farFromHome(spot)} out, and the fence is at ${wall.far}`);

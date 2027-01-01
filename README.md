@@ -66,9 +66,10 @@ it on too: see "A game".
 
 ## The fielders play by themselves
 
-There are eight of them: the pitcher, who is one of the other players in the arcade, four
-infielders and three outfielders. There is no catcher, and the pitcher covers home. The
-play is worked out the moment the ball leaves the bat, in `site/js/fielding.js`:
+There are nine of them: the pitcher, who is one of the other players in the arcade, the
+catcher, four infielders and three outfielders. The camera behind the plate looks over the
+catcher, so they are only seen once it has gone up to follow a ball. The play is worked out
+the moment the ball leaves the bat, in `site/js/fielding.js`:
 
 - Whoever can be under a ball in the air soonest catches it, if they can be there as it
   comes down.
@@ -77,8 +78,12 @@ play is worked out the moment the ball leaves the bat, in `site/js/fielding.js`:
 - **Every base is covered.** The first and third basemen take their own. On a ball to the
   left side the second baseman takes second, and on one to the right the shortstop does.
   With the ball in the outfield, the middle infielder on that side goes out to be the
-  cutoff. The pitcher goes home when anybody might, and the third baseman does when the
-  pitcher has the ball.
+  cutoff. Home is the catcher's, so a throw there never waits for somebody to run in. When
+  it is the catcher who has the ball, the pitcher comes home, or the third baseman.
+- **A throw waits for whoever is to take it.** A fielder has the ball for 0.85 of a second
+  before they can throw it, an outfielder for 1.25, and longer after a dive or a ball
+  hit over them. After that they hold it until the throw would get to the base as
+  somebody does, which is what a pause before a throw is.
 - **A runner who has to run can be forced.** The fielders take the most outs there are,
   each one behind the last. With as many either way they go the way that gives the best
   chance of one more, which is a double play by the book: the nearest force and then
@@ -100,7 +105,11 @@ are.
 - **A fielder dives** for a fly they only just get under, and an infielder for a ground
   ball going by at full stretch. Having dived, they are half a second longer getting up
   to throw, which is sometimes the difference. An outfielder only dives at the end of a
-  long run: a few steps to a fly is a catch.
+  long run: a few steps to a fly is a catch. A dive is toward the ball, whichever side of
+  them it is on in the picture, and they leave the ground a glove's reach short of it, so
+  it is the glove that gets there.
+- **Everybody runs the way they are going**: sideways across the picture, or with their
+  back to the camera when it is straight out and their front when it is straight in.
 - **An infielder laid out stops a ball that was going through.** It is knocked down, not
   picked up, so it is a long while before it could be thrown, and with nobody to be had
   they just hold on to it. A hit to the outfield becomes a single that goes nowhere.
@@ -117,6 +126,10 @@ are.
 - **A call pops up over the base**: OUT! in red wherever somebody is put out, and SAFE! in
   green where a runner gets in on a tight one. The words in the middle of the picture
   still say what came of the whole play.
+- **A ball over the fence is chased as far as the fence.** The outfielder it goes over runs
+  back for it, pulls up, and watches it go. The ball comes down behind the fence, or the
+  barn or the house, and is gone from the picture as soon as the top of that is in front
+  of it.
 - **After a ball over the fence**, whoever scores ahead of the batter waits beside the
   plate, clapping, and when the batter gets home they slap hands and cheer.
 - **A throw on a very close play is taken at full stretch**: whoever is at the base steps

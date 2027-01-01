@@ -140,10 +140,13 @@ test('a runner who doesn’t have to go holds on a ball hit in front of them, an
   assert.equal(moved.out, 'thrown');
   assert.equal(from(moved, 2).to, 3);
   assert.deepEqual(moved.on, [false, false, true]);
-  // And one on third comes home on it.
-  const scored = played(hit(78, -3, 15), { on: [false, false, true] });
-  assert.deepEqual([scored.outs, scored.runs], [1, 1]);
-  assert.equal(played(hit(78, -3, 15), { on: [false, false, true], outs: 2 }).runs, 0);
+  // One on third comes home on a slower one, and stays on a hard one: the catcher has
+  // home, and the ball would be there first.
+  const scored = played(hit(60, -3, 15), { on: [false, false, true] });
+  assert.deepEqual([scored.by, scored.outs, scored.runs], ['second', 1, 1]);
+  const stayed = played(hit(78, -3, 15), { on: [false, false, true] });
+  assert.deepEqual([stayed.outs, stayed.runs, stayed.on[2]], [1, 0, true]);
+  assert.equal(played(hit(60, -3, 15), { on: [false, false, true], outs: 2 }).runs, 0);
 });
 
 test('a runner on third comes home on a deep fly that is caught, and not on a shallow one', () => {
@@ -160,10 +163,10 @@ test('a runner on third comes home on a deep fly that is caught, and not on a sh
   assert.equal(from(shallow, 3).to, 3);
   assert.equal(shallow.runs, 0);
   assert.equal(shallow.throws.at(-1).base, 4);
-  // Nobody runs on a pop to the pitcher: the third baseman has come home for it.
+  // Nobody runs on a pop to the pitcher: the catcher has home.
   const pop = played(hit(50, 58, 0), { on: [false, false, true] });
   assert.deepEqual([pop.by, pop.caught, pop.runs], ['pitcher', true, 0]);
-  assert.deepEqual([pop.covers[4], pop.covers[3]], ['third', 'short']);
+  assert.deepEqual([pop.covers[4], pop.covers[3]], ['catcher', 'third']);
   // With two out already the catch ends it, and nobody goes anywhere.
   assert.equal(played(hit(84, 38, 4), { on: [false, false, true], outs: 2 }).runs, 0);
 });
@@ -172,7 +175,7 @@ test('a ball deep in the outfield comes in by way of a cutoff, and the other one
   const play = played(hit(92, 14, -20), { on: [false, true, false] });
   assert.equal(play.by, 'left');
   assert.equal(play.covers[2], 'second');
-  assert.equal(play.covers[4], 'pitcher');
+  assert.equal(play.covers[4], 'catcher');
   assert.equal(from(play, 2).to, 4);
   assert.equal(play.bases, 2);
   const [out, on] = play.throws;
@@ -187,14 +190,21 @@ test('a ball deep in the outfield comes in by way of a cutoff, and the other one
 
 test('every base somebody could come to has a fielder going to it', () => {
   const play = played(hit(78, -3, -15), { on: LOADED });
-  assert.deepEqual(play.covers, { 1: 'first', 2: 'second', 3: 'third', 4: 'pitcher' });
+  assert.deepEqual(play.covers, { 1: 'first', 2: 'second', 3: 'third', 4: 'catcher' });
   assert.equal(new Set(Object.values(play.covers)).size, 4);
   for (const [base, name] of Object.entries(play.covers)) assert.deepEqual(play.legs[name][0].to, AROUND[base]);
-  // Hit to the right side, the shortstop takes second. With nobody on, the pitcher stays.
+  // Hit to the right side, the shortstop takes second. The catcher has home whoever is on.
   const right = played(hit(78, -3, 15));
   assert.equal(right.by, 'second');
   assert.equal(right.covers[2], 'short');
-  assert.equal(right.covers[4], undefined);
+  assert.equal(right.covers[4], 'catcher');
+  // A side with no catcher has the pitcher come home, when somebody might, and the third
+  // baseman when the pitcher has the ball, with the shortstop at third.
+  const { catcher: _none, ...eight } = POSITIONS;
+  assert.equal(played(hit(78, -3, 15), { fielders: eight }).covers[4], undefined);
+  assert.equal(played(hit(78, -3, 15), { fielders: eight, on: [false, true, false] }).covers[4], 'pitcher');
+  const back = played(hit(50, 58, 0), { fielders: eight, on: [false, false, true] });
+  assert.deepEqual([back.by, back.covers[4], back.covers[3]], ['pitcher', 'third', 'short']);
   // Whoever fields a ball at their own base runs it there themselves.
   const own = played(hit(50, -3, 38), { fielders: { first: POSITIONS.first } });
   assert.equal(own.by, 'first');
@@ -421,4 +431,35 @@ test('a fielder on the way is where they should be, leg by leg', () => {
   const half = onTheWay(stood, legs, 5);
   assert.ok(Math.abs(half.x - (AROUND[2].x + AROUND[1].x) / 2) < 1e-9 && half.moving);
   assert.deepEqual(onTheWay(stood, legs, 9), { x: AROUND[1].x, y: 0, z: AROUND[1].z, moving: false });
+});
+
+test('a ball over the fence has the outfielder it goes over run back for it, and watch it go', () => {
+  const homer = hit(108, 30, -25);
+  assert.equal(homer.kind, 'homer');
+  const play = played(homer, { on: [true, false, false] });
+  // It is still nobody's ball, and everybody scores.
+  assert.equal(play.by, undefined);
+  assert.deepEqual([play.bases, play.runs, play.outs], [4, 2, 0]);
+  assert.equal(play.watches, 'left');
+  assert.deepEqual(Object.keys(play.legs), ['left']);
+  const [{ to, by }] = play.legs.left;
+  // They pull up short of the fence, under where it went over, having gone back from where they stood.
+  const out = Math.hypot(to.x, to.z);
+  assert.ok(out < 200 && out > 190, `pulled up ${out} feet out`);
+  assert.ok(out > Math.hypot(POSITIONS.left.x, POSITIONS.left.z) + 20);
+  assert.ok(to.x < 0);
+  assert.ok(by > REACTS);
+  // To the other side it is the right fielder's to chase, and straight away the centre fielder's.
+  assert.equal(played(hit(108, 30, 25)).watches, 'right');
+  assert.equal(played(hit(108, 30, 1)).watches, 'centre');
+});
+
+test('a fielder on the way somewhere says where they are going, and nothing once they are there', () => {
+  const legs = [{ to: { x: 10, z: 60 }, by: 2 }];
+  const going = onTheWay({ x: 0, z: 46 }, legs, 1);
+  assert.equal(going.moving, true);
+  assert.deepEqual(going.going, { x: 10, z: 60 });
+  const there = onTheWay({ x: 0, z: 46 }, legs, 3);
+  assert.equal(there.moving, false);
+  assert.equal(there.going, undefined);
 });

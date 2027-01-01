@@ -104,6 +104,9 @@ main[data-mode="pitching"] .zone { z-index: 5500; }
 main:is([data-screen="ready"], [data-screen="practice"]):not([data-mode="pitching"]) .batter { pointer-events: auto; cursor: grab; }
 .batter.held { cursor: grabbing; }
 main[data-screen="loading"] :is(.pitcher, .batter, .fielders) { visibility: hidden; }
+/* The camera behind the plate is where the catcher is, and looks over them: they are only
+   seen once it has gone up to follow a ball. */
+main[data-view="bat"] .fielder[data-plays="catcher"] { display: none; }
 
 .ball, .shade {
   position: absolute;

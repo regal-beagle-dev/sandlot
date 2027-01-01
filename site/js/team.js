@@ -60,6 +60,14 @@ const MOMENT = { scoop: 0.41, 'catch-high': 0.735, catch: 0.32, throw: 0.279, di
 const LASTS = { scoop: 0.82, 'catch-high': 1.05, catch: 0.64, throw: 0.62, dive: 0.9, reach: 0.78 };
 // How much a thrown ball is lobbed for every foot it goes.
 const LOBBED = 1 / 14;
+// Somebody is going sideways in the picture when they go this much as far across it as
+// up or down it. Otherwise they are going away from the camera, or coming toward it.
+const SIDEWAYS = 0.6;
+// A fielder who dives is laid out this far to one side of where they were standing, in
+// feet, glove first. So they leave the ground this far short of the ball.
+const DIVE_REACHES = 3;
+// The catcher is seen from behind, by a camera that is behind home. Everybody else faces it.
+const facesAs = (name) => (name === 'catcher' ? 'away' : 'front');
 // How high a fielder with no hands to ask has the ball, in feet.
 const HELD_AT = 2;
 
@@ -67,6 +75,8 @@ const HELD_AT = 2;
 // play is taken at full stretch, by a figure that `knows` how.
 function momentsOf(play, knows) {
   const moments = new Map();
+  // A ball over the fence is nobody's, and nobody does anything with it.
+  if (!play.by) return moments;
   const add = (name, at, move, from) => moments.set(name, [...(moments.get(name) ?? []), { at, move, from }]);
   add(play.by, play.at, play.dived ? 'dive' : play.caught ? 'catch-high' : 'scoop');
   for (const thrown of play.throws) {
@@ -90,6 +100,7 @@ export class Team {
     this.knows = knows;
     this.players = new Map();
     this.moments = new WeakMap();
+    this.dives = new WeakMap();
     this.letGo = new WeakMap();
     this.laid = USUAL;
   }
@@ -121,6 +132,7 @@ export class Team {
         figure.glove?.(true);
         const wrapped = document.createElement('div');
         wrapped.className = 'fielder';
+        wrapped.dataset.plays = name;
         wrapped.append(figure.element);
         this.field.append(wrapped);
         this.players.set(name, { name, figure, element: wrapped, own: true });
@@ -148,7 +160,7 @@ export class Team {
       player.spot = this.standingAt(player.name);
       player.doing = '';
       this.scene.stand(player.element, player.spot);
-      player.figure.facing?.('front');
+      player.figure.facing?.(facesAs(player.name));
       if (player.own) player.figure.pose?.('ready', { over: 0 });
       else void player.figure.play('idle');
     }
@@ -172,15 +184,43 @@ export class Team {
     return at ? this.scene.ofFigure(player.spot, at) : { ...player.spot, y: player.spot.y + HELD_AT };
   }
 
+  // Which way somebody goes from one spot to another, as the picture has it: to the left
+  // or the right, away from the camera or toward it.
+  wayTo(from, to) {
+    // A spot that only says where it is on the ground is on the ground.
+    const [here, there] = [from, to].map((spot) => this.scene.seen({ x: spot.x, y: spot.y ?? 0, z: spot.z }));
+    const across = (there.x - here.x) * this.scene.wide;
+    const down = there.y - here.y;
+    if (Math.abs(across) >= SIDEWAYS * Math.abs(down)) return across >= 0 ? 'right' : 'left';
+    return down < 0 ? 'away' : 'front';
+  }
+
+  // A dive, settled as the ball is hit: which side of the picture the ball is to from where
+  // the fielder stands, and how far short of it they are when they leave the ground, so
+  // that it is the glove that gets to the ball and not their feet.
+  diveFor(play) {
+    if (!play.dived) return undefined;
+    const way = this.wayTo(this.standingAt(play.by), play.where);
+    const to = way === 'left' ? 'left' : 'right';
+    const { across } = this.scene.view;
+    const back = (to === 'right' ? -1 : 1) * DIVE_REACHES;
+    return { to, short: { x: across.x * back, z: across.z * back } };
+  }
+
   /**
    * Shows a play as it stands `seconds` after the ball was hit: every fielder where they
    * have got to, running, fielding, throwing or taking a throw. It answers where the ball
    * is once one of them has it, in a glove, in a hand or on its way between two of them.
-   * Before that it is still in flight, and the answer is nothing.
+   * Before that it is still in flight, and the answer is nothing, as it is all the way for
+   * a ball over the fence.
    */
   show(play, seconds) {
-    if (!play.by) return undefined;
-    if (!this.moments.has(play)) this.moments.set(play, momentsOf(play, this.knows));
+    if (!play.legs) return undefined;
+    if (!this.moments.has(play)) {
+      this.moments.set(play, momentsOf(play, this.knows));
+      this.dives.set(play, this.diveFor(play));
+    }
+    const dive = this.dives.get(play);
     for (const player of this.players.values()) {
       const legs = play.legs[player.name];
       const mine = this.moments.get(play).get(player.name) ?? [];
@@ -189,12 +229,19 @@ export class Team {
       const busy = Boolean(now) && seconds <= now.at - MOMENT[now.move] + LASTS[now.move];
       const spot = legs ? onTheWay(this.standingAt(player.name), legs, seconds) : undefined;
       if (spot) {
-        const across = spot.x - player.spot.x;
+        // Whoever is going to dive runs for a spot short of the ball, a little more so all the way.
+        if (dive && player.name === play.by) {
+          const share = Math.min(1, seconds / Math.max(0.01, play.at));
+          spot.x += dive.short.x * share;
+          spot.z += dive.short.z * share;
+        }
         player.spot = this.onTheGround(spot);
         this.scene.stand(player.element, player.spot);
         if (spot.moving && !busy) {
-          const way = across >= 0 ? 'right' : 'left';
-          player.heading = way;
+          // They run the way they are going: sideways across the picture, or with their
+          // back or their front to the camera when it is straight out or straight in.
+          const way = this.wayTo(player.spot, spot.going);
+          if (way === 'left' || way === 'right') player.heading = way;
           this.does(player, `running ${way}`, (figure) => {
             figure.facing?.(way);
             void figure.play('run');
@@ -203,20 +250,22 @@ export class Team {
       }
       if (busy) {
         this.does(player, `moment ${nth}`, (figure) => {
-          figure.facing?.('front');
-          // A dive is the way they were running, and a reach is toward where the throw is from.
-          const to = now.move === 'dive' ? player.heading : now.move === 'reach' ? (now.from.x < player.spot.x ? 'left' : 'right') : undefined;
+          figure.facing?.(facesAs(player.name));
+          // A dive is toward the ball, and a reach is toward where the throw is from.
+          const to = now.move === 'dive' ? dive.to : now.move === 'reach' ? (now.from.x < player.spot.x ? 'left' : 'right') : undefined;
           void figure.play(now.move, { next: 'idle', ...(to ? { to } : {}) });
         });
       } else if (!spot?.moving && player.doing) {
-        this.does(player, 'stopped', (figure) => {
-          figure.facing?.('front');
-          void figure.play('idle');
+        // Whoever went back for a ball that is over the fence turns to watch it go.
+        const watching = play.watches === player.name;
+        this.does(player, watching ? 'watching' : 'stopped', (figure) => {
+          figure.facing?.(watching ? 'away' : facesAs(player.name));
+          void figure.play(watching ? 'slump' : 'idle');
         });
       }
     }
 
-    if (seconds < play.at) return undefined;
+    if (!play.by || seconds < play.at) return undefined;
     const thrown = play.throws.find((each) => seconds >= each.leaves && seconds < each.arrives);
     if (thrown) {
       // From the hand that let it go to the glove it is for, lobbed the further it goes.

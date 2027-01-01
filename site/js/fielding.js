@@ -10,9 +10,9 @@ import { RUNS } from './running.js';
 
 /**
  * Where each fielder stands before a pitch on the usual field. Every field has its own, in
- * its `positions`. There is no catcher: the pitcher covers home. The outfielders play in,
- * the way children do, so a ball hit over them is extra bases. A fielder can have `runs`,
- * `throws` and `reacts` of their own, in place of the usual.
+ * its `positions`. The catcher has home. The outfielders play in, the way children do, so a
+ * ball hit over them is extra bases. A fielder can have `runs`, `throws` and `reacts` of
+ * their own, in place of the usual.
  */
 export const POSITIONS = USUAL.positions;
 const OUTFIELD = ['left', 'centre', 'right'];
@@ -70,6 +70,8 @@ const KNOCKED_DOWN = 0.7;
 // An outfielder who went back on a ball hit over them has to turn round with it.
 const WENT_BACK = 15;
 const TURNS_ROUND = 0.5;
+// An outfielder who goes back for a ball that is over the fence pulls up this far short of it.
+const SHORT_OF_THE_FENCE = 5;
 // A throw to a base can be in the dirt, which whoever takes it has to dig out, or wide,
 // which pulls them off the base: how often, and how long each costs before the base is
 // touched. A fielder can have rates of their own, `low` and `wide`.
@@ -166,17 +168,25 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
     };
   };
 
-  if (flight.kind === 'homer') {
-    for (const runner of runners) runner.to = 4;
-    return settled({ calls: flight.lasts });
-  }
-
   const names = Object.keys(fielders);
   const runs = (name) => fielders[name].runs ?? FIELDER_RUNS;
   const arm = (name) => fielders[name].throws ?? THROWS;
   const reacts = (name) => fielders[name].reacts ?? REACTS;
   const getsTo = (name, spot) => reacts(name) + apart(fielders[name], spot) / runs(name);
   const nearest = (spot, among = names) => [...among].sort((a, b) => apart(fielders[a], spot) - apart(fielders[b], spot))[0];
+
+  if (flight.kind === 'homer') {
+    for (const runner of runners) runner.to = 4;
+    // The outfielder it goes over runs back for it as far as the fence, and watches it go.
+    let when = 0;
+    while (when < flight.lasts && Math.hypot(flight.at(when).x, flight.at(when).z) < field.fenceAt((Math.atan2(flight.at(when).x, flight.at(when).z) * 180) / Math.PI).far) when += 0.05;
+    const over = flight.at(when);
+    const far = Math.hypot(over.x, over.z) || 1;
+    const pullsUp = { x: (over.x / far) * (far - SHORT_OF_THE_FENCE), z: (over.z / far) * (far - SHORT_OF_THE_FENCE) };
+    const chases = nearest(pullsUp, OUTFIELD.filter((name) => name in fielders));
+    const legs = chases ? { [chases]: [{ to: pullsUp, by: getsTo(chases, pullsUp) }] } : {};
+    return settled({ calls: flight.lasts, legs, ...(chases ? { watches: chases } : {}) });
+  }
 
   let got;
   // In the air: whoever can be under it soonest, if anybody can be there as it comes down.
@@ -199,7 +209,7 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
   // A ball that was getting through the infield can be stopped by an infielder laid out
   // for it, while it is still going by.
   if (!got?.caught && (!got || OUTFIELD.includes(got.by))) {
-    const infield = names.filter((name) => !OUTFIELD.includes(name) && name !== 'pitcher');
+    const infield = names.filter((name) => !OUTFIELD.includes(name) && name !== 'pitcher' && name !== 'catcher');
     for (let when = from; when < (got?.at ?? flight.lasts); when += 0.05) {
       const ball = flight.at(when);
       const next = flight.at(when + 0.05);
@@ -235,9 +245,10 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
   const holds = (outThere ? HOLDS_DEEP : HOLDS) + (dived ? GETS_UP : 0) + (got.stopped ? KNOCKED_DOWN : 0) + (wentBack ? TURNS_ROUND : 0);
 
   // Who goes where. With the ball in the outfield, the middle infielder on that side goes
-  // out to meet the throw and the other one takes second. Home is the pitcher's, when
-  // anybody might come home, or the third baseman's when the pitcher has the ball, and
-  // then the shortstop has third.
+  // out to meet the throw and the other one takes second. Home is the catcher's. With no
+  // catcher, or when the catcher has the ball, it is the pitcher's when anybody might come
+  // home, or the third baseman's when the pitcher has the ball too, and then the
+  // shortstop has third.
   const deep = OUTFIELD.includes(got.by);
   const spoken = new Set([got.by]);
   const one = (...asked) => {
@@ -248,7 +259,7 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
   const [near, other] = got.where.x < 0 ? ['short', 'second'] : ['second', 'short'];
   const cut = deep ? one(near, other) : undefined;
   const covers = {};
-  if (deep || on[1] || on[2]) covers[4] = one('pitcher', 'third');
+  covers[4] = one('catcher') ?? (deep || on[1] || on[2] ? one('pitcher', 'third') : undefined);
   covers[1] = one('first', 'second', 'pitcher');
   covers[3] = one('third', 'short');
   covers[2] = one(other, near);
@@ -456,12 +467,13 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
 
 /**
  * Where a fielder is `seconds` after the ball was hit: from where they `stood`, along each
- * of their `legs` in turn, and whether they are `moving`. The first leg starts once they
- * have reacted, and any other when it says it is `from`.
+ * of their `legs` in turn, whether they are `moving`, and where they are `going` when they
+ * are. The first leg starts once they have reacted, and any other when it says it is `from`.
  */
 export function onTheWay(stood, legs, seconds, reacts = REACTS) {
   let spot = { x: stood.x, z: stood.z };
   let moving = false;
+  let going;
   let since = reacts;
   for (const leg of legs) {
     const from = leg.from ?? since;
@@ -469,8 +481,11 @@ export function onTheWay(stood, legs, seconds, reacts = REACTS) {
     const share = Math.min(1, (seconds - from) / Math.max(0.01, leg.by - from));
     spot = part(spot, leg.to, share);
     moving = share < 1;
-    if (moving) break;
+    if (moving) {
+      going = leg.to;
+      break;
+    }
     since = leg.by;
   }
-  return { x: spot.x, y: 0, z: spot.z, moving };
+  return { x: spot.x, y: 0, z: spot.z, moving, ...(going ? { going } : {}) };
 }

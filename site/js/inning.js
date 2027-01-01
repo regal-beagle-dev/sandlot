@@ -65,7 +65,7 @@ export function after(inning, result) {
 
 const HITS = ['', 'Single', 'Double', 'Triple', 'Home run!'];
 const BASE = ['', 'first', 'second', 'third', 'home'];
-const AT = { first: 'first', second: 'second', short: 'shortstop', third: 'third', pitcher: 'the pitcher', left: 'left field', centre: 'centre field', right: 'right field' };
+const AT = { first: 'first', second: 'second', short: 'shortstop', third: 'third', pitcher: 'the pitcher', catcher: 'the catcher', left: 'left field', centre: 'centre field', right: 'right field' };
 const scored = (runs) => (runs > 1 ? `${runs} runs score` : runs === 1 ? 'A run scores' : '');
 const MUFFED = { wide: 'A wide throw!', low: 'A throw in the dirt!' };
 
