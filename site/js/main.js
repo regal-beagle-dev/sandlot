@@ -103,8 +103,6 @@ const BACK_LOBBED = 2.2;
 const CATCH_MS = 640 * 0.5;
 // How fast the legs go for a batter walking back to first, as a share of a walk's.
 const WALKS_BACK = 1.4;
-// How far round the fence goes, each side of straight out, in degrees.
-const FENCED = 100;
 
 // A player's pitch is caught as it crosses the zone, so that where the mitt takes it is
 // where it was against the zone's frame. For a batter nobody is there, and a pitch goes on
@@ -1740,7 +1738,7 @@ function overTheFence(ball) {
   const spray = sprayOf(ball);
   const wall = field.fenceAt(spray);
   const far = farFromHome(ball);
-  if (Math.abs(spray) > FENCED || far <= wall.far) return { past: false, behind: false };
+  if (!field.fenced(spray) || far <= wall.far) return { past: false, behind: false };
   const top = scene.seen({ x: (ball.x / far) * wall.far, y: wall.tall, z: (ball.z / far) * wall.far });
   return { past: true, behind: scene.seen(ball).y > top.y };
 }

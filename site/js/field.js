@@ -44,6 +44,8 @@ export function heightAlong(top, share) {
  * how `lively` a ball is, and its fence: `fenceAt` says how `far` and how `tall` it is any
  * number of degrees round, with which `run` of it that is, and `furthest` is its deepest.
  * A wall that is a building with a `roof` is as tall at each spot as its roof is there.
+ * The fence has two ends, and `fenced` says whether any of it is so many degrees round.
+ * Past an end, `fenceAt` goes on saying how far out that end was.
  */
 export function laidOut(park) {
   const corner = park.bases / Math.SQRT2;
@@ -87,6 +89,7 @@ export function laidOut(park) {
     lively: park.lively,
     runs,
     fenceAt,
+    fenced: (degrees) => degrees >= park.fence[0].at && degrees <= park.fence.at(-1).at,
     furthest: Math.max(...park.fence.map((spot) => spot.far)),
   };
 }

@@ -58,7 +58,7 @@ test('a field has its bases a square apart, a mound inside them and nine fielder
   }
 });
 
-test('a fence is as far and as tall as its park says, all the way round, with no gaps', () => {
+test('a fence is as far and as tall as its park says, all the way along, with no gaps', () => {
   for (const park of PARKS) {
     const field = laidOut(park);
     let before;
@@ -74,6 +74,32 @@ test('a fence is as far and as tall as its park says, all the way round, with no
     // Past its ends it goes on as it ended.
     assert.equal(field.fenceAt(-170).far, park.fence[0].far);
     assert.equal(field.fenceAt(170).far, park.fence.at(-1).far);
+  }
+});
+
+test('a fence is the back of fair ground: it ends a little way past each line, and foul ground is open', () => {
+  for (const park of PARKS) {
+    const field = laidOut(park);
+    const [left, right] = [park.fence[0].at, park.fence.at(-1).at];
+    assert.equal(left, -right, park.id);
+    assert.ok(right > FAIR + 3 && right < FAIR + 12, `${park.id} ends at ${right}`);
+    for (const degrees of [left, -FAIR, 0, FAIR, right]) assert.equal(field.fenced(degrees), true, `${park.id} at ${degrees}`);
+    for (const degrees of [left - 1, right + 1, -90, 90, 180]) assert.equal(field.fenced(degrees), false, `${park.id} at ${degrees}`);
+    // Nothing is drawn along a fence that isn't there: what runs along it stops where it does.
+    for (const end of [park.look.track?.from, park.look.track?.to].filter((each) => each !== undefined)) assert.ok(Math.abs(end) <= right, park.id);
+    // A ball on the ground down the line still comes to the fence and stops there.
+    const struck = (spray) => {
+      const round = (spray * Math.PI) / 180;
+      return flown({ x: 0, y: 1.5, z: 1.6 }, { x: 140 * Math.cos(0.05) * Math.sin(round), y: 140 * Math.sin(0.05), z: 140 * Math.cos(0.05) * Math.cos(round) }, field);
+    };
+    const fair = struck(FAIR - 1);
+    assert.notEqual(fair.kind, 'foul', park.id);
+    assert.ok(farFromHome(fair.rests) <= field.fenceAt(FAIR - 1).far + 1e-6, park.id);
+    // One that is well foul has nothing to stop it, and rolls on past where a fence would be.
+    const foul = struck(right + 12);
+    assert.equal(foul.kind, 'foul', park.id);
+    assert.ok(farFromHome(foul.rests) > field.fenceAt(right + 12).far + 5, `${park.id}: a foul ball stopped ${farFromHome(foul.rests)} out`);
+    assert.equal(foul.off, undefined, park.id);
   }
 });
 

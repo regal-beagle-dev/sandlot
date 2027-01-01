@@ -28,16 +28,14 @@ const POPPED = 110 / 60;
 const STEP = 1 / 120;
 const LONGEST = 9;
 
-// The fence goes on round past the lines, this many degrees each side.
-const FENCED = 100;
-
 /**
  * The flight of a ball that leaves `from` at `velocity`, in feet a second. It answers where
  * the ball is at any moment with `at(seconds)`, how long it `lasts`, what `kind` of hit it
  * was, and how `far` it went: to where it came down, or for a ball on the ground to where it
  * stopped. A ball that first comes down before it is past the bases is on the ground.
  * `field` is the one it is hit on: its bases, and its fence, which is as far and as tall as
- * it is wherever the ball gets to it. A ball that comes off the fence in the air says so in `off`:
+ * it is wherever the ball gets to it, and isn't there at all past its ends, where a foul
+ * ball goes on until it stops. A ball that comes off the fence in the air says so in `off`:
  * `after` how many seconds, which `run` of the fence, and whether that was a `roof`, which
  * a wall is above its `eave`.
  */
@@ -117,7 +115,7 @@ export function flown(from, velocity, field = USUAL) {
     if (!judged && landed && out >= BASES) judged = { x: ball.x, z: ball.z };
     // What doesn't clear the fence comes back off it, and drops. On a roof it stays, and
     // runs down it first.
-    if (!over && out >= wall.far && ball.y <= wall.tall && Math.abs(spray) <= FENCED) {
+    if (!over && out >= wall.far && ball.y <= wall.tall && field.fenced(spray)) {
       const [x, z] = [ball.x / out, ball.z / out];
       const eave = field.runs?.[wall.run]?.eave;
       const roof = eave !== undefined && ball.y > eave && !landed;
