@@ -2,7 +2,8 @@
 // camera to draw, from the back of the picture to the front. An area is filled, a line is
 // only a line, and a piece that `says` something is words, so tall, at one spot. Every
 // spot is in feet, where field.js says it is. A piece with a `name` is one the game
-// changes as it goes: what a scoreboard says, and which of its lamps are `lit`.
+// changes as it goes: what a scoreboard says, and which of its lamps are `lit`. A piece
+// that `hides` is a roof, which a ball on the ground can be out of sight under.
 //
 // Nothing here is in the game: a ball goes by the field's own measures. This only draws
 // what those measures are.
@@ -116,7 +117,8 @@ function dugoutBy({ line, from, to, out, deep = DUGOUT_DEEP, paint }) {
     { line: [at(from, back, 3.8), at(to, back, 3.8)], stroke: '#8a93a3', width: 3 },
     ...ends.flatMap((far) => post(far, back - 0.3)),
     // The roof, and the rust on it.
-    { area: [roof(from - 1.5, out - 1.5), roof(to + 1.5, out - 1.5), roof(to + 1.5, back + 1.5), roof(from - 1.5, back + 1.5)], fill: paint ?? TIN, stroke: LINE, width: 3 },
+    // The roof `hides` whatever is under it from whoever is looking down on it.
+    { area: [roof(from - 1.5, out - 1.5), roof(to + 1.5, out - 1.5), roof(to + 1.5, back + 1.5), roof(from - 1.5, back + 1.5)], fill: paint ?? TIN, stroke: LINE, width: 3, hides: true },
     ...(paint ? [] : [patch(from + 6, from + 13, out + 1, back + 1.5, RUST, 0.55), patch(to - 15, to - 9, out - 1.5, back - 2, RUST, 0.45)]),
     ...sweep(from + 2, to, 4, (far) => ({ line: [roof(far, out - 1.5), roof(far, back + 1.5)], stroke: paint ? '#1d2136' : '#8e949b', width: 1.5, opacity: paint ? 0.25 : 0.6 })),
   ];

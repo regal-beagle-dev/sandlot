@@ -356,7 +356,9 @@ main:not([data-mode="pitching"][data-screen="practice"]:is([data-step="aim"], [d
   background: rgb(29 33 54 / 0.72);
   font-size: clamp(0.75rem, 3.4cqh, 1rem);
 }
-.throws button { padding: 0.25rem 0.7rem; border-color: #fff; background: transparent; color: #fff; text-transform: capitalize; }
+.throws button { display: flex; align-items: center; padding: 0.25rem 0.7rem 0.25rem 0.4rem; border-color: #fff; background: transparent; color: #fff; }
+/* The key that picks a pitch, on its button. */
+.throws kbd { min-width: 1.5em; margin-right: 0.5em; border: 2px solid currentColor; border-radius: 0.35em; font: inherit; font-size: 0.85em; line-height: 1.3; text-align: center; }
 .throws button:hover { background: rgb(255 255 255 / 0.2); }
 .throws button[aria-pressed="true"],
 .throws button[aria-pressed="true"]:hover { background: #fff; color: #1d2136; }

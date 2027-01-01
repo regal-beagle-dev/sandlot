@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ZONE } from '../site/js/field.js';
-import { PARTS, PITCHES, SPEEDS, aimedAt, arrivesAt, partPicked, partsFrom, pitchPicked, pitchesFor, pitchesPicked, thrown } from '../site/js/pitch.js';
+import { CALLED, PICKED_WITH, PARTS, PITCHES, SPEEDS, aimedAt, arrivesAt, partPicked, partsFrom, pitchPicked, pitchesFor, pitchesPicked, thrown } from '../site/js/pitch.js';
 import { chances } from './chance.js';
 
 test('every pitch is a strike, wherever it is aimed', () => {
@@ -120,4 +120,11 @@ test('in practice a batter picks among the pitches a grown-up allows', () => {
   // One that isn't allowed doesn't come, whatever was kept from before.
   assert.deepEqual(pitchesPicked(['fastball'], ['curve']), ['fastball']);
   assert.deepEqual(pitchesPicked(['curve'], ['fastball', 'changeup']), ['curve']);
+});
+
+test('a pitcher picks a fastball with 1, a curveball with 2 and a changeup with 3', () => {
+  assert.deepEqual(PICKED_WITH, ['fastball', 'curve', 'changeup']);
+  // Every pitch there is has a key, and a name for its button.
+  assert.deepEqual([...PICKED_WITH].sort(), Object.keys(PITCHES).sort());
+  assert.deepEqual(PICKED_WITH.map((name) => CALLED[name]), ['Fastball', 'Curveball', 'Changeup']);
 });

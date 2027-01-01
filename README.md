@@ -158,6 +158,9 @@ are.
   digs out a moment later, and about one in twenty-five is wide, which pulls them off the
   base. Either can let a runner off. A fielder can have rates of their own, `low` and
   `wide`, for when players have arms of their own.
+- **A ball that rolls under a dugout's roof is out of sight.** The ball is drawn over
+  everything else, so the game asks whether a roof is between it and the camera, and
+  doesn't draw it there. A foul ball that rolls in to a dugout stays in it.
 - **Whoever scores goes off to their dugout.** A runner who comes home gets up, if they
   slid, is pleased about it for a moment, and jogs off to their side's dugout, where the
   park has one, or off to their side of the field. They are gone when they get there.
@@ -232,9 +235,11 @@ pitch has a third button.
   it was, down to half of what a fresh arm has. A gauge under the meter shows how much is
   left in the arm, and how many pitches have been thrown. In a game it carries from inning
   to inning.
-- **A changeup ends a little under where it was aimed, and a curve further under.** They
-  are picked with the buttons beside the field or the keys 1 to 3, from the pitches a
-  grown-up allows.
+- **A changeup ends a little under where it was aimed, and a curve further under.**
+- **A pitch is picked with a key or a button**: 1 for a fastball, 2 for a curveball and 3
+  for a changeup. The buttons are beside the field, each with its key written on it, and
+  only the pitches a grown-up allows are there. With only fastballs allowed there is
+  nothing to pick.
 - **A pitch can be a ball.** One that ends outside the zone and is let go is a ball, and
   four is a walk, which brings a run in when the bases are full. A fastball in the green is
   a strike wherever it is aimed. In the yellow, one aimed at a corner is a ball more often
@@ -268,10 +273,10 @@ button on the card.
 
 - **Three innings.** The visitors bat first in each, so the player pitches the top and
   bats the bottom.
-- **The sides change over on the field.** After the third out the camera goes up over the
-  infield, the side that was in the field jogs off to its side of it, and the other side
-  jogs on. The home side's is by third and the visitors' by first: its dugout, where
-  the park has one there.
+- **The sides change over on the field, both at once.** After the third out the camera
+  goes up over the infield, and the side that was in the field jogs off to its side of it
+  while the other side jogs on from its own. The home side's is by third and the
+  visitors' by first: its dugout, where the park has one there.
 - **Two sides, in their own shirts.** The home side is the player and all of the family,
   who bat in order, with eight of the kids from down the road in blue behind them in the
   field. The visitors are nine more of those kids in orange, who bat in order when the

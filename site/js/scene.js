@@ -48,6 +48,17 @@ export function inFront(spots, deep, shut) {
   return kept;
 }
 
+/** Whether a place in a picture is inside a shape in it, which is said as its corners in order. */
+export function within(place, corners) {
+  let inside = false;
+  corners.forEach((here, nth) => {
+    const there = corners[(nth + 1) % corners.length];
+    const crosses = here.y > place.y !== there.y > place.y && place.x < here.x + ((there.x - here.x) * (place.y - here.y)) / (there.y - here.y);
+    if (crosses) inside = !inside;
+  });
+  return inside;
+}
+
 const made = (tag, attributes = {}) => {
   const element = document.createElementNS(SVG, tag);
   for (const [name, value] of Object.entries(attributes)) if (value !== undefined) element.setAttribute(name, value);
@@ -109,7 +120,7 @@ export class Scene {
         opacity: piece.opacity,
       });
       this.field.append(element);
-      return { element, spots: piece.area ?? piece.line, shut: Boolean(piece.area), name: piece.name, lit: piece.lit, dark: piece.dark };
+      return { element, spots: piece.area ?? piece.line, shut: Boolean(piece.area), name: piece.name, lit: piece.lit, dark: piece.dark, hides: piece.hides };
     });
     // A ball field says how far it is to the fence.
     const straight = field.fenceAt(0);
@@ -120,6 +131,18 @@ export class Scene {
     this.mapped.innerHTML = this.mapArt();
     this.board(this.boarded);
     this.draw();
+  }
+
+  /**
+   * Whether something at a spot is out of sight under a roof, as the camera has it: lower
+   * than the roof is, and behind it in the picture. The ball is drawn over everything, so
+   * the game asks before it draws one.
+   */
+  covered(spot) {
+    const here = this.view.seen(spot);
+    return this.pieces.some(
+      (piece) => piece.hides && (spot.y ?? 0) < Math.min(...piece.spots.map((each) => each.y)) && within(here, piece.spots.map((each) => this.view.seen(each))),
+    );
   }
 
   /**
