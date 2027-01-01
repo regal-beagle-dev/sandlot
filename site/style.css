@@ -597,7 +597,9 @@ main[data-screen="lineup"] .dugout { display: grid; }
 @keyframes eyed { from { transform: rotate(-3.5deg); } to { transform: rotate(3.5deg); } }
 .cell .kid:focus-visible { outline: none; }
 .cell .kid:focus-visible .tag { outline: 3px solid var(--warm); outline-offset: 1px; }
-.bench .lot > .row { align-items: center; }
+.bench .lot > .row { align-items: center; font-size: clamp(0.8rem, 3.8cqh, 1.125rem); }
+.bench .lot > .row button { padding: 0.4em 0.8em; }
+.bench .lot > .row .big { padding: 0.45em 1.1em; }
 /* The quiet ones are on the dirt, whatever the look of the page round the field. */
 .bench .lot .quiet { color: #4d3b1f; }
 

@@ -362,8 +362,8 @@ a game" goes to the lot first.
 - **The side is kept in the player's save**, as the kids' names, so the next game goes
   straight to the lineup card. "New sides" on the card picks again. A kept side that
   no longer makes nine, because the family is bigger or smaller today, is picked again.
-  The other side is the one its captain took, until the arcade is left. On another day it
-  is nine of the kids the player doesn't have, picked afresh each game.
+  The other side is the one its captain took, until the player stops. After that it is
+  nine of the kids the player doesn't have, picked afresh each game.
 
 ## The lineup card
 
