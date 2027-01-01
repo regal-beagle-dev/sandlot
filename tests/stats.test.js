@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BOOSTED, LEAST, MOST, PLAIN, POINTS, STATS, USUAL, USUAL_POINTS, buildFrom, freshness, left, leftInTheArm, placed, playsAs, pointsFrom, stepped, usualBuild } from '../site/js/stats.js';
+import { BOOSTED, LEAST, MOST, PLAIN, POINTS, SKILLS, STATS, USUAL, USUAL_POINTS, bare, buildFrom, does, freshness, left, leftInTheArm, placed, placedAt, playsAs, pointsFrom, skillsOf, stepped, usualBuild } from '../site/js/stats.js';
 
 const near = (actual, expected, what) => assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} is not ${expected}`);
 const taking = STATS.filter((stat) => !stat.soon).map((stat) => stat.key);
@@ -129,4 +129,49 @@ test('a gauge of a pitcher’s arm goes from full to empty as they get as tired 
   assert.equal(freshness(500, 12), 0);
   // It is empty about when the green has stopped shrinking.
   assert.equal(leftInTheArm(72, 12), 0.5);
+});
+
+test('somebody is five bars to look at: three stats as they are, and the glove and the arm evened out', () => {
+  assert.deepEqual(SKILLS.map((skill) => skill.key), ['contact', 'power', 'speed', 'glove', 'mound']);
+  // Every stat but bunting, which nobody does yet, is in one of them.
+  assert.deepEqual(SKILLS.flatMap((skill) => skill.of).sort(), STATS.map((stat) => stat.key).filter((key) => key !== 'bunt').sort());
+  const skills = skillsOf({ contact: 5, power: 1, speed: 4, fielding: 5, defense: 2, pitching: 1, control: 2, velocity: 3, break: 2 });
+  assert.deepEqual(skills, { contact: 5, power: 1, speed: 4, glove: 3.5, mound: 2 });
+  // Whatever is missing is the usual.
+  assert.deepEqual(skillsOf({}), { contact: 3, power: 3, speed: 3, glove: 3, mound: 3 });
+});
+
+test('a stat is put at a level with one tap, as far as the points go', () => {
+  const none = bare();
+  assert.equal(placed(none), 0);
+  assert.equal(left(none, 15), 15);
+  const four = placedAt(none, 'power', 4, 15);
+  assert.deepEqual([four.power, left(four, 15)], [4, 12]);
+  // With two points left, a tap on the top of a stat at 1 gets it to 3.
+  const nearly = { ...none, contact: 5, speed: 5, control: 5, velocity: 2 };
+  assert.equal(left(nearly, 15), 2);
+  assert.equal(placedAt(nearly, 'power', 5, 15).power, 3);
+  // Down is free, and nothing goes below 1 or above 5.
+  assert.equal(placedAt(nearly, 'contact', 2, 15).contact, 2);
+  assert.equal(placedAt(nearly, 'contact', 0, 15).contact, 1);
+  assert.equal(placedAt(none, 'power', 9, 30).power, 5);
+  // The same build comes back when nothing changes, and a stat that takes no points is left alone.
+  assert.equal(placedAt(four, 'power', 4, 15), four);
+  assert.equal(placedAt(none, 'bunt', 4, 15), none);
+  assert.equal(placedAt(none, 'power', 2.5, 15), none);
+});
+
+test('what a stat does at a level is said against the game without stats', () => {
+  assert.deepEqual(does('contact', 3), { says: 'As the game plays', better: 0 });
+  assert.deepEqual(does('contact', 5), { says: '+16% room to swing early or late', better: 1 });
+  assert.deepEqual(does('power', 1), { says: '−10% off the bat', better: -1 });
+  assert.deepEqual(does('speed', 4), { says: '+6% running speed', better: 1 });
+  assert.deepEqual(does('control', 5), { says: '+30% green on the meter', better: 1 });
+  assert.deepEqual(does('velocity', 5), { says: '+14% pitch speed', better: 1 });
+  assert.deepEqual(does('break', 2), { says: '−12% break on a pitch', better: -1 });
+  assert.deepEqual(does('pitching', 5), { says: 'Tires every 16 pitches', better: 1 });
+  assert.deepEqual(does('pitching', 3), { says: 'Tires every 12 pitches', better: 0 });
+  // Every stat that takes points says something at every level.
+  for (const stat of STATS.filter((each) => !each.soon)) for (let level = LEAST; level <= MOST; level += 1) assert.ok(does(stat.key, level).says.length > 5, `${stat.key} ${level}`);
+  assert.deepEqual(does('bunt', 5), { says: '', better: 0 });
 });

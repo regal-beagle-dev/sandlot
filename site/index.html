@@ -91,12 +91,80 @@
       </section>
 
       <section class="card build">
-        <h2 class="whose"></h2>
-        <p class="points" role="status"></p>
-        <div class="stats"></div>
-        <p class="soon"></p>
-        <div class="row">
-          <button type="button" class="built big">Done</button>
+        <div class="build-figure" aria-hidden="true"></div>
+        <div class="build-rows">
+          <h2 class="whose"></h2>
+          <p class="points" role="status"></p>
+          <div class="coins" aria-hidden="true"></div>
+          <div class="stats"></div>
+          <p class="soon"></p>
+          <div class="row">
+            <button type="button" class="clear-all quiet">Start again</button>
+            <button type="button" class="even-out quiet">Even them out</button>
+            <button type="button" class="built big">Done</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen bench" aria-labelledby="bench-title">
+        <div class="camp ours">
+          <h3>Your side <b class="ours-count"></b></h3>
+          <div class="spots ours-spots"></div>
+        </div>
+        <div class="lot">
+          <h2 id="bench-title" class="whose-pick" role="status"></h2>
+          <p class="news" aria-live="polite"></p>
+          <div class="pool"></div>
+          <div class="row">
+            <button type="button" class="coach-picks">Pick for me</button>
+            <button type="button" class="pick-rest">Pick the rest</button>
+            <button type="button" class="to-lineup big" hidden>Write the lineup</button>
+            <button type="button" class="start-over quiet">Start over</button>
+            <button type="button" class="bench-back quiet">Back</button>
+          </div>
+        </div>
+        <div class="camp theirs">
+          <h3>Their side <b class="theirs-count"></b></h3>
+          <div class="spots theirs-spots"></div>
+        </div>
+        <div class="meet" hidden>
+          <div class="meet-card" role="dialog" aria-modal="true" aria-labelledby="meet-name">
+            <button type="button" class="meet-close" aria-label="Close">×</button>
+            <div class="meet-figure" aria-hidden="true"></div>
+            <div class="meet-about">
+              <h3 id="meet-name" class="meet-name"></h3>
+              <p class="meet-full"></p>
+              <p class="meet-says"></p>
+              <p class="meet-plays"></p>
+              <div class="meet-bars"></div>
+              <div class="row">
+                <button type="button" class="meet-before" aria-label="The kid before">‹</button>
+                <button type="button" class="meet-pick big"></button>
+                <button type="button" class="meet-after" aria-label="The next kid">›</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen dugout" aria-labelledby="dugout-title">
+        <div class="paper">
+          <h2 id="dugout-title">Lineup card <span class="legend" aria-hidden="true"></span></h2>
+          <ol class="order"></ol>
+        </div>
+        <div class="field-side">
+          <p class="coach" role="status">
+            <span class="coach-says"></span>
+            <button type="button" class="do-it" hidden>Do it</button>
+          </p>
+          <div class="diamond"></div>
+          <div class="chosen"></div>
+          <div class="row">
+            <button type="button" class="dugout-back quiet">Back</button>
+            <button type="button" class="new-sides quiet">New sides</button>
+            <button type="button" class="as-coached">Coach’s lineup</button>
+            <button type="button" class="start-game big">Play ball!</button>
+          </div>
         </div>
       </section>
 
@@ -107,6 +175,7 @@
         <p class="record"></p>
         <div class="row">
           <button type="button" class="again big">Play again</button>
+          <button type="button" class="to-card" hidden>Change the lineup</button>
           <button type="button" class="change">Change things</button>
         </div>
       </section>

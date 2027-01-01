@@ -4,12 +4,15 @@ import { test } from 'node:test';
 import { USUAL_BALLS } from '../site/js/bucket.js';
 import { rulesFrom } from '../site/js/kept.js';
 import { LEVELS, USUAL_LEVEL } from '../site/js/mound.js';
-import { POINTS, USUAL_POINTS } from '../site/js/stats.js';
+import { POINTS, SKILLS, USUAL_POINTS } from '../site/js/stats.js';
 import { PITCHES, SPEEDS, USUAL_SPEED, pitchesFor } from '../site/js/pitch.js';
 
 const read = (path) => readFileSync(new URL(`../site/${path}`, import.meta.url), 'utf8');
 const page = read('index.html');
-const scripts = ['js/main.js', 'js/scene.js'].map(read).join('\n');
+// The files that look things up on the page: the game, its picture, and the screens that
+// aren't the field.
+const SCREENS = ['js/bench.js', 'js/dugout.js', 'js/builder.js'];
+const scripts = ['js/main.js', 'js/scene.js', ...SCREENS].map(read).join('\n');
 
 // The one-word class names in a piece of text, as a selector would name them.
 const named = (text, pattern) => [...text.matchAll(pattern)].map((found) => found[1]);
@@ -31,6 +34,36 @@ test('a name the page gives to one thing isn’t also put on things as they chan
   }
 });
 
+// Every name given to something made with `made(tag, name)`: whatever is written out in
+// the second thing it is given, in quotes or at the start of a piece of text made up as it goes.
+function madeIn(text) {
+  const names = [];
+  for (const found of text.matchAll(/\bmade\(/g)) {
+    const given = [''];
+    let deep = 0;
+    for (let at = found.index + found[0].length; at < text.length; at += 1) {
+      const mark = text[at];
+      if (mark === ')' && deep === 0) break;
+      if (mark === '(') deep += 1;
+      if (mark === ')') deep -= 1;
+      if (mark === ',' && deep === 0) given.push('');
+      else given[given.length - 1] += mark;
+    }
+    names.push(...named(given[1] ?? '', /['`]([a-z][a-z -]*)/g).flatMap((list) => list.trim().split(' ')));
+  }
+  return names;
+}
+
+test('what a screen makes for itself isn’t called what the page already calls something', () => {
+  // A part made as the game goes has a name of its own, or the styles for one land on the other.
+  const makes = madeIn(['js/people.js', ...SCREENS].map(read).join('\n'));
+  assert.ok(makes.length > 30);
+  for (const name of ['kid', 'bar', 'has', 'new', 'slot', 'spot']) assert.ok(makes.includes(name), `the test no longer sees .${name} being made`);
+  for (const name of new Set(makes)) assert.ok(!classes.includes(name), `.${name} is on the page already`);
+  // The five bars are named for what they are, and none of those is a part of the page either.
+  for (const key of SKILLS.map((skill) => skill.key)) assert.ok(!classes.includes(key), `.${key} is on the page already`);
+});
+
 test('the page uses relative links only, and every screen has the way back to the arcade', () => {
   const links = named(page, /(?:href|src)="([^"]+)"/g);
   // The arcade's own pages are the only addresses from the top: the shelf, and new players.
@@ -44,7 +77,12 @@ test('what the game tells the arcade about itself is what it reads back', () => 
   const about = JSON.parse(read('arcade.json'));
   assert.equal(about.title, 'Sandlot');
   assert.ok(read(about.picture).startsWith('<svg'));
-  const [speed, balls, pitches, pitching, level, games, runRule, stats, points] = about.settings;
+  const [speed, balls, pitches, pitching, level, games, runRule, stats, points, picking] = about.settings;
+  assert.equal(about.settings.length, 10);
+  // Picking sides is off until a grown-up turns it on, and does nothing without stats.
+  assert.deepEqual([picking.key, picking.default, picking.choices], ['picking-sides', 'off', ['off', 'on']]);
+  assert.equal(rulesFrom({ 'picking-sides': picking.default, stats: 'on' }).picking, false);
+  assert.equal(rulesFrom({ 'picking-sides': 'on', stats: 'on' }).picking, true);
   // How hard pitching is can be any of the levels there are, and is the usual one until changed.
   assert.equal(level.key, 'pitching-level');
   assert.deepEqual(level.choices, Object.keys(LEVELS));

@@ -269,7 +269,9 @@ button on the card.
   who bat in order, with eight of the kids from down the road in blue behind them in the
   field. The visitors are nine more of those kids in orange, who bat in order when the
   player pitches, and pitch and field when the player bats. See "The kids from down the
-  road".
+  road". Once a grown-up turns on picking sides, the home side is the nine the player
+  picked, in the order and at the places their lineup card has them. See "Picking sides"
+  and "The lineup card".
 - **In their own clothes, or in jerseys.** The card before a game asks. In their own
   clothes the family wears what they came in, and the fielders and the visitors are in
   plain shirts of their side's color. In jerseys the family puts on the home side's shirt
@@ -278,6 +280,8 @@ button on the card.
   own. An arcade from before shirts had numbers draws its one number on all of them.
 - **Every half inning ends at three outs, or at five runs** if they come first, the same
   rule as an inning pitched by itself.
+- **A side's order goes on from where it got to.** Whoever was due up when a side's half
+  ended leads off its next one, so all nine of a side get to bat.
 - **The side that bats last doesn't bat again once it has won.** Ahead after the top of
   the third, the home side has won. In the bottom of the third it has won the moment it
   is ahead.
@@ -322,8 +326,78 @@ where a grown-up changes their stats, and the list here is copied from it.
 - With the kids as they are, and the best of them in the places that matter, a batter
   scores about as much against them as against fielders without stats.
 
-A brother's or a sister's own build doesn't come along yet when they are on the player's
-side: a game can only read the build of the player whose turn it is.
+A brother's or a sister's own build comes along when they are on the player's side: the
+arcade's `jamma.loadFor(player)` reads what this game kept for them, which is the stats
+they built, the hand they bat with and how they stand. With stats on they hit, run, throw
+and field as they built themselves, and in any way of playing they bat with their own
+hand, standing their own way. Somebody who has built nothing plays as the game does
+without stats, and on an arcade from before `loadFor` that is everybody but the player.
+
+## Picking sides
+
+Off until a grown-up turns on "Players pick their side for a game and write its lineup",
+which also needs stats on, since a side is picked by what each kid is good at. Then "Play
+a game" goes to the lot first.
+
+- **All twenty kids stand on the lot**, with the player and the family already on the
+  player's side, on the left, and an empty side on the right for the other captain. Under
+  each kid is their name, and a small picture for each thing they are known for: the bat
+  for contact, the burst for power, the bolt for speed, the glove for fielding and the
+  ball for pitching.
+- **A tap on a kid is how to meet them.** They come up on a card of their own, doing what
+  they do best, with what is said about them, the places they are best at, and five bars:
+  contact, power, speed, fielding, which is the glove and range evened out, and pitching,
+  which is the four pitching stats evened out. The arrows on the card go to the next kid
+  and the one before. The big button picks them.
+- **The captains take turns, the player first.** Whoever is picked puts on their side's
+  shirt and runs over to it. The other captain, in `site/js/sides.js`, takes whoever has
+  the most in them, with some luck in it, and an arm first if they have nobody to pitch.
+  The kid they have an eye on shifts from foot to foot a moment before they say so.
+- **A side is nine.** The player's is the player, the family, and as many kids as make
+  nine, so a bigger family picks fewer. The other side is nine kids. Once the player's
+  side is full the other captain takes the rest of theirs quickly, and whoever is left
+  waves and plays next time.
+- **"Pick for me" takes who a coach would**: the same as the other captain, with no luck
+  in it. "Pick the rest" has the coach finish the player's side. "Start over" puts every
+  kid back on the lot.
+- **The side is kept in the player's save**, as the kids' names, so the next game goes
+  straight to the lineup card. "New sides" on the card picks again. A kept side that
+  no longer makes nine, because the family is bigger or smaller today, is picked again.
+  The other side is the one its captain took, until the player stops. After that it is
+  nine of the kids the player doesn't have, picked afresh each game.
+
+## The lineup card
+
+After the sides are picked, and before every game with picked sides.
+
+- **The card is the order they bat in**, one to nine: a face, a name, the place they play
+  and their five bars as five small columns. Beside it is a field with each of them at
+  their place.
+- **A tap picks somebody out**, on the card or on the field, and shows their five bars and
+  the places they are best at. Then a tap on another row changes the two of them over in
+  the order, and a tap on a place in the field moves them there, with whoever was there
+  going to where they came from. A tap on the same one again lets go of them.
+- **A place is green, yellow or red**: green when it suits whoever is there, yellow when
+  it nearly does, and red when they are out of place. What suits a place is in
+  `site/js/positions.js`: short and centre want range and speed, first only a glove, and
+  the mound an arm.
+- **A coach says what they would change**, a thing at a time, the mound first and then up
+  the middle, and only about somebody who is out of place where the coach has somebody
+  who isn't. "Do it" makes the change. "Coach's lineup" writes the whole card again the
+  way a coach would, which is also how it starts: the best arm on the mound, the fast
+  ones with range at centre and short, whoever gets on and runs batting first and the one
+  who hits it furthest fourth.
+- **Whoever is on the mound pitches.** The player still aims and works the meter, but the
+  green is as wide as that pitcher's control, the pitch as fast as their velocity and the
+  arm lasts as long as their pitching, and they throw with their own hand. With the
+  player there, it is the player's own build.
+- **The player swings for all nine**, each with a bat of their own: the room to be early
+  or late, and how hard it is hit, are the batter's. Each runs as fast as their own legs.
+- **In the field each is where the card has them**, and runs, throws, reacts and handles
+  the ball as their own stats have it. The family wears what it does at the plate.
+- **The card is kept in the player's save** as it was left, and is used again while it
+  still fits the side. Otherwise it is the coach's. "Play again" after a game plays the
+  same sides with the same card, and "Change the lineup" beside it goes back to the card.
 
 ## Stats
 
@@ -350,10 +424,18 @@ has a row for them, which opens the card where a player places their points.
 - **Pitching is how long an arm lasts.** Everybody's tires a notch every twelve pitches,
   stats or no stats. With stats, each level of pitching above 3 is two pitches more to a
   notch and each one below two fewer, so from 8 at the first level to 16 at the fifth.
-- **Bunt, fielding and defense are named and take no points yet.** There is no bunting, and
-  the player isn't in the field anywhere but the mound.
-- **The stats are the player's own.** Whoever else they swing for, the computer's batters
-  and the other side's pitcher all play as the game does without stats.
+- **Bunt, fielding and defense are named and take no points yet.** There is no bunting.
+  A player of the arcade who is put in the field by a lineup card has a glove and range
+  of 3, which is the game as it plays.
+- **Placing them.** The card has the points still to place as a row of coins, and a row
+  for each stat: five marks, a button either side, and what that level does against the
+  game without stats, in green when it is more and red when it is less. A tap on a mark
+  puts the stat there, as far as the points go, and a tap on the last one filled takes it
+  off. The player stands beside it and shows what the stat is for: a swing, a run or a
+  pitch. "Start again" takes every point back, and "Even them out" is 3 all round.
+- **Everybody has stats of their own.** The kids from down the road have theirs, and a
+  brother or a sister the ones they built. The fielders the game makes up, when nobody
+  has been picked, play as the game does without stats.
 - **A build is kept in the player's save**, and put right when it is read: whole numbers in
   range, and no more placed than there are points. One with too many, because a grown-up
   has since given fewer, loses them from its highest stats first.
