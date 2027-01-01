@@ -676,9 +676,17 @@ does, and that no name on the page means two things.
 ## Run it
 
 ```sh
-python3 -m http.server -d site 8080
+python3 -m http.server -d site 8080   # by itself, with no arcade
+node dev/serve.mjs                    # with a stand-in arcade, at /play/sandlot/
 npm test
 ```
+
+By itself the game has no players to pick from and nothing a grown-up has turned on.
+`dev/serve.mjs` serves it the way the arcade does, with `dev/jamma.js` in place of the
+arcade's script: four made-up players, saves kept in the browser, and settings from the
+address, where `?all=on` turns on everything there is. `node dev/kit.mjs` builds the
+arcade's moving figures for it out of the lobby repository checked out beside this one.
+None of `dev/` is in the image.
 
 ## Release it
 
