@@ -28,10 +28,22 @@ const OUTFIELD = { left: [-30, 0.72], centre: [0, 0.74], right: [30, 0.72] };
 const SIZED_FROM = 60;
 
 /**
+ * How tall something is a share of the way along it, when it says its top as a run of
+ * `[share, height]` spots: straight from each to the next.
+ */
+export function heightAlong(top, share) {
+  const after = top.findIndex(([at]) => at >= share);
+  if (after <= 0) return top[after === 0 ? 0 : top.length - 1][1];
+  const [[from, low], [to, high]] = [top[after - 1], top[after]];
+  return low + ((high - low) * (share - from)) / (to - from);
+}
+
+/**
  * A park laid out as a field to play on: how far apart its `bases` are and where they are,
  * `around` from home and back to it, its `mound`, where everybody stands in `positions`,
  * how `lively` a ball is, and its fence: `fenceAt` says how `far` and how `tall` it is any
  * number of degrees round, with which `run` of it that is, and `furthest` is its deepest.
+ * A wall that is a building with a `roof` is as tall at each spot as its roof is there.
  */
 export function laidOut(park) {
   const corner = park.bases / Math.SQRT2;
@@ -46,14 +58,18 @@ export function laidOut(park) {
   const fenceAt = (degrees) => {
     const within = Math.min(park.fence.at(-1).at, Math.max(park.fence[0].at, degrees));
     const nth = Math.max(0, runs.findLastIndex((each) => each.at <= within));
-    const { at, far, to, tall, straight } = runs[nth];
+    const { at, far, to, tall, straight, roof } = runs[nth];
     const share = (within - at) / (to.at - at);
     if (!straight) return { far: far + (to.far - far) * share, tall, run: nth };
     // A wall is a straight line between its two ends: where the way out to it crosses that.
     const [a, b] = [around(far, at), around(to.far, to.at)];
     const out = around(1, within);
     const cross = (b.x - a.x) * out.z - (b.z - a.z) * out.x;
-    return { far: ((b.x - a.x) * a.z - (b.z - a.z) * a.x) / cross, tall, run: nth };
+    const there = ((b.x - a.x) * a.z - (b.z - a.z) * a.x) / cross;
+    if (!roof) return { far: there, tall, run: nth };
+    // A building is as tall as its roof is just there, that far along it.
+    const along = Math.hypot(out.x * there - a.x, out.z * there - a.z) / Math.hypot(b.x - a.x, b.z - a.z);
+    return { far: there, tall: heightAlong(roof, Math.min(1, along)), run: nth };
   };
   const size = park.bases / SIZED_FROM;
   const positions = { pitcher: { x: 0, z: park.mound.z }, catcher: { ...BEHIND_THE_PLATE_STANDS } };

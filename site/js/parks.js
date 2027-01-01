@@ -9,7 +9,9 @@
 // `tall` it is and what it is painted. It runs straight from one spot to the next when it is
 // `straight`, as a wall does, and round otherwise. A `wall` is the side of a building,
 // which scenery.js draws in its place, and above its `eave` it is that building's roof: a
-// ball that comes down there runs down the roof before it drops.
+// ball that comes down there runs down the roof before it drops. Its `roof` is how tall
+// it is along it, as `[share, height]` spots from one end to the other: what is drawn,
+// and what a ball has to clear just there. `tall` is its highest.
 //
 // The barn and Oma's front yard are real places, drawn from photographs of them. The
 // photographs are not kept here.
@@ -55,6 +57,8 @@ export const PARKS = [
       { kind: 'lights', far: 232, at: 58 },
       { kind: 'pole', far: 200, at: -45 },
       { kind: 'pole', far: 200, at: 45 },
+      { kind: 'dugout', line: -45, from: 18, to: 62, out: 18, paint: '#2a6f97', near: true },
+      { kind: 'dugout', line: 45, from: 18, to: 62, out: 18, paint: '#2a6f97', near: true },
     ],
   },
   // The barn is all of center field, close and tall: a ball off its roof comes back, and
@@ -72,8 +76,8 @@ export const PARKS = [
       { at: -100, far: 160, tall: 4, ...CHAIN },
       { at: -46, far: 168 },
       { at: -24, far: 146 },
-      { at: BARN.from, far: BARN.far, tall: 22, eave: 9.5, fill: '#2b211c', top: '#a4623a', straight: true, wall: 'barn' },
-      { at: BARN.low, far: alongWall(BARN.far, BARN.to - BARN_MIDDLE, BARN.low - BARN_MIDDLE), tall: 12, eave: 9.5, fill: '#ebe8df', top: '#a4623a', straight: true, wall: 'lean-to' },
+      { at: BARN.from, far: BARN.far, tall: 23, eave: 9.5, roof: [[0, 13.3], [0.1, 23], [0.8, 23], [1, 15.5]], fill: '#2b211c', top: '#a4623a', straight: true, wall: 'barn' },
+      { at: BARN.low, far: alongWall(BARN.far, BARN.to - BARN_MIDDLE, BARN.low - BARN_MIDDLE), tall: 15.5, eave: 9.5, roof: [[0, 15.5], [1, 9.5]], fill: '#ebe8df', top: '#a4623a', straight: true, wall: 'lean-to' },
       { at: BARN.to, far: BARN.far, tall: 3.5, ...RAILS },
       { at: 46, far: 164 },
       { at: 100, far: 158 },
@@ -100,7 +104,7 @@ export const PARKS = [
       { kind: 'slim', far: 172, at: 46, tall: 46 },
       { kind: 'slim', far: 176, at: 62, tall: 42 },
       { kind: 'barrel', far: 158, at: 34 },
-      { kind: 'dugout', far: 78, at: -63, near: true },
+      { kind: 'dugout', line: -45, from: 16, to: 58, out: 15, near: true },
     ],
   },
   // Home plate is by Oma's front door, so her house is behind whoever bats. The gravel

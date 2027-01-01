@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FAIR, USUAL, around, farFromHome, laidOut, sprayOf } from '../site/js/field.js';
+import { FAIR, USUAL, around, farFromHome, heightAlong, laidOut, sprayOf } from '../site/js/field.js';
 import { played, runnerAt } from '../site/js/fielding.js';
 import { flown } from '../site/js/flight.js';
 import { HOME_PARK, PARKS, parkCalled } from '../site/js/parks.js';
 import { ranTo } from '../site/js/running.js';
-import { ROOFS, drawn } from '../site/js/scenery.js';
+import { doorOf, drawn } from '../site/js/scenery.js';
 import { calledOut } from '../site/js/inning.js';
 
 const BAT = { x: 0, y: 1.5, z: 1.6 };
@@ -80,7 +80,7 @@ test('a fence is as far and as tall as its park says, all the way round, with no
 test('the barn is straight out, close and tall, with a low end, and it is all one straight wall', () => {
   const field = called('the-barn');
   const [barn, low] = ['barn', 'lean-to'].map((wall) => field.runs.find((run) => run.wall === wall));
-  assert.deepEqual([barn.tall, low.tall, barn.to, low.straight], [22, 12, park('the-barn').fence.find((spot) => spot.wall === 'lean-to'), true]);
+  assert.deepEqual([barn.to, low.straight], [park('the-barn').fence.find((spot) => spot.wall === 'lean-to'), true]);
   const [a, b] = [around(barn.far, barn.at), around(low.to.far, low.to.at)];
   for (let degrees = barn.at; degrees <= low.to.at; degrees += 1) {
     const wall = field.fenceAt(degrees);
@@ -88,24 +88,92 @@ test('the barn is straight out, close and tall, with a low end, and it is all on
     // On the line between the barn's two ends: no distance off it.
     const off = ((b.x - a.x) * (spot.z - a.z) - (b.z - a.z) * (spot.x - a.x)) / Math.hypot(b.x - a.x, b.z - a.z);
     assert.ok(Math.abs(off) < 1e-6, `${degrees}: ${off}`);
-    assert.equal(wall.tall, degrees < low.at ? 22 : degrees < low.to.at ? 12 : wall.tall);
   }
   // All of center field is the barn: whatever a batter sees from behind the plate, and
   // nowhere else is as near.
   for (let degrees = -18; degrees <= 20; degrees += 2) assert.ok(['barn', 'lean-to'].includes(field.runs[field.fenceAt(degrees).run].wall), `${degrees}`);
   for (const degrees of [-45, -30, 40, 45]) assert.ok(field.fenceAt(degrees).far > field.fenceAt(0).far + 10, `${degrees}`);
-  // The old shed is the dugout, in foul ground on the third base side, inside the fence.
-  const dugout = park('the-barn').things.find((thing) => thing.kind === 'dugout');
-  assert.ok(dugout.near && dugout.at < -FAIR - 10 && dugout.far < field.fenceAt(dugout.at).far - 40);
   // The house is a long way past the left field fence.
   const house = park('the-barn').things.find((thing) => thing.kind === 'farmhouse');
   assert.ok(house.at < -30 && house.at > -FAIR - 5 && house.far > field.fenceAt(house.at).far + 100);
-  // Every building that is part of the fence has a roof that begins somewhere.
-  for (const run of field.runs.filter((each) => each.wall)) {
-    assert.ok(run.eave > 0 && run.eave < run.tall, run.wall);
-    assert.ok(ROOFS[run.wall] > 0, run.wall);
+});
+
+test('a dugout runs along its foul line, on the side that isn’t the field, with a way in at the end nearest home', () => {
+  // The barn has the old shed, by third. The ball field has one each side.
+  const byLine = (id) => park(id).things.filter((thing) => thing.kind === 'dugout').map((thing) => thing.line);
+  assert.deepEqual([byLine('the-barn'), byLine('travis-field'), byLine('omas-front-yard')], [[-FAIR], [-FAIR, FAIR], []]);
+  for (const id of ['the-barn', 'travis-field']) {
+    const field = called(id);
+    for (const dugout of park(id).things.filter((thing) => thing.kind === 'dugout')) {
+      const side = Math.sign(dugout.line);
+      const bare = drawn(laidOut({ ...park(id), things: [] })).length;
+      const pieces = drawn(laidOut({ ...park(id), things: [dugout] })).slice(bare);
+      assert.ok(pieces.length > 12, id);
+      for (const piece of pieces) {
+        for (const spot of piece.area ?? piece.line) {
+          // Foul: past the line, on its own side. And no further along than the base it is by.
+          assert.ok(spot.x * side - spot.z > 5, `${id}: ${JSON.stringify(spot)} is in the field`);
+          assert.ok(farFromHome(spot) < field.bases * 1.6 && (spot.y ?? 0) <= 10.5, id);
+        }
+      }
+      const door = doorOf(dugout);
+      assert.ok(door.x * side - door.z > 15 && farFromHome(door) < farFromHome(field.around[2]) / 2, `${id}: ${JSON.stringify(door)}`);
+      assert.equal(door.y, 0);
+    }
   }
-  assert.deepEqual(Object.keys(ROOFS).sort(), PARKS.flatMap((each) => each.fence.map((spot) => spot.wall)).filter(Boolean).sort());
+});
+
+test('the barn is as tall, wherever a ball gets to it, as its roof is drawn there', () => {
+  const field = called('the-barn');
+  const [barn, low] = ['barn', 'lean-to'].map((wall) => field.runs.find((run) => run.wall === wall));
+  // Its roof rises from the eave at its left end to a ridge, and comes down to the low end.
+  assert.deepEqual(barn.roof, [[0, 13.3], [0.1, 23], [0.8, 23], [1, 15.5]]);
+  assert.deepEqual(low.roof, [[0, 15.5], [1, 9.5]]);
+  assert.equal(heightAlong(barn.roof, 0.05), (13.3 + 23) / 2);
+  assert.deepEqual([heightAlong(barn.roof, -1), heightAlong(barn.roof, 0.5), heightAlong(barn.roof, 0.9), heightAlong(barn.roof, 2)], [13.3, 23, (23 + 15.5) / 2, 15.5]);
+  // Straight out it is the ridge. At the left end it is low, and the low end comes down to its eave.
+  assert.equal(field.fenceAt(0).tall, 23);
+  assert.ok(Math.abs(field.fenceAt(barn.at).tall - 13.3) < 1e-6);
+  assert.ok(field.fenceAt(barn.at + 1).tall > 13.3 && field.fenceAt(barn.at + 1).tall < 23);
+  assert.ok(Math.abs(field.fenceAt(low.to.at - 0.001).tall - 9.5) < 0.01);
+  // Where the barn meets its low end they are the same height, so there is no step in the roof.
+  assert.ok(Math.abs(field.fenceAt(low.at - 0.001).tall - field.fenceAt(low.at + 0.001).tall) < 0.01);
+  // It is never taller than it says, and the roof is always above the eave or at it.
+  for (let degrees = barn.at; degrees < low.to.at; degrees += 0.5) {
+    const { tall, run } = field.fenceAt(degrees);
+    assert.ok(tall <= field.runs[run].tall + 1e-9 && tall >= field.runs[run].eave - 1e-9, `${degrees}: ${tall}`);
+  }
+  // A fence that is only a fence is as tall as it says, all the way along.
+  assert.equal(field.fenceAt(40).tall, 3.5);
+  assert.equal(called('travis-field').fenceAt(12).tall, 4);
+});
+
+test('a ball that gets to the barn below the top of its roof comes back, however near the top', () => {
+  const field = called('the-barn');
+  const wall = field.fenceAt(0);
+  // How high a ball is as it gets as far out as the barn.
+  const highAtTheBarn = (flight) => {
+    for (let when = 0; when < flight.lasts; when += 0.01) if (farFromHome(flight.at(when)) >= wall.far - 0.3) return flight.at(when).y;
+    return 0;
+  };
+  // The same swing, hit a little higher each time: every one that is under the ridge as
+  // it gets there comes back off the roof, and every one that is over it is gone.
+  let [highestBack, lowestOver] = [0, Infinity];
+  for (let loft = 24; loft <= 40; loft += 0.25) {
+    const flight = hit(96, loft, 0, field);
+    const high = highAtTheBarn(flight);
+    if (flight.kind === 'homer') lowestOver = Math.min(lowestOver, high);
+    else {
+      assert.equal(flight.off?.roof, high > field.runs[wall.run].eave, `${loft}: ${high}`);
+      highestBack = Math.max(highestBack, high);
+    }
+  }
+  assert.ok(highestBack > 21.5 && highestBack <= 23.2, `the highest that came back was ${highestBack} up`);
+  assert.ok(lowestOver >= 22.8 && lowestOver < 25, `the lowest that went over was ${lowestOver} up`);
+  assert.ok(lowestOver > highestBack - 0.5);
+  // At the low end the same is so, where its roof is: lower.
+  assert.equal(hit(88, 30, 19, field).kind, 'homer');
+  assert.notEqual(hit(88, 30, 0, field).kind, 'homer');
 });
 
 test('a ball that clears a low fence comes back off the barn, unless it is hit high', () => {

@@ -155,6 +155,9 @@ are.
   digs out a moment later, and about one in twenty-five is wide, which pulls them off the
   base. Either can let a runner off. A fielder can have rates of their own, `low` and
   `wide`, for when players have arms of their own.
+- **Whoever scores goes off to their dugout.** A runner who comes home gets up, if they
+  slid, is pleased about it for a moment, and jogs off to their side's dugout, where the
+  park has one, or off to their side of the field. They are gone when they get there.
 - **A runner slides** when they and the ball get to a base within about half a second of
   each other, safe or out, and gets up afterwards. Nobody slides into first.
 - **A batter finishes the swing, drops the bat and goes.** The bat lies where they stood
@@ -264,7 +267,8 @@ button on the card.
   bats the bottom.
 - **The sides change over on the field.** After the third out the camera goes up over the
   infield, the side that was in the field jogs off to its side of it, and the other side
-  jogs on. The home side's is by first and the visitors' by third.
+  jogs on. The home side's is by third and the visitors' by first: its dugout, where
+  the park has one there.
 - **Two sides, in their own shirts.** The home side is the player and all of the family,
   who bat in order, with eight of the kids from down the road in blue behind them in the
   field. The visitors are nine more of those kids in orange, who bat in order when the
@@ -451,8 +455,8 @@ A park is a size of its own, and so the game plays differently in each. They are
 
 | Park | Bases | Pitcher | Fence | What is there |
 | --- | --- | --- | --- | --- |
-| The barn | 52 ft | 40 ft | 131 ft to the barn, 160 to 168 ft down the lines | The barn is all of center field, 22 feet tall, with its low end, 12 feet, to the right |
-| Travis field | 60 ft | 46 ft | 200 ft, 4 ft tall | A ball field: a skinned infield, chalk, a scoreboard, lights |
+| The barn | 52 ft | 40 ft | 131 ft to the barn, 160 to 168 ft down the lines | The barn is all of center field, 23 feet to its ridge, with its low end to the right |
+| Travis field | 60 ft | 46 ft | 200 ft, 4 ft tall | A ball field: a skinned infield, chalk, a scoreboard, lights, a dugout each side |
 | Oma's front yard | 45 ft | 34 ft | 122 to 131 ft of rails | The gravel drive is the warning track, with the farmhouse across it |
 
 - **The barn is home.** It is where somebody plays until they pick another park, and the
@@ -465,11 +469,11 @@ A park is a size of its own, and so the game plays differently in each. They are
   lines, so about one ball in six comes off it. A ball hit on a line comes back off its
   front. One hit higher comes down on its tin roof, with a clang, runs down the roof and
   drops off the eave, which gives a batter time for second. Only one hit high clears the
-  ridge, 22 feet up, for a home run. Its low end, to the right, is 12 feet, and takes
-  less.
-- **Round the barn**: the old shed is the dugout, in foul ground down the third base
-  line, with a bench, bats and a cooler. It is turned to face home, so that it can be
-  seen into. Left field is chain link, with grass going a long way back to the farmhouse
+  ridge, 23 feet up, for a home run. Its low end, to the right, is lower, and takes less.
+- **Round the barn**: the old shed is the dugout, in foul ground along the third base
+  line, open toward the field, with a bench down its back, bats and a cooler, and chain
+  link behind. From the seat up high it is seen from behind: a long tin roof down the
+  line. It is the home side's. Left field is chain link, with grass going a long way back to the farmhouse
   and a big oak. Right field is a rail fence, with a plowed field past it that goes back
   to far trees. The yard is worn bare along the foot of the barn.
 - **Oma's front yard**: home plate is by her front door, so her house is behind whoever
@@ -481,6 +485,10 @@ A park is a size of its own, and so the game plays differently in each. They are
 - **A fence is as far and as tall as it is wherever the ball gets to it.** A park says it
   as a run of spots round from left to right, and a ball over a low part of it is a home
   run where the same ball comes back off the barn.
+- **The barn is as tall as its roof is drawn**, wherever a ball gets to it: 23 feet along
+  the ridge, less where the roof is hipped at its left end, and from 15 feet down to 9
+  along its low end. A ball that gets to it below the roof just there comes back, however
+  near the top it was, and only one that clears what is drawn is gone.
 - **A ball off a wall is never caught.** Whoever is nearest picks it up where it comes
   down, and it is called for what it came off: "Off the barn roof", "Off the barn", "Off
   the fence".
