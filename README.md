@@ -11,13 +11,17 @@ runner who has to run can be forced out, two can go on one ball, and whoever isn
 takes the bases they can. Three outs and the inning is over, and it says how many runs
 came in.
 
-**Three pitches.** A fastball, a changeup and a curve. A changeup takes about a third
-longer to arrive and drops a little, so a batter timing the fastball is early. A curve sets
-out high and to the pitcher's arm side and breaks down and across late: from one o'clock
-to seven as a right-hander sees it, which from behind the plate is down and to the right.
+**Three pitches.** A fastball, a changeup and a curve, each told apart by one thing. A
+changeup is slow: it takes well over a third as long again to arrive and is all but straight, so
+a batter timing the fastball is early. A curve comes nearly as fast as a fastball and
+bends: it sets out high and to the pitcher's arm side and breaks down and across late,
+from one o'clock to seven as a right-hander sees it, which from behind the plate is down
+and to the right.
 All three still finish in the strike zone, so every pitch is a strike, and the count shows
-balls only because there may be some one day. Until a grown-up lets the others in, an
-inning is all fastballs, and when a batter is fooled the call says which pitch it was.
+balls only because there may be some one day. Until a grown-up lets the others in, every
+pitch is a fastball, and when a batter is fooled the call says which pitch it was. In
+batting practice the batter picks which of the allowed pitches come, with a button for
+each beside the nine squares, so a curve can be looked at by itself.
 
 **The family bats in order.** In an inning the player bats first, and then everybody else
 in the arcade takes a turn, but the one who is pitching. The player swings for all of
@@ -191,10 +195,10 @@ tells every game to:
   no key press, click or tap.
 - **It says what a grown-up can adjust**, in `arcade.json`: how fast the pitches come
   (slow, medium or fast), how many balls are in a bucket (5 to 30), and which pitches are
-  thrown in an inning (any of fastball, changeup and curve, and only fastballs until
-  changed). Each can be set for everyone or for one player, so the whole house can have
-  all three while the youngest still sees only fastballs. A slower pitch also leaves more
-  room to be early or late. The game asks for them every time an inning or a bucket starts.
+  thrown (any of fastball, changeup and curve, and only fastballs until changed). Each can
+  be set for everyone or for one player, so the whole house can have all three while the
+  youngest still sees only fastballs. A slower pitch also leaves more room to be early or
+  late. The game asks for them every time an inning or a bucket starts.
 - **That last one is how something new goes out before it is ready for everybody.** It
   ships turned off, as a setting, and a grown-up turns it on.
 - **It is light or dark with the rest of the arcade.** The field stays a sunny day.
