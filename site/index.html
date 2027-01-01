@@ -32,6 +32,7 @@
         <div class="kinds" role="group" aria-label="Which pitches"></div>
       </div>
       <div class="meter" aria-hidden="true"><i></i></div>
+      <div class="arm" role="img"><span>Arm</span><i></i><b class="thrown-so-far"></b></div>
       <div class="throws" role="group" aria-label="Which pitch to throw" hidden></div>
 
       <section class="card menu">
@@ -62,6 +63,11 @@
           <b class="stance-name"></b>
           <button type="button" class="stance-after" aria-label="The next stance">›</button>
         </div>
+        <div class="pick shirts" role="group" aria-label="Jerseys in a game" hidden>
+          <span>Jerseys</span>
+          <button type="button" class="own-clothes" aria-pressed="true">No</button>
+          <button type="button" class="in-jerseys" aria-pressed="false">Yes</button>
+        </div>
         <div class="pick statted" role="group" aria-label="Stats" hidden>
           <span>Stats</span>
           <button type="button" class="to-build"></button>
@@ -88,7 +94,7 @@
 
       <section class="card done">
         <h2 class="ended"></h2>
-        <table class="line" hidden></table>
+        <div class="box" hidden></div>
         <p class="tally"></p>
         <p class="record"></p>
         <div class="row">

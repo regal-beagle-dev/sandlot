@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { USUAL_BALLS } from '../site/js/bucket.js';
 import { rulesFrom } from '../site/js/kept.js';
+import { LEVELS, USUAL_LEVEL } from '../site/js/mound.js';
 import { POINTS, USUAL_POINTS } from '../site/js/stats.js';
 import { PITCHES, SPEEDS, USUAL_SPEED, pitchesFor } from '../site/js/pitch.js';
 
@@ -43,7 +44,11 @@ test('what the game tells the arcade about itself is what it reads back', () => 
   const about = JSON.parse(read('arcade.json'));
   assert.equal(about.title, 'Sandlot');
   assert.ok(read(about.picture).startsWith('<svg'));
-  const [speed, balls, pitches, pitching, games, runRule, stats, points] = about.settings;
+  const [speed, balls, pitches, pitching, level, games, runRule, stats, points] = about.settings;
+  // How hard pitching is can be any of the levels there are, and is the usual one until changed.
+  assert.equal(level.key, 'pitching-level');
+  assert.deepEqual(level.choices, Object.keys(LEVELS));
+  assert.equal(level.default, USUAL_LEVEL);
   // Stats are off until a grown-up turns them on, and a player has as many points as the game gives one.
   assert.deepEqual([stats.key, stats.default], ['stats', 'off']);
   assert.deepEqual([points.key, points.min, points.max, points.default], ['stat-points', POINTS.min, POINTS.max, USUAL_POINTS]);

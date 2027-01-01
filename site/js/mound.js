@@ -49,6 +49,13 @@ export const YELLOW = 0.13;
 const GREEN = { fastball: 0.3, changeup: 0.24, curve: 0.2 };
 const AT_A_CORNER = 0.6;
 
+/**
+ * How hard pitching is, as a grown-up sets it for a player or for everybody: how much of
+ * the usual green there is at each level.
+ */
+export const LEVELS = { easy: 1.5, medium: 1, hard: 0.7 };
+export const USUAL_LEVEL = 'medium';
+
 // However good a pitcher is, there is this much of the meter at least that isn't green, and
 // however tired, this much that is.
 const GREENEST = 0.6;

@@ -24,7 +24,7 @@ export const STATS = [
   { key: 'control', name: 'Pitching control', says: 'More green on the meter' },
   { key: 'velocity', name: 'Pitching velocity', says: 'Pitches get there sooner' },
   { key: 'break', name: 'Pitching break', says: 'Curves and changeups fool more batters' },
-  { key: 'pitching', name: 'Pitching', says: 'More pitches before tiring, and a little of all three' },
+  { key: 'pitching', name: 'Pitching', says: 'More pitches before the arm tires, and a little of all three' },
   { key: 'bunt', name: 'Bunt', says: 'For when there is bunting', soon: true },
   { key: 'fielding', name: 'Fielding', says: 'For when you play the field', soon: true },
   { key: 'defense', name: 'Defense', says: 'For when you play the field', soon: true },
@@ -83,9 +83,12 @@ export function stepped(build, key, by, points = USUAL_POINTS) {
 const A_LEVEL = { room: 0.08, pop: 0.05, legs: 0.06, green: 0.15, quick: 0.06, bite: 1, heat: 1 };
 // How much of a level of pitching goes on to velocity, and on to control and break.
 const ALL_ROUND = { velocity: 0.5, control: 0.25, break: 0.25 };
-// How many pitches a pitcher throws before they tire, at the first level and for each one
-// more, how much each pitch after that takes off, and how little can be left.
-const TIRES = { after: 12, more: 6, each: 0.03, least: 0.6 };
+// A pitcher tires a notch at a time: every so many pitches, and two more or fewer for each
+// level of pitching above or below the usual, but never fewer than this. At each notch the
+// green is this much of what it was, down to this little of what it was when they were fresh.
+const TIRES = { every: 12, more: 2, fewest: 4, each: 0.88, least: 0.5 };
+// How many notches it is from fresh to as tired as a pitcher gets.
+const NOTCHES = Math.ceil(Math.log(TIRES.least) / Math.log(TIRES.each));
 
 /**
  * What a build does in play, each against the game as it is without stats:
@@ -96,7 +99,7 @@ const TIRES = { after: 12, more: 6, each: 0.03, least: 0.6 };
  * - `quick`: how long a pitch takes to arrive, as a share of the usual
  * - `heat` and `bite`: how many levels above the usual their velocity and break are, for
  *   the batter who has to hit it
- * - `lasts`: how many pitches they throw before they tire
+ * - `lasts`: how many pitches they throw before they tire a notch
  */
 export function playsAs(build) {
   const over = (key) => (build[key] ?? USUAL) - USUAL;
@@ -111,15 +114,21 @@ export function playsAs(build) {
     quick: 1 - A_LEVEL.quick * heat,
     heat,
     bite,
-    lasts: TIRES.after + TIRES.more * ((build.pitching ?? USUAL) - LEAST),
+    lasts: Math.max(TIRES.fewest, TIRES.every + TIRES.more * pitching),
   };
 }
 
-/** The game as it plays without stats: nothing changed, and a pitcher who never tires. */
-export const PLAIN = { ...playsAs({}), lasts: Infinity };
+/** The game as it plays without stats: nothing changed, and a pitcher who tires as anybody does. */
+export const PLAIN = playsAs({});
 
 /**
- * How much a pitcher has left after so many pitches, from 1 when they are fresh down to a
- * little over half, for one who `lasts` so many before they tire.
+ * How much of their green a pitcher has left after so many pitches, for one who `lasts` so
+ * many before they tire a notch: all of it when they are fresh, and half at the least.
  */
-export const leftInTheArm = (pitches, lasts) => Math.max(TIRES.least, 1 - TIRES.each * Math.max(0, pitches - lasts));
+export const leftInTheArm = (pitches, lasts) => Math.max(TIRES.least, TIRES.each ** Math.floor(Math.max(0, pitches) / lasts));
+
+/**
+ * How fresh a pitcher's arm is, to show on a gauge: 1 before a pitch is thrown, and
+ * nothing once they are as tired as they get.
+ */
+export const freshness = (pitches, lasts) => Math.max(0, 1 - Math.max(0, pitches) / (lasts * NOTCHES));

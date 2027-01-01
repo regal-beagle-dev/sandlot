@@ -167,7 +167,13 @@ pitch has a third button.
   is a fat one over the middle, belt high or a little up.
 - **The green is a size of its own for every pitch.** It is biggest for a fastball in the
   middle of the zone, smaller for a changeup and smaller again for a curve, and it shrinks
-  toward the corners. A pitcher's skill makes it bigger or smaller, which nothing sets yet.
+  toward the corners.
+- **A grown-up says how hard it is**: easy, medium or hard, for everybody or for one
+  player. Easy has half as much green again as medium, and hard seven tenths of it.
+- **A pitcher's arm tires.** After every twelve pitches the green is 88 hundredths of what
+  it was, down to half of what a fresh arm has. A gauge under the meter shows how much is
+  left in the arm, and how many pitches have been thrown. In a game it carries from inning
+  to inning.
 - **A changeup ends a little under where it was aimed, and a curve further under.** They
   are picked with the buttons beside the field or the keys 1 to 3, from the pitches a
   grown-up allows.
@@ -203,15 +209,19 @@ Off until a grown-up turns on "Players can play a whole game". Then "Play a game
 button on the card.
 
 - **Three innings.** The visitors bat first in each, so the player pitches the top and
-  bats the bottom. The sides change over by themselves, with a word about what is next.
+  bats the bottom.
+- **The sides change over on the field.** After the third out the camera goes up over the
+  infield, the side that was in the field jogs off to its side of it, and the other side
+  jogs on. The home side's is by first and the visitors' by third.
 - **Two sides, in their own shirts.** The home side is the player and all of the family,
   who bat in order, with blue fielders. The visitors are four kids from down the road in
   orange, who bat when the player pitches and pitch and field when the player bats.
-- **Everybody has a number.** For a game the family puts on the home side's shirt and cap
-  over what they came in. Each shirt has the number its player picked in the dressing room,
-  or one made from their name, the same every time, for a player who hasn't picked. The
-  fielders and the visitors have numbers of their own. An arcade from before shirts had
-  numbers draws its one number on all of them.
+- **In their own clothes, or in jerseys.** The card before a game asks. In their own
+  clothes the family wears what they came in, and the fielders and the visitors are in
+  plain shirts of their side's color. In jerseys the family puts on the home side's shirt
+  and cap, each with the number its player picked in the dressing room, or one made from
+  their name, the same every time, and the fielders and the visitors have numbers of their
+  own. An arcade from before shirts had numbers draws its one number on all of them.
 - **Every half inning ends at three outs, or at five runs** if they come first, the same
   rule as an inning pitched by itself.
 - **The side that bats last doesn't bat again once it has won.** Ahead after the top of
@@ -220,7 +230,12 @@ button on the card.
 - **A tie goes on**, an inning at a time, to the sixth at the latest. After that it is a
   tie.
 - **The score is on the count**: which half of which inning, and each side's runs on its
-  own color, the visitors first. When it is over the card has the score inning by inning.
+  own color, the visitors first.
+- **It ends with a box score**, on a card in the middle of the field: the score inning by
+  inning with each side's runs, hits, home runs and errors, then every batter's times at
+  bat, runs, hits, home runs, runs batted in, walks and strikeouts for both sides, and
+  what the player did on the mound. An error is a throw that wasn't a good one and let a
+  runner off.
 - **It is recorded as played, not as won**: `completed`, with no score, and `won`, the
   runs for and against, hits, home runs, pitches, strikeouts and walks as `stats`. Sandlot
   asks no questions, so a win earns no points. The games a player has won are kept in
@@ -246,11 +261,11 @@ has a row for them, which opens the card where a player places their points.
   | Pitching control | 15 hundredths more green on the meter |
   | Pitching velocity | A pitch gets there 6 hundredths sooner, and is harder to time and missed a little more |
   | Pitching break | A curve or a changeup moves more and fools a batter more |
-  | Pitching | Six more pitches before tiring, with half a level of velocity and a quarter of control and of break |
+  | Pitching | Two more pitches before the arm tires a notch, with half a level of velocity and a quarter of control and of break |
 
-- **A pitcher tires.** One with pitching at 3 throws 24 pitches fresh, and after that the
-  green shrinks by 3 hundredths a pitch, to six tenths of itself at the least. In a game
-  the count carries from inning to inning.
+- **Pitching is how long an arm lasts.** Everybody's tires a notch every twelve pitches,
+  stats or no stats. With stats, each level of pitching above 3 is two pitches more to a
+  notch and each one below two fewer, so from 8 at the first level to 16 at the fifth.
 - **Bunt, fielding and defense are named and take no points yet.** There is no bunting, and
   the player isn't in the field anywhere but the mound.
 - **The stats are the player's own.** Whoever else they swing for, the computer's batters
@@ -335,7 +350,8 @@ tells every game to:
 - **It says what a grown-up can adjust**, in `arcade.json`: how fast the pitches come
   (slow, medium or fast), how many balls are in a bucket (5 to 30), and which pitches are
   thrown (any of fastball, changeup and curve, and only fastballs until changed), whether
-  players can pitch an inning or play a whole game (both off until changed), and whether
+  players can pitch an inning or play a whole game (both off until changed), how hard
+  pitching is (easy, medium or hard), and whether
   an inning at bat by itself ends at five runs (off until changed), whether players have
   stats (off until changed) and how many points each has to place (5 to 30). Each can be set for everyone or
   for one player, so the whole house can have all three while the youngest still sees only
@@ -369,6 +385,7 @@ reuses one and a new release reaches everyone the next time they open the game.
 | `site/js/fielding.js` | The fielders: who gets to a ball, each throw, and how far everyone gets |
 | `site/js/inning.js`   | Balls, strikes, outs, who is on base and the runs                      |
 | `site/js/game.js`     | A game: its innings, whose half it is, the score and when it is over   |
+| `site/js/box.js`      | A game's box score: each batter's line, and a side's totals            |
 | `site/js/stats.js`    | A player's stats: the points to place, and what a build does in play   |
 | `site/js/team.js`     | The fielders on the picture as a play happens, and the ball they hold  |
 | `site/js/bucket.js`   | What a bucket counts, and the words for each pitch                     |

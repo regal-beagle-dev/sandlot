@@ -7,6 +7,7 @@
 // This file is the game as it is played: who is batting, the pitch, the swing, the play and
 // the count. The rules of each are in the files beside it.
 
+import { batted, side, totals } from './box.js';
 import { bestWith, called, counted, empty, fresh } from './bucket.js';
 import { BEHIND_THE_PLATE, following, turned } from './camera.js';
 import { OUT_FRONT, inTheBox, swung, usualSpot } from './contact.js';
@@ -16,7 +17,7 @@ import { flown } from './flight.js';
 import { afterHalf, lineOf, nth, outcomeOf, score, started, wonAlready } from './game.js';
 import { faced } from './hitter.js';
 import { BALLS_WALK, OUTS, RUN_RULE, STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
-import { MIDDLE, YELLOW, goesTo, greenFor, inTheZone, markerAt, outside, stoppedAt } from './mound.js';
+import { LEVELS, MIDDLE, YELLOW, goesTo, greenFor, inTheZone, markerAt, outside, stoppedAt } from './mound.js';
 import { PARKS, parkCalled } from './parks.js';
 import { choicesFrom, keepSound, rulesFrom, soundOn } from './kept.js';
 import { PARTS, PITCHES, SPEEDS, USUAL_SPEED, aimedAt, arrivesAt, partPicked, pitchPicked, pitchesPicked, thrown } from './pitch.js';
@@ -24,8 +25,8 @@ import { RUNS, ranTo } from './running.js';
 import { Scene } from './scene.js';
 import { Sounds } from './sounds.js';
 import { standIn } from './standin.js';
-import { PLAIN, STATS, buildFrom, left, leftInTheArm, playsAs, stepped } from './stats.js';
-import { SHIRT, Team, dressed, numberFor, uniform } from './team.js';
+import { PLAIN, STATS, buildFrom, freshness, left, leftInTheArm, playsAs, stepped } from './stats.js';
+import { SHIRT, Team, dressed, numberFor, plainShirt, uniform } from './team.js';
 import { VERSION } from './version.js';
 
 // The arcade's script. Outside the arcade it isn't there, and the game plays on without it:
@@ -79,8 +80,16 @@ const AIM_STEP = 0.12;
 // and bat when a player pitches an inning and there aren't three of the family to.
 const THEIR_SHIRT = '#c2410c';
 const VISITORS = ['Dusty', 'Birdie', 'Scout', 'Juniper'].map((nickname, look) => ({ nickname, avatar: dressed(look + 2, THEIR_SHIRT, [5, 12, 3, 21][look]) }));
-// How long the sides take to change over in a game, in milliseconds.
+// When the sides change over in a game, one runs off the field and then the other runs on
+// to it: for this long each way, in milliseconds, and this fast, in feet a second.
 const CHANGING_SIDES_MS = 2600;
+const JOGS = 26;
+// How much of the field the camera has in its picture while they do, as a share of how far
+// apart the bases are, which is the infield and a little round it. And how far along a
+// base line and out from it each side comes and goes from, the home side by first and the
+// visitors by third.
+const CHANGING_SHOWS = 1.2;
+const BENCH = { along: 0.5, out: 0.42 };
 
 const ROWS = ['High', 'Middle', 'Low'];
 const COLUMNS = ['left', 'middle', 'right'];
@@ -123,7 +132,11 @@ let pitched = { pitches: 0, struckOut: 0, walked: 0 };
 // A game, while one is being played: its innings and its score, with what the player's side
 // has done at bat in it. And which way of playing "Play again" plays again.
 let game;
-let batted = { hits: 0, homers: 0, longest: 0 };
+let longest = 0;
+// A game's box score: what each side has done at bat, and wrong in the field.
+let box = { them: side(), us: side() };
+// The sides changing over: which way they are going, since when, and where from or to.
+let changing;
 let again = 'inning';
 // The player's stats as they have placed them, and what that build does when they hit, run
 // or pitch: nothing, until a grown-up turns stats on.
@@ -287,6 +300,7 @@ const keep = () =>
     mostStruckOut: choices.mostStruckOut,
     won: choices.won,
     build: choices.build,
+    jerseys: choices.jerseys,
   });
 
 // Goes to a park: the field is laid out, and the pitcher stands on its mound.
@@ -321,7 +335,7 @@ function buildUp() {
 
 // How much of the usual green the player has on the meter now: their control, less
 // whatever has gone out of their arm.
-const control = () => plays.green * leftInTheArm(pitched.pitches, plays.lasts);
+const control = () => plays.green * LEVELS[rules.level] * leftInTheArm(pitched.pitches, plays.lasts);
 
 // A pitch as the player throws it: one with more break moves more on the way.
 function pitchOf(kind) {
@@ -335,12 +349,14 @@ function pitchOf(kind) {
 function sides() {
   const family = arm.who ? [arm, ...mates] : [];
   if (pitching() || game) visitors ??= VISITORS.map((who) => ({ who, figure: figureOf(who) }));
-  // In a game the family is in the home side's shirt and cap, each with the number they
-  // picked, or one made from their name. Any other time they wear what they came in.
+  // In a game played in jerseys the family is in the home side's shirt and cap, each with
+  // the number they picked, or one made from their name. Any other time they wear what
+  // they came in, and then the visitors are in plain shirts too.
   for (const { who, figure } of [me, ...family]) {
     const theirs = who?.avatar?.body?.number;
-    figure.wear?.(game ? uniform(SHIRT, Number.isInteger(theirs) ? undefined : numberFor(who?.nickname)) : null);
+    figure.wear?.(game && choices.jerseys ? uniform(SHIRT, Number.isInteger(theirs) ? undefined : numberFor(who?.nickname)) : null);
   }
+  for (const { figure } of visitors ?? []) figure.wear?.(game && !choices.jerseys ? plainShirt(THEIR_SHIRT) : null);
   if (game) {
     lineup = pitching() ? visitors : [me, ...family];
     pitcher = (pitching() ? me : visitors[0]).figure;
@@ -413,6 +429,9 @@ function fillReady() {
   find('.stance-name').textContent = choices.stance.replace('-', ' ');
   find('.pitch-inning').hidden = !rules.pitching;
   find('.play-game').hidden = !rules.games;
+  find('.shirts').hidden = !rules.games;
+  find('.own-clothes').setAttribute('aria-pressed', String(!choices.jerseys));
+  find('.in-jerseys').setAttribute('aria-pressed', String(choices.jerseys));
   find('.statted').hidden = !rules.stats;
   const spare = left(build, rules.points);
   find('.to-build').textContent = spare === 0 ? 'Change them' : spare === 1 ? '1 point to place' : `${spare} points to place`;
@@ -562,6 +581,8 @@ function quiet() {
   meter = undefined;
   sliding = undefined;
   main.dataset.step = '';
+  changing = undefined;
+  delete main.dataset.changing;
   scene.aim(null);
   backBehindThePlate();
 }
@@ -628,15 +649,17 @@ async function playBall(as) {
   // A grown-up can have turned a way of playing off since it was offered.
   game = as === 'game' && rules.games ? started() : undefined;
   pitched = { pitches: 0, struckOut: 0, walked: 0 };
-  batted = { hits: 0, homers: 0, longest: 0 };
+  longest = 0;
+  box = { them: side(), us: side() };
   run = jamma?.start({ version: VERSION });
   sounds.play('tap');
   // A game starts with the visitors at bat, so the player pitches first.
   half(game ? 'pitching' : as === 'pitching' && rules.pitching ? 'pitching' : as === 'practice' ? 'practice' : 'inning');
 }
 
-// One go at bat or on the mound: a bucket, an inning, or half an inning of a game.
-function half(as) {
+// One go at bat or on the mound: a bucket, an inning, or half an inning of a game. In a
+// game after the first half, the side that is to field comes out on to it first.
+function half(as, comingOut = false) {
   mode = as;
   main.dataset.mode = mode;
   tally = fresh(rules.balls);
@@ -649,7 +672,7 @@ function half(as) {
   sides();
   stand();
   // Whoever isn't batting is in the field, in their own side's shirts.
-  if (fielded()) team.takeTheField(pitcher, find('.pitcher'), field, game && !pitching() ? THEIR_SHIRT : SHIRT);
+  if (fielded()) team.takeTheField(pitcher, find('.pitcher'), field, game && !pitching() ? THEIR_SHIRT : SHIRT, !game || choices.jerseys);
   else team.leave();
   // In an inning the pitcher throws where they like. In practice the batter says.
   scene.pitchTo(fielded() ? ANYWHERE : choices.parts);
@@ -657,6 +680,7 @@ function half(as) {
   const mine = go;
   count();
   show('practice');
+  if (comingOut) return void comeOut();
   void wait(900).then(() => throwOne(mine));
 }
 
@@ -712,6 +736,13 @@ function showMeter() {
   bar.style.setProperty('--yellow', String(YELLOW));
   bar.dataset.made = meter?.made ?? '';
   if (!meter) bar.firstElementChild.style.left = '0%';
+  // How much is left in the pitcher's arm, and how many they have thrown.
+  const arm = find('.arm');
+  const left = freshness(pitched.pitches, plays.lasts);
+  arm.style.setProperty('--left', String(left));
+  arm.dataset.is = left > 0.6 ? 'fresh' : left > 0.25 ? 'tiring' : 'tired';
+  arm.setAttribute('aria-label', `Arm: ${arm.dataset.is}, after ${pitched.pitches} pitches`);
+  find('.thrown-so-far').textContent = String(pitched.pitches);
 }
 
 function aimAt(spot) {
@@ -922,6 +953,17 @@ function runOn(since) {
   return batterAt;
 }
 
+// What somebody in a batting order is called, in a box score.
+const nameOf = (each) => each?.who?.nickname ?? 'Player';
+
+// Counts a turn at bat that has ended in a game's box score, for the side that is batting.
+// `scored` is how many came home on it, the lead runners first.
+function intoTheBox(ended, { play, home = [], scored = 0 } = {}) {
+  if (!game) return;
+  const crossed = home.slice(0, scored).map((who) => ({ who, name: nameOf(who) }));
+  batted(pitching() ? box.them : box.us, lineup[up], nameOf(lineup[up]), { ended, play, scored: crossed });
+}
+
 // A pitch nobody hit: a strike, or one more ball out of the bucket.
 function countStrike(result) {
   if (pitching()) {
@@ -934,6 +976,7 @@ function countStrike(result) {
       say(walks ? 'Ball four' : `Ball ${inning.balls}`, walks ? (inning.runs > before.runs ? 'A walk, and a run comes in' : 'A walk') : 'Outside the zone');
       if (!walks) return;
       pitched.walked += 1;
+      intoTheBox('walk', { home: [before.on[2]], scored: inning.runs - before.runs });
       sounds.play('out');
       return;
     }
@@ -944,6 +987,7 @@ function countStrike(result) {
     say(struckOut ? 'Strike three!' : `Strike ${inning.strikes}`, struckOut ? `Struck out ${how}` : capital(how), struckOut);
     if (!struckOut) return;
     pitched.struckOut += 1;
+    intoTheBox('strikeout');
     sounds.play('safe');
     void pitcher.play('fist-pump', { next: 'idle' });
     return;
@@ -960,6 +1004,7 @@ function countStrike(result) {
   inning = after(inning, { what: result.outcome });
   const struckOut = inning.outs > before.outs;
   turnOver = struckOut;
+  if (struckOut) intoTheBox('strikeout');
   // A pitch that wasn't a fastball is named, so a batter fooled by one knows what it was.
   const fooled = result.kind && result.kind !== 'fastball' ? `, on a ${result.kind}` : '';
   const why = result.outcome === 'missed' ? (result.why === 'reach' ? 'Out of reach. Stand closer' : `Too ${result.why}${fooled}`) : fooled ? `That was a ${result.kind}` : 'Tap to swing';
@@ -979,8 +1024,13 @@ function countHit() {
     inning = after(inning, { what: 'foul' });
     say('Foul ball', inning.strikes === STRIKES_OUT - 1 || pitching() ? `Strike ${inning.strikes}` : capital(timing));
   } else {
+    const before = inning;
     inning = after(inning, { what: 'play', ...play, far: flight.far });
     turnOver = true;
+    // Whoever came home, the lead runner first, and a bad throw against whoever is in the field.
+    const home = play.runners.filter((runner) => !runner.out && runner.to === 4).map((runner) => runner.who);
+    intoTheBox('play', { play, home, scored: inning.runs - before.runs });
+    if (game && play.muffed) (pitching() ? box.us : box.them).errors += 1;
     const { call, says } = calledOut(play, flight.far, pitching());
     // What is good news for a batter is bad news for whoever threw it.
     say(call, says, pitching() ? play.outs > 1 : homer || play.outs > 1);
@@ -1017,42 +1067,108 @@ async function goOn(pause) {
   else void throwOne(mine);
 }
 
-// Half an inning of a game is over. The runs go on the board and the sides change over,
-// unless that was the game.
+// Half an inning of a game is over. The runs go on the board, and unless that was the
+// game the side in the field runs off it, and then the other side runs on.
 function changeSides() {
-  if (!pitching()) batted = { hits: batted.hits + inning.hits, homers: batted.homers + inning.homers, longest: Math.max(batted.longest, inning.longest) };
+  const batting = pitching() ? box.them : box.us;
+  batting.left += inning.on.filter(Boolean).length;
+  if (!pitching()) longest = Math.max(longest, inning.longest);
   const ended = inning.outs >= OUTS ? 'Three outs' : pitching() || !wonAlready(game, inning.runs) ? 'Five runs' : 'That wins it!';
   game = afterHalf(game, inning.runs);
   if (game.over) return void endGame(ended);
   // Those runs are on the board now, and not still coming in.
-  inning = { ...inning, runs: 0 };
+  inning = { ...inning, runs: 0, on: [false, false, false] };
   count();
-  say(ended, game.half === 'bottom' ? 'Now you bat' : `Now you pitch. The ${nth(game.inning)} inning`);
-  const mine = go;
-  void wait(CHANGING_SIDES_MS).then(() => {
-    if (mine === go && game) half(game.half === 'top' ? 'pitching' : 'inning');
-  });
+  say(ended, '');
+  showOnBase([]);
+  scene.runners([]);
+  main.dataset.view = 'field';
+  main.dataset.changing = 'off';
+  changing = { way: 'off', since: performance.now(), bench: benchOf(pitching() ? 'us' : 'them') };
 }
 
-// A game is over: who won, the score inning by inning, and what the arcade is told.
+// Where a side comes on to the field from, and goes off it to: out from the middle of a
+// base line, the home side's by first and the visitors' by third.
+function benchOf(whose) {
+  const sign = whose === 'us' ? 1 : -1;
+  const along = (field.bases * BENCH.along) / Math.SQRT2;
+  const out = (field.bases * BENCH.out) / Math.SQRT2;
+  return { x: sign * (along + out), y: 0, z: along - out };
+}
+
+// The other side has the field now, and comes out on to it from their bench.
+function comeOut() {
+  camera = changingFrom();
+  scene.look(camera);
+  main.dataset.view = 'field';
+  main.dataset.changing = 'on';
+  changing = { way: 'on', since: performance.now(), bench: benchOf(pitching() ? 'us' : 'them') };
+  team.jog(0, changing.bench, true);
+  say('', pitching() ? `Now you pitch. The ${nth(game.inning)} inning` : 'Now you bat');
+}
+
+// The camera for a change of sides: up behind home, with all of the infield in it.
+const changingFrom = () => following({ x: 0, y: 0, z: field.bases * 0.6 }, field.bases * CHANGING_SHOWS);
+
+// Every frame while the sides change over: the side that was in the field jogs off, the
+// half is changed, and the side that is to field jogs on. Then the first pitch.
+function changeOver(now, seconds) {
+  const { way, since, bench } = changing;
+  const gone = now - since;
+  camera = turned(camera, changingFrom(), seconds);
+  scene.look(camera);
+  team.jog((gone / 1000) * JOGS, bench, way === 'on');
+  scene.gloves(team.spots);
+  if (gone < CHANGING_SIDES_MS) return;
+  if (way === 'off') return void half(game.half === 'top' ? 'pitching' : 'inning', true);
+  changing = undefined;
+  delete main.dataset.changing;
+  backBehindThePlate();
+  const mine = go;
+  void wait(700).then(() => throwOne(mine));
+}
+
+// A name, safe to put in a page as it is.
+const plain = (words) => String(words).replace(/[&<>"]/g, (mark) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[mark]);
+
+// A side's batters in a box score, a row each, and a row for all of them.
+function battingTable(name, batting, whose) {
+  const row = (each, label) =>
+    `<tr><th>${plain(label)}</th><td>${each.atBats}</td><td>${each.runs}</td><td>${each.hits}</td><td>${each.homers}</td><td>${each.battedIn}</td><td>${each.walks}</td><td>${each.struckOut}</td></tr>`;
+  return `<table class="batting ${whose}"><caption>${name}</caption>
+    <thead><tr><th></th><th title="At bats">AB</th><th title="Runs">R</th><th title="Hits">H</th><th title="Home runs">HR</th><th title="Runs batted in">RBI</th><th title="Walks">BB</th><th title="Strikeouts">K</th></tr></thead>
+    <tbody>${batting.batters.map((each) => row(each, each.name)).join('')}</tbody>
+    <tfoot>${row(totals(batting), 'All')}</tfoot></table>`;
+}
+
+// A game is over: who won, the box score, and what the arcade is told.
 function endGame(ended) {
   const { them, us } = score(game);
   const outcome = outcomeOf(game);
   const { pitches, struckOut, walked } = pitched;
+  const [theirs, ours] = [totals(box.them), totals(box.us)];
   // Sandlot asks nothing, so it earns no points: a game is recorded as played, not as won.
   run?.finish({
     outcome: 'completed',
-    stats: { won: outcome === 'won' ? 1 : 0, runs: us, allowed: them, innings: game.them.length, hits: batted.hits, homers: batted.homers, longest: batted.longest, pitches, strikeouts: struckOut, walks: walked },
+    stats: { won: outcome === 'won' ? 1 : 0, runs: us, allowed: them, innings: game.them.length, hits: ours.hits, homers: ours.homers, longest, pitches, strikeouts: struckOut, walks: walked },
   });
   run = undefined;
   if (outcome === 'won') choices.won += 1;
+  // The score inning by inning, with each side's runs, hits, home runs and errors.
   const line = lineOf(game);
   const cells = (runs) => runs.map((each) => `<td>${each ?? '×'}</td>`).join('');
-  find('.line').innerHTML = `<thead><tr><th></th>${line.them.map((_, inning) => `<th>${inning + 1}</th>`).join('')}<th>R</th></tr></thead>
-    <tbody><tr class="them"><th>Visitors</th>${cells(line.them)}<td>${them}</td></tr><tr class="us"><th>Home</th>${cells(line.us)}<td>${us}</td></tr></tbody>`;
-  find('.line').hidden = false;
-  find('.ended').textContent = outcome === 'won' ? 'You win!' : outcome === 'lost' ? 'The visitors win' : 'A tie game';
-  find('.tally').textContent = [ended, `${batted.hits === 1 ? '1 hit' : `${batted.hits} hits`}, ${struckOut} struck out`].join('\n');
+  const sum = (runs, all, errors) => `<td class="sum">${runs}</td><td class="sum">${all.hits}</td><td class="sum">${all.homers}</td><td class="sum">${errors}</td>`;
+  const innings = game.them.length;
+  find('.box').innerHTML = `<table class="line">
+      <thead><tr><th></th>${line.them.map((_, inning) => `<th>${inning + 1}</th>`).join('')}<th title="Runs">R</th><th title="Hits">H</th><th title="Home runs">HR</th><th title="Errors">E</th></tr></thead>
+      <tbody><tr class="them"><th>Visitors</th>${cells(line.them)}${sum(them, theirs, box.them.errors)}</tr>
+      <tr class="us"><th>Home</th>${cells(line.us)}${sum(us, ours, box.us.errors)}</tr></tbody></table>
+    <div class="lines">${battingTable('Home', box.us, 'us')}${battingTable('Visitors', box.them, 'them')}</div>
+    <p class="pitched">${plain(player?.nickname ?? 'You')} pitched ${innings === 1 ? '1 inning' : `${innings} innings`}: ${pitches} pitches, ${struckOut} struck out, ${walked} walked, ${theirs.hits === 1 ? '1 hit' : `${theirs.hits} hits`}, ${them === 1 ? '1 run' : `${them} runs`}. Left on base: Home ${box.us.left}, Visitors ${box.them.left}.</p>`;
+  find('.box').hidden = false;
+  find('.done').dataset.of = 'game';
+  find('.ended').textContent = outcome === 'won' ? `You win, ${us} to ${them}!` : outcome === 'lost' ? `The visitors win, ${them} to ${us}` : `A tie game, ${us} all`;
+  find('.tally').textContent = ended;
   find('.record').textContent = outcome === 'won' ? (choices.won === 1 ? 'Your first win!' : `${choices.won} games won`) : '';
   game = undefined;
   scene.aim(null);
@@ -1063,7 +1179,8 @@ function endGame(ended) {
 
 function finish() {
   if (game) return void changeSides();
-  find('.line').hidden = true;
+  find('.box').hidden = true;
+  delete find('.done').dataset.of;
   const lines = [];
   let record = '';
   if (pitching()) {
@@ -1210,6 +1327,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const seconds = Math.min(0.1, Math.max(0, (now - frameAt) / 1000));
   frameAt = now;
+  if (changing) return void changeOver(now, seconds);
   if (hit) inPlay(now, seconds);
   else if (pitch && !pitch.over) inFlight(now);
   if (pitching() && playing() && !hit) onTheHill(now);
@@ -1340,6 +1458,8 @@ find('.play-inning').addEventListener('click', () => playBall('inning'));
 find('.pitch-inning').addEventListener('click', () => playBall('pitching'));
 find('.again').addEventListener('click', () => playBall(again));
 find('.play-game').addEventListener('click', () => playBall('game'));
+find('.own-clothes').addEventListener('click', () => change({ jerseys: false }));
+find('.in-jerseys').addEventListener('click', () => change({ jerseys: true }));
 find('.to-build').addEventListener('click', () => {
   sounds.play('tap');
   fillBuild();
