@@ -12,7 +12,7 @@ import { bestWith, called, counted, empty, fresh } from './bucket.js';
 import { BEHIND_THE_PLATE, following, turned } from './camera.js';
 import { OUT_FRONT, inTheBox, swung, usualSpot } from './contact.js';
 import { BACKSTOP, USUAL, ZONE, farFromHome, laidOut, onTheGround, sprayOf } from './field.js';
-import { alone, played } from './fielding.js';
+import { ADMIRES, alone, played } from './fielding.js';
 import { flown } from './flight.js';
 import { afterHalf, lineOf, nth, outcomeOf, score, started, wonAlready } from './game.js';
 import { faced } from './hitter.js';
@@ -67,9 +67,24 @@ const IN_A_GLOVE = 66;
 // Where a bat that is dropped lies, from where the batter stood, in feet: out away from
 // the plate, and back toward the catcher.
 const BAT_FALLS = { across: 1.1, back: -0.8 };
+// A batter who has hit one over the fence flips the bat away this long after they hit it,
+// in seconds, and the cheer that follows goes at this share of its usual speed.
+const FLIPS_AT = 0.4;
+const ADMIRING_SPEED = 1.5;
+// A ball hit back at the pitcher makes them duck: one that goes by within this many feet
+// to either side of them, and no higher than this. They start to this long before it
+// gets there, in milliseconds.
+const CLOSE_TO_THE_PITCHER = { across: 3.2, high: 7 };
+const DUCKS_BY_MS = 140;
 // How a batter stands who has just struck out: shoulders down, head hanging, and the bat
 // let down to the ground beside them.
 const STRUCK_OUT = { head: 8, bow: 0.22, crouch: 0.1, tall: 0.98, shoulderL: -22, shoulderR: -22, elbowL: -5, elbowR: -5, held: 128 };
+// One who swung and missed for it is twisted right round by the swing, for this long, in
+// milliseconds, and then sat on the ground, legs out in front, in this long.
+const SPUN_ROUND = { yaw: -1, turn: -10, x: -10, torso: -12, head: 10, crouch: 0.3, stepR: 0.5, hipL: 10, shoulderL: 40, shoulderR: 60, elbowL: 30, elbowR: 30, held: 250 };
+const SAT_DOWN = { y: -32, crouch: 1, bow: 0.2, hipL: 26, kneeL: 60, hipR: 22, kneeR: 50, legLOver: 1, legROver: 1, shoulderL: 34, shoulderR: 34, elbowL: 8, elbowR: 8, head: 9, tall: 0.97, wide: 1.03 };
+const SPINS_MS = 230;
+const SITS_MS = 300;
 // After a pitch nobody hit the catcher has the ball for this long, in milliseconds, and
 // throws it back to the pitcher in this long, from here, lobbed this many feet high. A
 // catch takes the pitcher this long to get a glove to.
@@ -264,9 +279,9 @@ function bodyOf(who, used) {
 const RUNNER_DOES = {
   clapping: (figure) => void figure.play('clap', { loop: true }),
   // The batter comes in from their left, and gets a hand slapped before the cheering.
-  cheering: (figure) => void (knows.includes('high-five') ? figure.play('high-five', { to: 'left', next: 'cheer' }) : figure.play('cheer', { loop: true })),
-  // Home with somebody waiting there, the batter slaps hands first.
-  welcomed: (figure) => void (knows.includes('high-five') ? figure.play('high-five', { to: 'right', next: 'fist-pump' }) : figure.play('fist-pump', { next: 'idle' })),
+  cheering: (figure) => void (knows.includes('high-five') ? figure.play('high-five', { to: 'left', next: HAPPY }) : figure.play('cheer', { loop: true })),
+  // Home with somebody waiting there, the batter slaps hands first, and then they dance.
+  welcomed: (figure) => void (knows.includes('high-five') ? figure.play('high-five', { to: 'right', next: HAPPY }) : figure.play('fist-pump', { next: 'idle' })),
   right: (figure) => void figure.play('run'),
   left: (figure) => void figure.play('run'),
   'slide-right': (figure) => void figure.play('slide', { speed: SLIDE_SPEED }),
@@ -275,10 +290,20 @@ const RUNNER_DOES = {
   'back-left': (figure) => void figure.play('walk', { speed: WALKS_BACK }),
   waiting: (figure) => void figure.play('idle'),
   out: (figure) => void figure.play('slump', { next: 'idle' }),
-  home: (figure) => void figure.play('fist-pump', { next: 'idle' }),
+  // Home with nobody there to meet them: a jump on to the plate.
+  home: (figure) => void figure.play('jump', { next: HAPPY }),
+  // In on a close one, and up off the ground again: pleased with it.
+  safe: (figure) => void figure.play('fist-pump', { next: 'idle' }),
   // A batter who has just hit the ball finishes the swing before they go.
   swung: () => {},
+  // One who has hit it over the fence has flipped the bat away, and watches it go.
+  admiring: (figure) => void figure.play('cheer', { speed: ADMIRING_SPEED }),
 };
+// What somebody does who is as pleased as they get: a dance, on an arcade whose figures
+// can, and a cheer anywhere else.
+const HAPPY = knows.includes('dance') ? 'dance' : 'cheer';
+// A batter who is still in the box, with their back to the camera, stays turned that way.
+const IN_THE_BOX = ['swung', 'admiring'];
 
 // Puts a runner on a spot of the field, doing what they are doing there. In a play, which
 // has its own clock, they are drawn toward the spot, so they gather speed as they set off
@@ -291,7 +316,7 @@ function put(runner, where, doing, seconds) {
   if (doing === runner.doing) return;
   const slid = runner.doing.startsWith('slide') && !doing.startsWith('slide');
   runner.doing = doing;
-  if (doing === 'swung') return;
+  if (IN_THE_BOX.includes(doing)) return void RUNNER_DOES[doing](runner.figure);
   const way = doing.split('-').at(-1);
   runner.figure.facing?.(way === 'right' || way === 'left' ? way : 'front');
   // Whoever slid in gets up before they do anything else.
@@ -956,15 +981,35 @@ function putInPlay(from, velocity, timing) {
   say('', pitching() ? '' : capital(timing));
   scene.aim(null);
   main.dataset.view = 'field';
+  duckIfItIsClose(flight, play);
+}
+
+// A ball hit back past the pitcher has them duck, unless it is theirs to field.
+function duckIfItIsClose(flight, play) {
+  if (play.foul || play.by === 'pitcher') return;
+  const mound = onTheMound();
+  let when = 0;
+  while (when < Math.min(1.2, flight.lasts) && flight.at(when).z < mound.z) when += 0.02;
+  const ball = flight.at(when);
+  if (ball.z < mound.z || Math.abs(ball.x - mound.x) > CLOSE_TO_THE_PITCHER.across || ball.y - mound.y > CLOSE_TO_THE_PITCHER.high) return;
+  const thisHit = flight;
+  setTimeout(() => {
+    if (hit?.flight === thisHit) void pitcher.play('flinch', { next: 'idle' });
+  }, Math.max(0, when * 1000 - DUCKS_BY_MS));
 }
 
 // A batter who is off and running leaves the bat where they stood, until somebody stands
 // in to bat again.
-function dropTheBat() {
+function dropTheBat(how = 'drop') {
   batter.hold(null);
   const side = batsAs().hand === 'left' ? 1 : -1;
-  find('.dropped').hidden = false;
-  scene.stand(find('.dropped'), { x: spot.x + side * BAT_FALLS.across, y: 0, z: spot.z + BAT_FALLS.back });
+  const bat = find('.dropped');
+  bat.hidden = false;
+  // It falls from the hands, or is flipped end over end, each time from the start.
+  delete bat.dataset.how;
+  void bat.offsetWidth;
+  bat.dataset.how = how;
+  scene.stand(bat, { x: spot.x + side * BAT_FALLS.across, y: 0, z: spot.z + BAT_FALLS.back });
 }
 
 // The calls a play has at its bases, each when it is made: OUT! wherever somebody is put
@@ -1004,6 +1049,8 @@ function rule(since) {
 // picture and on the map, `since` the ball was hit. Answers where the batter is.
 function runOn(since) {
   const { runners } = hit.play;
+  // A foul ball moves nobody: whoever is on base stays there, and the batter in the box.
+  if (hit.play.foul) return undefined;
   const onBases = [];
   const shown = [];
   let batterAt;
@@ -1028,15 +1075,19 @@ function runOn(since) {
     const moving = going && runner.slides && left < SLIDES_FOR ? `slide-${heading}` : heading;
     const greeted = homer && runners.some((each) => each.from > 0);
     // A batter finishes the swing, and then drops the bat and goes.
-    const swinging = mine && going && since < runner.sets;
+    const swinging = mine && going && since < Math.min(runner.sets, homer ? FLIPS_AT : runner.sets);
+    // One who hit it over the fence flips the bat away and watches it go.
+    const admiring = mine && going && homer && !swinging && since < runner.sets;
     // One who only goes to first runs on through it, and walks back if they were safe.
     const firstAt = runner.sets + field.bases / runner.speed;
     const beyond = (seconds) => (mine && runner.to === 1 && runner.stops === undefined && seconds > firstAt ? pastFirst(seconds - firstAt, runner.speed, Boolean(runner.out)) : undefined);
     const past = beyond(since);
-    const doing = past ? past.doing : swinging ? 'swung' : going ? moving : isOut ? 'out' : there && runner.to === 4 && mine ? (greeted ? 'welcomed' : 'home') : 'waiting';
+    // One who slid in under a throw is pleased to be there.
+    const stays = there && runner.slides && runner.to < 4 ? 'safe' : 'waiting';
+    const doing = past ? past.doing : swinging ? 'swung' : admiring ? 'admiring' : going ? moving : isOut ? 'out' : there && runner.to === 4 && mine ? (greeted ? 'welcomed' : 'home') : stays;
     if (mine && !swinging && !hit.dropped) {
       hit.dropped = true;
-      dropTheBat();
+      dropTheBat(homer ? 'flip' : 'drop');
     }
     // Whoever has scored is off the field, and so is whoever is out, on the map.
     const scored = there && runner.to === 4;
@@ -1089,8 +1140,9 @@ function countStrike(result) {
     pitched.struckOut += 1;
     intoTheBox('strikeout');
     sounds.play('safe');
-    struckOutLooks();
-    void pitcher.play('fist-pump', { next: 'idle' });
+    struckOutLooks(result.outcome === 'missed');
+    // The one that ends the inning is worth more than a fist.
+    void pitcher.play(inning.outs >= OUTS ? 'cheer' : 'fist-pump', { next: 'idle' });
     return;
   }
   if (mode !== 'inning') {
@@ -1107,7 +1159,7 @@ function countStrike(result) {
   turnOver = struckOut;
   if (struckOut) {
     intoTheBox('strikeout');
-    struckOutLooks();
+    struckOutLooks(result.outcome === 'missed');
   }
   // A pitch that wasn't a fastball is named, so a batter fooled by one knows what it was.
   const fooled = result.kind && result.kind !== 'fastball' ? `, on a ${result.kind}` : '';
@@ -1115,11 +1167,19 @@ function countStrike(result) {
   say(struckOut ? 'Strike three!' : `Strike ${inning.strikes}`, struckOut ? `You’re out${fooled}` : why);
 }
 
-// A batter who has struck out lets the bat down and hangs their head, until somebody
-// stands in to bat again.
-function struckOutLooks() {
+// A batter who has struck out looking lets the bat down and hangs their head. One who went
+// down swinging has swung themselves off their feet: round they go, the bat falls, and
+// they are sat on the ground. Either way until somebody stands in to bat again.
+function struckOutLooks(swinging) {
   atBat.doing = 'struck out';
-  batter.pose?.(STRUCK_OUT, { over: 420 });
+  if (!swinging) return void batter.pose?.(STRUCK_OUT, { over: 420 });
+  const whose = atBat;
+  batter.pose?.(SPUN_ROUND, { over: SPINS_MS });
+  setTimeout(() => {
+    if (atBat !== whose || atBat.doing !== 'struck out') return;
+    dropTheBat();
+    batter.pose?.(SAT_DOWN, { over: SITS_MS });
+  }, SPINS_MS + 40);
 }
 
 // A ball that was hit has come to something: it is counted and called.
@@ -1381,7 +1441,9 @@ function inPlay(now, seconds) {
   const gone = flight.kind === 'homer' && since >= flight.lasts && runner;
   // Once somebody has the ball the camera comes in closer, to see what they do with it.
   const held = Boolean(play.by) && since >= play.at;
-  camera = turned(camera, gone ? following(runner, ROUND_A_RUNNER) : following(ball, held ? IN_A_GLOVE : undefined), seconds);
+  // While whoever hit one over the fence stands and watches it, so does the camera.
+  const admired = flight.kind === 'homer' && since < ADMIRES && hit.play.runners.some((each) => each.from === 0);
+  if (!admired) camera = turned(camera, gone ? following(runner, ROUND_A_RUNNER) : following(ball, held ? IN_A_GLOVE : undefined), seconds);
   scene.look(camera);
   // A ball that has gone over the fence goes down behind it, and is gone.
   const over = overTheFence(ball);
@@ -1450,6 +1512,7 @@ function frame(now) {
   else if (pitch && !pitch.over) inFlight(now);
   else if (comingBack) backToTheMound(now);
   if (pitching() && playing() && !hit) onTheHill(now);
+  if (playing() && !hit && team.out) team.fidget(now);
 }
 
 // Moving in the box: the batter is dragged by wherever they were taken hold of.

@@ -101,8 +101,24 @@ main[data-mode="pitching"] .zone { z-index: 5500; }
   border-radius: 50%;
   background: rgb(0 0 0 / 0.22);
 }
-/* A bat on the ground is too thin to have a shadow like somebody standing there. */
+/* A bat on the ground is too thin to have a shadow like somebody standing there. It falls
+   there from the batter's hands, or is flipped away end over end after a home run. */
 .dropped::before { content: none; }
+.dropped > svg { transform-origin: 48% 92%; }
+.dropped[data-how="drop"] > svg { animation: bat-falls 0.28s ease-in both; }
+.dropped[data-how="flip"] > svg { animation: bat-flips 0.85s linear both; }
+@keyframes bat-falls {
+  from { transform: translate(6%, -36%) rotate(-64deg); }
+  to { transform: none; }
+}
+@keyframes bat-flips {
+  0% { transform: translate(6%, -38%) rotate(-60deg); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  45% { transform: translate(-16%, -108%) rotate(-420deg); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  100% { transform: translate(-40%, 0) rotate(-728deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dropped > svg { animation: none !important; }
+}
 main:is([data-screen="ready"], [data-screen="practice"]):not([data-mode="pitching"]) .batter { pointer-events: auto; cursor: grab; }
 .batter.held { cursor: grabbing; }
 main[data-screen="loading"] :is(.pitcher, .batter, .fielders) { visibility: hidden; }
