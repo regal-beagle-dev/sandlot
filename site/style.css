@@ -273,7 +273,7 @@ main[data-view="field"] .map { width: 34cqh; }
 .where .kinds button:hover { background: rgb(255 255 255 / 0.2); }
 .where .kinds button[aria-pressed="true"],
 .where .kinds button[aria-pressed="true"]:hover { background: #fff; color: #1d2136; }
-main:not([data-screen="ready"], [data-screen="practice"]) .count { display: none; }
+main:not([data-screen="practice"]) .count { display: none; }
 main:not([data-screen="practice"]) :is(.said, .map) { display: none; }
 
 /* A pitcher's meter: red at the ends, yellow, and green in the middle, as much of each as
@@ -389,9 +389,14 @@ main[data-side="left"] .card { right: auto; left: 2cqw; }
 main[data-side="left"]:not([data-mode="pitching"]) .where { right: auto; left: 2cqw; }
 main[data-side="left"] .count { left: auto; right: 2cqw; }
 main[data-side="left"] .map { right: auto; left: 2cqw; }
-.card:is(.menu, .build) { top: 50%; right: auto; left: 50%; transform: translate(-50%, -50%); width: min(34rem, 80cqw); max-height: 92cqh; }
+.card:is(.whos-playing, .build, .paused) { top: 50%; right: auto; left: 50%; transform: translate(-50%, -50%); width: min(34rem, 80cqw); max-height: 92cqh; }
+/* A game that is paused: the field goes dim, under a card in the middle of it. */
+.card.paused { width: min(19rem, 70cqw); z-index: 8200; }
+main[data-paused] .paused { display: grid; }
+main[data-paused] .stage::after { content: ""; position: absolute; inset: 0; z-index: 8100; background: rgb(16 19 31 / 0.55); }
 .card.build { width: min(54rem, 95cqw); max-height: 95cqh; grid-template-columns: minmax(0, 23%) minmax(0, 1fr); align-items: center; column-gap: clamp(0.6rem, 2cqw, 1.4rem); }
-main[data-side="left"] .card:is(.menu, .build) { left: 50%; }
+main[data-side="left"] .card:is(.whos-playing, .build, .paused) { left: 50%; }
+main[data-screen="whos-playing"] .whos-playing,
 main[data-screen="menu"] .menu,
 main[data-screen="ready"] .ready,
 main[data-screen="build"] .build,
@@ -404,16 +409,17 @@ main[data-screen="done"] .done { display: grid; }
 .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
 .pick { display: flex; align-items: center; gap: 0.5rem; }
 .pick span { color: var(--soft); min-width: 3.6rem; text-align: right; }
-/* With a game or stats to choose about, the card has more on it: its rows are closer, and
-   the word about swinging gives up its place. */
-.ready:has(:is(.shirts, .statted):not([hidden])) { gap: clamp(0.25rem, 1.3cqh, 0.5rem); }
-.ready:has(:is(.shirts, .statted):not([hidden])) .pick button { padding-block: 0.3rem; }
-.ready:has(:is(.shirts, .statted):not([hidden])) .hint { display: none; }
 .stance-name { min-width: 6.5rem; text-transform: capitalize; }
 .parks { display: flex; gap: 0.4rem; }
 .parks button { padding: 0.2rem 0.45rem; }
 .parks svg { display: block; width: clamp(1.6rem, 7cqh, 2.3rem); height: clamp(1.6rem, 7cqh, 2.3rem); }
+/* Who is playing, with the way to be somebody else beside their name. */
+.as { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 0.3rem; margin-top: -0.2rem; }
+.as:not(:has(> :not(:empty, [hidden]))) { display: none; }
 .who { font-size: 1.2em; }
+.as .quiet { padding-block: 0; }
+/* The park's name is what its row is called, so a long one has two lines. */
+.pick .place { max-width: 7.5rem; line-height: 1.15; }
 
 /* A player's stats. The player stands on the left and shows what each stat is for. On the
    right are the points still to place, as coins, and a row for each stat: what it is, its
@@ -465,14 +471,20 @@ button, a.quiet {
 button:hover, a.quiet:hover { background: var(--tile-hover); }
 button:focus-visible, a:focus-visible { outline: 3px solid var(--warm); outline-offset: 2px; }
 button[aria-pressed="true"] { background: var(--gold); color: #1d2136; }
-/* The ways to play: the first that is there is the big one, across the card, and the
-   rest are two to a row. */
-.plays { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; width: 100%; }
-.plays button { padding-inline: 0.3rem; font-size: 0.92em; line-height: 1.15; }
-/* Batting practice is the last of them, and has a row to itself when it would be alone in one. */
-.plays:has(.play-game[hidden]):has(.pitch-inning[hidden]) .play-ball,
-.plays:not(:has([hidden])) .play-ball { grid-column: 1 / -1; }
-.big, .plays .play-game, .plays .play-game[hidden] + .play-inning {
+/* The main menu: a row for each thing there is to do, with a small picture of it, and under
+   its name the best the player has done at it. The first way to play is the gold one. */
+.card.menu { width: min(22rem, 46cqw); gap: clamp(0.3rem, 1.6cqh, 0.6rem); }
+.plays { display: grid; gap: clamp(0.25rem, 1.3cqh, 0.5rem); width: 100%; }
+.plays button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 0.7rem; padding: clamp(0.22rem, 1.2cqh, 0.5rem) 0.8rem; text-align: left; line-height: 1.15; }
+.plays svg { grid-row: 1 / span 2; width: clamp(1.5rem, 6.5cqh, 2.4rem); height: clamp(1.5rem, 6.5cqh, 2.4rem); }
+.plays b { align-self: end; }
+.plays small { align-self: start; color: var(--soft); font-size: 0.72em; }
+.plays small:empty { display: none; }
+.plays button:has(small:empty) b { grid-row: 1 / span 2; align-self: center; }
+.plays .play-game, .plays .play-game[hidden] + .play-inning { font-size: 1.12em; background: var(--gold); color: #1d2136; box-shadow: 0 0.25rem 0 var(--line); }
+.plays .play-game small, .plays .play-game[hidden] + .play-inning small { color: #4a3d12; }
+.plays .play-game:hover, .plays .play-game[hidden] + .play-inning:hover { background: #ffd869; }
+.big {
   grid-column: 1 / -1;
   font-size: 1.25em;
   padding: 0.6rem 1.4rem;
@@ -480,12 +492,17 @@ button[aria-pressed="true"] { background: var(--gold); color: #1d2136; }
   color: #1d2136;
   box-shadow: 0 0.25rem 0 var(--line);
 }
-.big:hover, .plays .play-game:hover, .plays .play-game[hidden] + .play-inning:hover { background: #ffd869; }
+.big:hover { background: #ffd869; }
 button.quiet, a.quiet { border-color: transparent; background: transparent; color: var(--soft); font-size: 0.95rem; }
 .sound[aria-pressed="false"] { text-decoration: line-through; }
 .sound[aria-pressed="true"] { background: transparent; color: var(--soft); }
 
-.foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 1rem; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 1rem; }
+.foot :is(.pause, .to-menu) { padding: 0.15rem 0.9rem; font-size: 0.95rem; }
+/* While something is being played the way to the main menu is a pause, which has it. From
+   picking sides, the lineup card and the card at the end, the menu is one tap away. */
+main:not([data-screen="practice"]) .pause, main[data-paused] .pause { display: none; }
+main:not([data-screen="bench"], [data-screen="lineup"], [data-screen="done"]) .to-menu { display: none; }
 
 /* Somebody off the field. A small picture for each of the five things they can be good
    at, in that thing's own color. */

@@ -45,8 +45,8 @@
 
       <div class="huddle" aria-hidden="true"></div>
 
-      <section class="card menu">
-        <h2>Who is batting?</h2>
+      <section class="card whos-playing">
+        <h2>Who is playing?</h2>
         <div class="players"></div>
         <p class="nobody" hidden>No players yet.</p>
         <div class="row">
@@ -55,13 +55,42 @@
         </div>
       </section>
 
-      <section class="card ready">
-        <h2 class="place"></h2>
-        <p class="who"></p>
+      <section class="card menu">
+        <h2>Sandlot</h2>
+        <div class="as">
+          <b class="who"></b>
+          <button type="button" class="new-player quiet" hidden>Change player</button>
+        </div>
+        <div class="plays">
+          <button type="button" class="play-game" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5H3.8v1.6A3.6 3.6 0 0 0 7.4 10.2M17 5h3.2v1.6a3.6 3.6 0 0 1-3.6 3.6" fill="none" stroke="#1d2136" stroke-width="2"/><path d="M7 3.5h10v5a5 5 0 0 1-10 0Z" fill="#ffc93c" stroke="#1d2136" stroke-width="2" stroke-linejoin="round"/><path d="M12 13.5v3.5" stroke="#1d2136" stroke-width="2"/><path d="M8 20.5h8v-2.2a1.3 1.3 0 0 0-1.3-1.3H9.3A1.3 1.3 0 0 0 8 18.3Z" fill="#b5722f" stroke="#1d2136" stroke-width="2" stroke-linejoin="round"/></svg>
+            <b>Play a game</b><small></small>
+          </button>
+          <button type="button" class="play-inning">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(42 12 12)"><path d="M10.3 1.5h3.4l.9 10.5-.9 7.5h-3.4l-.9-7.5Z" fill="#d9a05b" stroke="#1d2136" stroke-width="2" stroke-linejoin="round"/><rect x="9.6" y="19.5" width="4.8" height="2.6" rx="1.3" fill="#b5722f" stroke="#1d2136" stroke-width="2"/></g></svg>
+            <b>Play an inning</b><small></small>
+          </button>
+          <button type="button" class="pitch-inning" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#fff" stroke="#1d2136" stroke-width="2"/><path d="M6.2 5.6c3.2 3 3.2 9.8 0 12.8M17.8 5.6c-3.2 3-3.2 9.8 0 12.8" fill="none" stroke="#e5484d" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <b>Pitch an inning</b><small></small>
+          </button>
+          <button type="button" class="play-ball">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="7.5" r="3.2" fill="#fff" stroke="#1d2136" stroke-width="1.8"/><circle cx="15.5" cy="7.5" r="3.2" fill="#fff" stroke="#1d2136" stroke-width="1.8"/><circle cx="12" cy="5" r="3.2" fill="#fff" stroke="#1d2136" stroke-width="1.8"/><path d="M4.5 9.5h15l-1.700 11.5H6.200Z" fill="#8a93a3" stroke="#1d2136" stroke-width="2" stroke-linejoin="round"/><path d="M5 13h14" stroke="#1d2136" stroke-width="1.6"/></svg>
+            <b>Batting practice</b><small></small>
+          </button>
+          <button type="button" class="to-player">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22a8 8 0 0 1 16 0Z" fill="#2a6f97" stroke="#1d2136" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="4.8" fill="#f2c9a0" stroke="#1d2136" stroke-width="2"/><path d="M7 8.5a5 5 0 0 1 10 0Z" fill="#e5484d" stroke="#1d2136" stroke-width="2" stroke-linejoin="round"/><path d="M16.5 8.5h4" stroke="#1d2136" stroke-width="2" stroke-linecap="round"/></svg>
+            <b>My player</b><small></small>
+          </button>
+        </div>
         <div class="pick" role="group" aria-label="Where to play">
-          <span>Field</span>
+          <span class="place"></span>
           <div class="parks"></div>
         </div>
+      </section>
+
+      <section class="card ready">
+        <h2>My player</h2>
         <div class="pick" role="group" aria-label="Bats">
           <span>Bats</span>
           <button type="button" class="bats-left" aria-pressed="false">Left</button>
@@ -82,14 +111,8 @@
           <span>Stats</span>
           <button type="button" class="to-build"></button>
         </div>
-        <p class="best"></p>
-        <div class="plays">
-          <button type="button" class="play-game" hidden>Play a game</button>
-          <button type="button" class="play-inning">Play an inning</button>
-          <button type="button" class="pitch-inning" hidden>Pitch an inning</button>
-          <button type="button" class="play-ball">Batting practice</button>
-        </div>
-        <p class="hint">Tap to swing. Drag your batter to move in the box.</p>
+        <p class="hint">Drag your batter to move in the box.</p>
+        <button type="button" class="readied big">Done</button>
       </section>
 
       <section class="card build">
@@ -172,6 +195,12 @@
         </div>
       </section>
 
+      <section class="card paused" aria-labelledby="paused-title">
+        <h2 id="paused-title">Paused</h2>
+        <button type="button" class="keep-playing big">Keep playing</button>
+        <button type="button" class="leave">Main menu</button>
+      </section>
+
       <section class="card done">
         <h2 class="ended"></h2>
         <div class="box" hidden></div>
@@ -180,12 +209,14 @@
         <div class="row">
           <button type="button" class="again big">Play again</button>
           <button type="button" class="to-card" hidden>Change the lineup</button>
-          <button type="button" class="change">Change things</button>
+          <button type="button" class="change">Menu</button>
         </div>
       </section>
     </div>
 
     <footer class="foot">
+      <button type="button" class="pause">Pause</button>
+      <button type="button" class="to-menu">Menu</button>
       <button type="button" class="sound quiet" aria-pressed="true">Sound</button>
       <button type="button" class="stop quiet" hidden>Stop</button>
       <a class="quiet" href="/">Back to the arcade</a>
