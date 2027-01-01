@@ -1236,12 +1236,13 @@ function dropTheBat(how = 'drop') {
 }
 
 // The calls a play has at its bases, each when it is made: OUT! wherever somebody is put
-// out, and SAFE! where a runner gets in on a tight one.
+// out, which for one who is tagged is where they had got to, and SAFE! where a runner
+// gets in on a tight one.
 function rulingsOf(play) {
   if (!play.by) return [];
   return play.runners.flatMap((runner) => {
     const base = field.around[runner.out ? runner.out.base : runner.to];
-    if (runner.out) return [{ at: runner.out.when, where: runner.out.base ? base : play.where, says: 'OUT!', kind: 'out' }];
+    if (runner.out) return [{ at: runner.out.when, where: runner.out.where ?? (runner.out.base ? base : play.where), says: 'OUT!', kind: 'out' }];
     if (!runner.tight) return [];
     return [{ at: runner.sets + ((runner.to - runner.from) * field.bases) / runner.speed, where: base, says: 'SAFE!', kind: 'safe' }];
   });

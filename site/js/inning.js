@@ -72,6 +72,7 @@ const MUFFED = { wide: 'A wide throw!', low: 'A throw in the dirt!' };
 /**
  * What to say about a ball that was put in play: the call, and a few words under it. The
  * batter is the player's own unless `theirs` says it was somebody they were pitching to.
+ * Somebody put out with a tag between bases is said to be tagged, and not out at a base.
  * `off` is what a hit came back off, such as `the barn roof`, when it came off anything.
  */
 export function calledOut(play, far, theirs = false, off = '') {
@@ -81,9 +82,11 @@ export function calledOut(play, far, theirs = false, off = '') {
   if (play.outs === 2) return { call: 'Double play!', says: 'Two outs' };
   if (play.out === 'caught') return { call: 'Caught!', says: scored(play.runs) || `Out, by ${who}` };
   if (play.out === 'thrown') return { call: 'Out at first', says: scored(play.runs) || `Thrown out by ${who}` };
+  if (play.out === 'tagged') return { call: 'Tagged out!', says: scored(play.runs) || 'On the way to first' };
   if (play.outs === 1) {
     const put = play.runners.find((runner) => runner.out);
-    return { call: `Out at ${BASE[put.out.base]}`, says: theirs ? 'The batter is safe at first' : 'You’re safe at first' };
+    const call = put.out.how === 'tagged' ? 'Tagged out!' : `Out at ${BASE[put.out.base]}`;
+    return { call, says: theirs ? 'The batter is safe at first' : 'You’re safe at first' };
   }
   return { call: HITS[play.bases], says: scored(play.runs) || MUFFED[play.muffed] || (off ? `Off ${off}` : 'Safe!') };
 }

@@ -264,10 +264,70 @@ test('two are gone for by the book: the nearest force, and then first', () => {
   assert.deepEqual(play.throws.map((thrown) => [thrown.by, thrown.takes, thrown.base]), [['second', 'short', 2], ['short', 'first', 1]]);
   assert.deepEqual(outAt(play), [2]);
   assert.equal(from(play, 2).to, 3);
+  // Nobody is tagged when the ball can be at the base ahead of them.
+  assert.deepEqual(play.tags, []);
   // With the bases loaded and nobody out it is still second and first, and the run comes in.
   const loaded = played(hit(78, -3, -15), { on: LOADED });
   assert.deepEqual(loaded.throws.map((thrown) => thrown.base), [2, 1]);
   assert.equal(loaded.runs, 1);
+});
+
+test('a runner who has to run is tagged going by, when the ball can’t beat them to the base', () => {
+  // First and second, and a slow roller that the third baseman comes in for. Nobody can be
+  // at third with the ball ahead of the runner from second, who is going right past.
+  const roller = hit(50, 0, -18);
+  const play = played(roller, { on: [true, true, false], outs: 2 });
+  assert.equal(play.by, 'third');
+  const lead = from(play, 2);
+  assert.deepEqual([lead.out.how, lead.out.base], ['tagged', 3]);
+  assert.deepEqual(play.tags, [{ by: 'third', at: lead.out.when, where: lead.out.where }]);
+  assert.deepEqual(play.throws, []);
+  assert.equal(play.outs, 1);
+  // They are tagged on the way there, and stop: part of the way along the line, before
+  // they would have got to the base, and after the third baseman has the ball.
+  const [second, third] = [AROUND[2], AROUND[3]];
+  const along = Math.hypot(lead.out.where.x - second.x, lead.out.where.z - second.z);
+  const short = Math.hypot(lead.out.where.x - third.x, lead.out.where.z - third.z);
+  assert.ok(along > 2 && short > 2 && Math.abs(along + short - BASES) < 1e-6);
+  assert.equal(lead.stops, lead.out.when);
+  assert.ok(lead.out.when > play.at && lead.out.when < lead.sets + BASES / lead.speed);
+  assert.ok(!lead.slides && !lead.tight);
+  // Whoever tags them is within reach of where they are tagged by then, a few steps from the ball.
+  const stood = play.legs.third.at(-1);
+  assert.ok(Math.hypot(stood.to.x - lead.out.where.x, stood.to.z - lead.out.where.z) <= 3 + 1e-6);
+  assert.ok(Math.hypot(play.where.x - lead.out.where.x, play.where.z - lead.out.where.z) <= 11 + 1e-6);
+  assert.ok(stood.by <= lead.out.when + 0.05);
+  // With nobody out the ball goes on from the tag: to second for the force there.
+  const more = played(roller, { on: [true, true, false] });
+  assert.equal(from(more, 2).out.how, 'tagged');
+  assert.equal(more.throws[0].base, 2);
+  assert.ok(more.throws[0].leaves >= from(more, 2).out.when);
+  assert.equal(from(more, 1).out.how, 'forced');
+  assert.deepEqual(more.on, [from(more, 0).who, false, false]);
+});
+
+test('whoever tags a runner is within reach of them, and it is only ever a runner who had to run', () => {
+  const chance = chances(17);
+  let tags = 0;
+  for (let each = 0; each < 6000; each += 1) {
+    const on = [chance() < 0.6, chance() < 0.5, chance() < 0.3];
+    const made = played(hit(40 + chance() * 60, -8 + chance() * 40, -44 + chance() * 88), { on: on.map((there) => there && { speed: 14 + chance() * 8 }), outs: Math.floor(chance() * 3), chance });
+    for (const tag of made.tags ?? []) {
+      tags += 1;
+      const runner = made.runners.find((each) => each.out?.where === tag.where);
+      assert.equal(runner.out.how, 'tagged');
+      assert.equal(runner.stops, tag.at);
+      // Only somebody who had to run, and was between their base and the next.
+      assert.ok(runner.forced && runner.out.base === runner.from + 1);
+      assert.ok(tag.at < runner.sets + BASES / runner.speed);
+      // Whoever made it was within reach of them by then, wherever they went afterward.
+      const reached = made.legs[tag.by].filter((leg) => leg.by <= tag.at + 0.05).map((leg) => Math.hypot(leg.to.x - tag.where.x, leg.to.z - tag.where.z));
+      assert.ok(Math.min(...reached) <= 3 + 1e-6, `${tag.by} tagged from ${Math.min(...reached)} feet`);
+    }
+    // Whoever is tagged is out, and isn't on a base afterward.
+    for (const runner of made.runners) if (runner.out) assert.ok(!made.on.includes(runner.who) || runner.who === true);
+  }
+  assert.ok(tags > 10, `only ${tags} tags`);
 });
 
 test('with two out a routine ball is just thrown to first', () => {
