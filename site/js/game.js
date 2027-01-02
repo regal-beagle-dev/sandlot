@@ -52,6 +52,12 @@ export function afterHalf(game, runs) {
   return { ...game, [home]: batted, inning: game.inning + 1, half: 'top' };
 }
 
+/**
+ * How many innings the player's side has pitched: the halves the other side has batted in.
+ * Visiting, that is one fewer than were played when the home side had no need of its last.
+ */
+export const pitchedIn = (game) => game.them.length;
+
 /** How a game that is over came out for the player's side: `won`, `lost` or `tied`. */
 export function outcomeOf(game) {
   const { them, us } = score(game);

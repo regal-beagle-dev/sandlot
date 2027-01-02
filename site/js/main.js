@@ -22,7 +22,7 @@ import { OUT_FRONT, inTheBox, swung, usualSpot } from './contact.js';
 import { BACKSTOP, USUAL, ZONE, farFromHome, laidOut, onTheGround, sprayOf } from './field.js';
 import { ADMIRES, FIELDER_RUNS, LOW, REACTS, THROWS, WIDE, alone, played } from './fielding.js';
 import { flown } from './flight.js';
-import { afterHalf, lineOf, nth, outcomeOf, score, sideAtBat, started, wonAlready } from './game.js';
+import { afterHalf, lineOf, nth, outcomeOf, pitchedIn, score, sideAtBat, started, wonAlready } from './game.js';
 import { faced } from './hitter.js';
 import { BALLS_WALK, OUTS, RUN_RULE, STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
 import { LEVELS, MIDDLE, YELLOW, goesTo, greenFor, inTheZone, markerAt, outside, stoppedAt } from './mound.js';
@@ -1825,7 +1825,7 @@ function endGame(ended) {
   const line = lineOf(game);
   const cells = (runs) => runs.map((each) => `<td>${each ?? '×'}</td>`).join('');
   const sum = (runs, all, errors) => `<td class="sum">${runs}</td><td class="sum">${all.hits}</td><td class="sum">${all.homers}</td><td class="sum">${errors}</td>`;
-  const innings = Math.max(game.them.length, game.us.length);
+  const innings = pitchedIn(game);
   // The visitors are first, as on any scoreboard, whichever side they were.
   const called = game.visiting ? { us: 'Visitors', them: 'Home' } : { us: 'Home', them: 'Visitors' };
   const rows = {

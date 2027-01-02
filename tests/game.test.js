@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { INNINGS, LAST_OF_ALL, afterHalf, sideAtBat, atHome, lineOf, nth, outcomeOf, score, started, visitors, wonAlready } from '../site/js/game.js';
+import { INNINGS, LAST_OF_ALL, afterHalf, sideAtBat, atHome, lineOf, nth, outcomeOf, pitchedIn, score, started, visitors, wonAlready } from '../site/js/game.js';
 
 const halves = (runs, from = started()) => runs.reduce((game, each) => afterHalf(game, each), from);
 
@@ -108,4 +108,8 @@ test('visiting, it is the other side that doesn’t bat again once it is ahead, 
   // The line has a column for every inning either side batted in.
   const line = lineOf(behind);
   assert.deepEqual([line.us, line.them], [[0, 0, 1], [2, 0, null]]);
+  // The player's side pitched only the halves the other side batted in: two of the three.
+  assert.equal(pitchedIn(behind), 2);
+  assert.equal(pitchedIn(afterHalf(ahead, 2)), 3);
+  assert.equal(pitchedIn(halves([2, 1, 0, 0, 1, 0])), 3);
 });
