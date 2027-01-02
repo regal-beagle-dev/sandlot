@@ -153,7 +153,27 @@ main[data-view="bat"] .fielder[data-plays="catcher"] { display: none; }
 }
 .shade { background: rgb(0 0 0 / 0.25); }
 
-.count, .said, .map, .where, .meter, .arm, .throws { position: absolute; z-index: 7000; }
+.count, .said, .map, .where, .meter, .arm, .throws, .pause { position: absolute; z-index: 7000; }
+
+/* Pause is on the field itself, at the top in the middle, where nothing else is: two bars
+   in a round button, which is what a pause looks like on anything. */
+.pause {
+  top: 2cqh;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18%;
+  width: clamp(1.9rem, 8cqh, 2.5rem);
+  height: clamp(1.9rem, 8cqh, 2.5rem);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(29 33 54 / 0.72);
+}
+.pause:hover { background: rgb(29 33 54 / 0.9); }
+.pause i { width: 15%; height: 42%; border-radius: 0.1rem; background: #fff; }
 
 .count {
   left: 2cqw;
@@ -407,6 +427,25 @@ main[data-side="left"] .map { right: auto; left: 2cqw; }
 /* A game that is paused: the field goes dim, under a card in the middle of it. */
 .card.paused { width: min(19rem, 70cqw); z-index: 8200; }
 main[data-paused] .paused { display: grid; }
+/* The bullpen, in place of the rest of a paused game's card: a row for everybody on the
+   side, with their face, how good an arm they are, and how much of it is left. */
+.paused[data-choosing] { width: min(31rem, 94cqw); }
+.paused[data-choosing] > :not(.bullpen) { display: none; }
+.bullpen { display: grid; justify-items: center; gap: clamp(0.25rem, 1.2cqh, 0.5rem); width: 100%; }
+.bullpen h3 { margin: 0; font-size: 1.2em; line-height: 1.15; }
+.arms { display: grid; gap: clamp(0.1rem, 0.6cqh, 0.25rem); width: 100%; max-height: 70cqh; overflow: auto; padding: 0.15rem; }
+.reliever { display: grid; grid-template-columns: clamp(1.5rem, 5.4cqh, 2rem) minmax(0, 1fr) auto 5rem; align-items: center; gap: 0.55rem; width: 100%; padding: 0.06rem 0.55rem; border: 3px solid var(--line); border-radius: 0.8rem; background: var(--tile); text-align: left; line-height: 1.15; }
+.reliever.on-now { border-style: dashed; background: var(--tile-hover); }
+.reliever .face { width: 100%; border-width: 2.5px; }
+.reliever b { display: block; }
+.reliever small { display: block; color: var(--soft); font-size: 0.68em; }
+.reliever .good { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85em; white-space: nowrap; }
+.reliever .good .icon { width: 1.1rem; height: 1.1rem; }
+.reliever .rested { display: grid; gap: 0.12rem; }
+.reliever .rested i { height: 0.55rem; border: 2px solid var(--line); border-radius: 999px; background: linear-gradient(90deg, var(--is) calc(var(--left) * 100%), transparent 0); }
+.rested[data-is="fresh"] { --is: #2f9e5b; }
+.rested[data-is="tiring"] { --is: #f0a81c; }
+.rested[data-is="tired"] { --is: #e5484d; }
 main[data-paused] .stage::after { content: ""; position: absolute; inset: 0; z-index: 8100; background: rgb(16 19 31 / 0.55); }
 .card.build { width: min(54rem, 95cqw); max-height: 95cqh; grid-template-columns: minmax(0, 23%) minmax(0, 1fr); align-items: center; column-gap: clamp(0.6rem, 2cqw, 1.4rem); }
 main[data-side="left"] .card:is(.whos-playing, .menu, .build, .paused) { left: 50%; }
@@ -523,9 +562,10 @@ button.quiet, a.quiet { border-color: transparent; background: transparent; colo
 .sound[aria-pressed="true"] { background: transparent; color: var(--soft); }
 
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 1rem; }
-.foot :is(.pause, .to-menu) { padding: 0.15rem 0.9rem; font-size: 0.95rem; }
-/* While something is being played the way to the main menu is a pause, which has it. From
-   picking sides, the lineup card and the card at the end, the menu is one tap away. */
+.foot .to-menu { padding: 0.15rem 0.9rem; font-size: 0.95rem; }
+/* While something is being played the way to the main menu is a pause, on the field, which
+   has it. From picking sides, the lineup card and the card at the end, the menu is one tap
+   away, under the field. */
 main:not([data-screen="practice"]) .pause, main[data-paused] .pause { display: none; }
 main:not([data-screen="bench"], [data-screen="lineup"], [data-screen="done"]) .to-menu { display: none; }
 

@@ -11,6 +11,7 @@
 // the count. The rules of each are in the files beside it.
 
 import { Bench } from './bench.js';
+import { Bullpen } from './bullpen.js';
 import { batted, side, totals } from './box.js';
 import { Builder } from './builder.js';
 import { bestWith, called, counted, empty, fresh } from './bucket.js';
@@ -28,7 +29,7 @@ import { LEVELS, MIDDLE, YELLOW, goesTo, greenFor, inTheZone, markerAt, outside,
 import { PARKS, parkCalled } from './parks.js';
 import { doorOf } from './scenery.js';
 import { choicesFrom, keepSound, rulesFrom, soundOn } from './kept.js';
-import { PLACES, lineupFrom, statsOf } from './lineup.js';
+import { PLACES, lineupFrom, moved, statsOf } from './lineup.js';
 import { battingOrder, canPitch, inTheField, onTheMound as onAMound } from './positions.js';
 import { ROSTER, asPlayer, calledBy } from './roster.js';
 import { OUR_SIDE, picked, pickedOut, picking } from './sides.js';
@@ -160,6 +161,7 @@ const arriving = new Team(scene, find('.fielders'), figureOf, knows);
 const bench = new Bench(find('.bench'), { figureOf, sounds, knows });
 const dugout = new Dugout(find('.dugout'), { figureOf, sounds });
 const builder = new Builder(find('.build'), { figureOf, sounds, knows });
+const bullpen = new Bullpen(find('.bullpen'), { figureOf, sounds });
 // The stats a build can't place points in yet. They play as the game does.
 const SOON = STATS.filter((stat) => stat.soon).map((stat) => stat.key);
 // A build kept before there was fielding to place points in couldn't have any there. Until
@@ -193,7 +195,14 @@ let card;
 let theirs;
 // Whoever pitches for the player's side: what their stats do on the mound, the hand they
 // throw with, and what they are called. It is the player, unless a lineup says otherwise.
-let thrower = { plays: PLAIN, hand: 'right', name: 'You' };
+let thrower = { id: 'me', plays: PLAIN, hand: 'right', name: 'You' };
+// How many pitches each of the player's side has thrown in what is being played, with
+// what they are called: an arm tires by its own, and a new one comes in fresh.
+let thrownBy = new Map();
+// Who the player has given the ball to, in a game with no lineup card to say so, and
+// whether a change of pitchers is waiting for the play that is on to be over.
+let relief;
+let pitcherDue = false;
 // Where each side had got to in its order when it last batted, in a game.
 let dueUp = { us: 0, them: 0 };
 // The batting order: the player first, then the rest of the family but whoever is
@@ -442,6 +451,7 @@ const keep = () =>
     won: choices.won,
     build: choices.build,
     jerseys: choices.jerseys,
+    visiting: choices.visiting,
     team: choices.team,
     lineup: choices.lineup,
   });
@@ -451,7 +461,6 @@ function goTo(park) {
   field = laidOut(parkCalled(park));
   scene.lay(field);
   scene.stand(find('.pitcher'), onTheMound());
-    visiting: choices.visiting,
   main.dataset.park = field.park.id;
 }
 
@@ -591,7 +600,9 @@ function buildUp() {
 
 // How much of the usual green there is on the meter now: the control of whoever pitches
 // for the player's side, less whatever has gone out of their arm.
-const control = () => thrower.plays.green * LEVELS[rules.level] * leftInTheArm(pitched.pitches, thrower.plays.lasts);
+// How many pitches whoever is pitching for the player's side has thrown.
+const thrownSoFar = (each = thrower) => thrownBy.get(each.id)?.thrown ?? 0;
+const control = () => thrower.plays.green * LEVELS[rules.level] * leftInTheArm(thrownSoFar(), thrower.plays.lasts);
 
 // A pitch as the player's side throws it: one with more break moves more on the way.
 function pitchOf(kind, bite = thrower.plays.bite) {
@@ -603,9 +614,63 @@ function pitchOf(kind, bite = thrower.plays.bite) {
 // is a pitcher, though, so in a game a player who isn't one gives the ball to the best
 // pitcher in the family, when there is one, and works the meter for them.
 function onOurMound() {
+  if (game && relief) return relief;
   if (!game || !rules.stats || canPitch(me.stats)) return me;
   const arms = family().filter((each) => canPitch(each.stats));
   return arms.reduce((best, each) => (onAMound(each.stats) > onAMound(best.stats) ? each : best), arms[0]) ?? me;
+}
+
+// Whoever pitches for the player's side: with picked sides, whoever the lineup card has
+// on the mound. And what their arm does there, which with stats off is what anybody's does.
+const ourPitcher = () => (drafted() ? ofTheNine(card.places.pitcher) : onOurMound());
+const armOf = (ace) => ({
+  id: ace.id,
+  plays: ace === me ? plays : rules.stats ? ace.plays : PLAIN,
+  hand: ace === me ? choices.hand : (ace.kid?.throws ?? ace.hand ?? 'right'),
+  name: ace.name,
+});
+// Everybody on the player's side who could be given the ball in a game.
+const ourArms = () => (drafted() ? nine : [me, ...family()]);
+
+// Gives the ball to somebody else on the player's side. With a lineup card they change
+// places with whoever was pitching, for this game only: the card as it was written is
+// still the one that is kept. It happens between pitches.
+function swapPitchers(next) {
+  if (!game || next === ourPitcher()) return;
+  if (drafted()) card = moved(card, next.id, 'pitcher');
+  else relief = next;
+  pitcherDue = true;
+  bringInThePitcher();
+}
+
+// Makes a change of pitchers that is waiting, once the player's side is in the field and
+// nothing is in the air: the new one takes the mound, and everybody else their places.
+function bringInThePitcher() {
+  if (!pitcherDue || !game || !pitching() || hit || flying() || main.dataset.step !== 'aim') return;
+  pitcherDue = false;
+  placeTheCrew();
+  const ace = ourPitcher();
+  thrower = armOf(ace);
+  pitcher = ace.figure;
+  takeTheMound();
+  team.takeTheField(pitcher, find('.pitcher'), field, SHIRT, choices.jerseys, asFielders(crew));
+  scene.gloves(team.spots);
+  meter = undefined;
+  fillThrows();
+  showMeter();
+  say('', `${thrower.name} is pitching`);
+}
+
+// Stands whoever pitches on the mound, with a glove on and nothing in their hand.
+function takeTheMound() {
+  find('.pitcher').replaceChildren(pitcher.element);
+  // Whoever pitches faces the plate, whichever way they were left facing: the last time
+  // they were seen they may have been at bat, with their back to the camera.
+  pitcher.facing?.('front');
+  pitcher.hold(null);
+  pitcher.glove?.(true);
+  void pitcher.play('idle');
+  scene.stand(find('.pitcher'), onTheMound());
 }
 
 // Who throws and who bats, for the way that is being played. A player who pitches an inning
@@ -623,8 +688,9 @@ function sides() {
   for (const each of visitors ?? []) each.figure.wear?.(outfitOf(each, THEIR_SHIRT));
   // With picked sides whoever the lineup card has on the mound pitches, with their own arm,
   // and the player works the meter for them.
-  const ace = drafted() ? ofTheNine(card.places.pitcher) : onOurMound();
-  thrower = { plays: ace === me ? plays : rules.stats ? ace.plays : PLAIN, hand: ace === me ? choices.hand : (ace.kid?.throws ?? ace.hand ?? 'right'), name: ace.name };
+  const ace = ourPitcher();
+  thrower = armOf(ace);
+  pitcherDue = false;
   if (game) {
     lineup = pitching() ? visitors : drafted() ? card.order.map(ofTheNine) : [me, ...family()];
     pitcher = (pitching() ? ace : (theirPitcher ?? visitors[0])).figure;
@@ -632,15 +698,8 @@ function sides() {
     lineup = pitching() ? [...family(), ...visitors.slice(0, Math.max(0, 3 - family().length))] : [me, ...mates];
     pitcher = (pitching() ? me : arm).figure;
   }
-  find('.pitcher').replaceChildren(pitcher.element);
   for (const { figure } of lineup) figure.glove?.(false);
-  // Whoever pitches faces the plate, whichever way they were left facing: the last time
-  // they were seen they may have been at bat, with their back to the camera.
-  pitcher.facing?.('front');
-  pitcher.hold(null);
-  pitcher.glove?.(true);
-  void pitcher.play('idle');
-  scene.stand(find('.pitcher'), onTheMound());
+  takeTheMound();
   // In a game a side's order goes on from where it had got to the last time it batted.
   comeUp(game ? dueUp[pitching() ? 'them' : 'us'] % lineup.length : 0);
 }
@@ -729,6 +788,9 @@ function fillReady() {
   find('.stands').hidden = stances.length < 2;
   find('.stance-name').textContent = choices.stance.replace('-', ' ');
   find('.shirts').hidden = !rules.games;
+  find('.homes').hidden = !rules.games;
+  find('.as-home').setAttribute('aria-pressed', String(!choices.visiting));
+  find('.as-visitors').setAttribute('aria-pressed', String(choices.visiting));
   find('.own-clothes').setAttribute('aria-pressed', String(!choices.jerseys));
   find('.in-jerseys').setAttribute('aria-pressed', String(choices.jerseys));
   find('.statted').hidden = !rules.stats;
@@ -788,9 +850,6 @@ function fillKinds() {
 function fillThrows() {
   const allowed = PICKED_WITH.filter((name) => rules.pitches.includes(name));
   if (!allowed.includes(throwing)) throwing = allowed[0];
-  find('.homes').hidden = !rules.games;
-  find('.as-home').setAttribute('aria-pressed', String(!choices.visiting));
-  find('.as-visitors').setAttribute('aria-pressed', String(choices.visiting));
   find('.throws').hidden = allowed.length < 2;
   find('.throws').replaceChildren(
     ...allowed.map((name) => {
@@ -940,13 +999,39 @@ function pause() {
   if (main.dataset.screen !== 'practice' || paused()) return;
   clock.stop();
   main.dataset.paused = '';
+  // In a game the ball can be given to somebody else, when there is anybody else.
+  find('.swap-pitcher').hidden = !game || ourArms().length < 2;
   find('.keep-playing').focus({ preventScroll: true });
 }
 
 function goOnPlaying() {
   if (!paused()) return;
+  backFromTheBullpen();
   delete main.dataset.paused;
   clock.start();
+}
+
+// The bullpen, in place of the rest of the card: everybody on the player's side, to give
+// the ball to. Picking one changes pitchers and goes on with the game.
+function toTheBullpen() {
+  sounds.play('tap');
+  find('.paused').dataset.choosing = '';
+  bullpen.open({
+    side: ourArms(),
+    now: ourPitcher(),
+    thrown: thrownSoFar,
+    lasts: (each) => armOf(each).plays.lasts,
+    dress: (each) => inShirt(each, SHIRT),
+    pick: (each) => {
+      goOnPlaying();
+      swapPitchers(each);
+    },
+  });
+}
+
+function backFromTheBullpen() {
+  delete find('.paused').dataset.choosing;
+  bullpen.shut();
 }
 
 // Two captains pick sides, the player first: the player is on their own side already, and
@@ -1005,6 +1090,9 @@ async function playBall(as) {
   // A grown-up can have turned a way of playing off since it was offered.
   game = as === 'game' && rules.games ? started(undefined, choices.visiting) : undefined;
   pitched = { pitches: 0, struckOut: 0, walked: 0 };
+  thrownBy = new Map();
+  relief = undefined;
+  pitcherDue = false;
   longest = 0;
   box = { them: side(), us: side() };
   dueUp = { us: 0, them: 0 };
@@ -1131,6 +1219,8 @@ function takeAim() {
   showMeter();
   scene.aim(aim);
   if (pitched.pitches === 0) say('', 'Aim, tap to wind up, and tap again in the green');
+  // Somebody the player gave the ball to while a play was on comes in now.
+  bringInThePitcher();
 }
 
 // The meter as it is for the pitch that is picked and where it is aimed: how much of it is
@@ -1143,11 +1233,11 @@ function showMeter() {
   if (!meter) bar.firstElementChild.style.left = '0%';
   // How much is left in the pitcher's arm, and how many they have thrown.
   const arm = find('.arm');
-  const left = freshness(pitched.pitches, thrower.plays.lasts);
+  const left = freshness(thrownSoFar(), thrower.plays.lasts);
   arm.style.setProperty('--left', String(left));
   arm.dataset.is = left > 0.6 ? 'fresh' : left > 0.25 ? 'tiring' : 'tired';
-  arm.setAttribute('aria-label', `Arm: ${arm.dataset.is}, after ${pitched.pitches} pitches`);
-  find('.thrown-so-far').textContent = String(pitched.pitches);
+  arm.setAttribute('aria-label', `Arm: ${arm.dataset.is}, after ${thrownSoFar()} pitches`);
+  find('.thrown-so-far').textContent = String(thrownSoFar());
 }
 
 function aimAt(spot) {
@@ -1189,6 +1279,7 @@ async function deliver({ mine, made }) {
   if (!from) return;
   main.dataset.step = '';
   pitched.pitches += 1;
+  thrownBy.set(thrower.id, { name: thrower.name, thrown: thrownSoFar() + 1 });
   const kind = throwing;
   const to = goesTo(aim, kind, made);
   const takes = SPEEDS[USUAL_SPEED] * PITCHES[kind].slower * thrower.plays.quick;
@@ -1596,7 +1687,7 @@ function changeSides() {
   main.dataset.step = '';
   main.dataset.changing = 'over';
   const fielding = fieldedBy(ours);
-  const ace = ours ? (drafted() ? ofTheNine(card.places.pitcher) : onOurMound()) : (fielding.pitches ?? visitors[0]);
+  const ace = ours ? ourPitcher() : (fielding.pitches ?? visitors[0]);
   const shirt = ours ? SHIRT : THEIR_SHIRT;
   const onTheHill = { figure: figureOf(ace.who), element: document.createElement('div') };
   onTheHill.figure.wear?.(outfitOf(ace, shirt));
@@ -1650,6 +1741,13 @@ function changedOver() {
   }
   changing = undefined;
   delete main.dataset.changing;
+}
+
+// Everybody who pitched for the player's side, as a list of names: "Ace", or "Ace and Tito".
+function whoPitched() {
+  const names = [...thrownBy.values()].map((each) => each.name);
+  if (names.length < 2) return names[0] ?? thrower.name;
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
 
 // A name, safe to put in a page as it is.
@@ -1727,18 +1825,25 @@ function endGame(ended) {
   const line = lineOf(game);
   const cells = (runs) => runs.map((each) => `<td>${each ?? '×'}</td>`).join('');
   const sum = (runs, all, errors) => `<td class="sum">${runs}</td><td class="sum">${all.hits}</td><td class="sum">${all.homers}</td><td class="sum">${errors}</td>`;
-  const innings = game.them.length;
+  const innings = Math.max(game.them.length, game.us.length);
+  // The visitors are first, as on any scoreboard, whichever side they were.
+  const called = game.visiting ? { us: 'Visitors', them: 'Home' } : { us: 'Home', them: 'Visitors' };
+  const rows = {
+    them: `<tr class="them"><th>${called.them}</th>${cells(line.them)}${sum(them, theirs, box.them.errors)}</tr>`,
+    us: `<tr class="us"><th>${called.us}</th>${cells(line.us)}${sum(us, ours, box.us.errors)}</tr>`,
+  };
+  const [away, home] = game.visiting ? ['us', 'them'] : ['them', 'us'];
   find('.box').innerHTML = `<table class="line">
       <thead><tr><th></th>${line.them.map((_, inning) => `<th>${inning + 1}</th>`).join('')}<th title="Runs">R</th><th title="Hits">H</th><th title="Home runs">HR</th><th title="Errors">E</th></tr></thead>
-      <tbody><tr class="them"><th>Visitors</th>${cells(line.them)}${sum(them, theirs, box.them.errors)}</tr>
-      <tr class="us"><th>Home</th>${cells(line.us)}${sum(us, ours, box.us.errors)}</tr></tbody></table>
-    <div class="lines">${battingTable('Home', box.us, 'us')}${battingTable('Visitors', box.them, 'them')}</div>
-    <p class="pitched">${plain(thrower.name)} pitched ${innings === 1 ? '1 inning' : `${innings} innings`}: ${pitches} pitches, ${struckOut} struck out, ${walked} walked, ${theirs.hits === 1 ? '1 hit' : `${theirs.hits} hits`}, ${them === 1 ? '1 run' : `${them} runs`}. Left on base: Home ${box.us.left}, Visitors ${box.them.left}.</p>`;
+      <tbody>${rows[away]}
+      ${rows[home]}</tbody></table>
+    <div class="lines">${battingTable(called.us, box.us, 'us')}${battingTable(called.them, box.them, 'them')}</div>
+    <p class="pitched">${plain(whoPitched())} pitched ${innings === 1 ? '1 inning' : `${innings} innings`}: ${pitches} pitches, ${struckOut} struck out, ${walked} walked, ${theirs.hits === 1 ? '1 hit' : `${theirs.hits} hits`}, ${them === 1 ? '1 run' : `${them} runs`}. Left on base: ${called.us} ${box.us.left}, ${called.them} ${box.them.left}.</p>`;
   find('.box').hidden = false;
   find('.done').dataset.of = 'game';
   // After a game with picked sides the lineup card is a tap away.
   find('.to-card').hidden = !drafted();
-  find('.ended').textContent = outcome === 'won' ? `You win, ${us} to ${them}!` : outcome === 'lost' ? `The visitors win, ${them} to ${us}` : `A tie game, ${us} all`;
+  find('.ended').textContent = outcome === 'won' ? `You win, ${us} to ${them}!` : outcome === 'lost' ? `The ${called.them === 'Home' ? 'home side wins' : 'visitors win'}, ${them} to ${us}` : `A tie game, ${us} all`;
   find('.tally').textContent = ended;
   find('.record').textContent = outcome === 'won' ? (choices.won === 1 ? 'Your first win!' : `${choices.won} games won`) : '';
   const winners = outcome === 'won' ? (drafted() ? nine : [me, ...family()]) : undefined;
@@ -2066,6 +2171,8 @@ find('.play-game').addEventListener('click', toAGame);
 find('.to-card').addEventListener('click', toAGame);
 find('.own-clothes').addEventListener('click', () => change({ jerseys: false }));
 find('.in-jerseys').addEventListener('click', () => change({ jerseys: true }));
+find('.as-home').addEventListener('click', () => change({ visiting: false }));
+find('.as-visitors').addEventListener('click', () => change({ visiting: true }));
 find('.to-build').addEventListener('click', () => {
   sounds.play('tap');
   show('build');
@@ -2088,6 +2195,11 @@ find('.to-build').addEventListener('click', () => {
 find('.change').addEventListener('click', backToTheMenu);
 find('.to-menu').addEventListener('click', backToTheMenu);
 find('.leave').addEventListener('click', backToTheMenu);
+find('.swap-pitcher').addEventListener('click', toTheBullpen);
+find('.same-pitcher').addEventListener('click', () => {
+  sounds.play('tap');
+  backFromTheBullpen();
+});
 find('.pause').addEventListener('click', () => {
   sounds.play('tap');
   pause();
@@ -2139,5 +2251,3 @@ if (jamma) {
 } else {
   void enter(null);
 }
-find('.as-home').addEventListener('click', () => change({ visiting: false }));
-find('.as-visitors').addEventListener('click', () => change({ visiting: true }));

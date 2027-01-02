@@ -81,11 +81,13 @@ do.
 - **Change player** goes back to "Who is playing?", as **Stop** does under the field.
 - **Everything comes back to it.** The card at the end of an inning or a game has
   **Menu**, and so do picking sides and the lineup card, under the field.
-- **Pause** is under the field while anything is being played, and Escape does the same.
-  The game's clock stops, so the ball stays in the air and everybody stays where they
-  are, and a card has **Keep playing** and **Main menu**. A game that is left this way
-  isn't finished, so the arcade has it as one that was abandoned. A game nobody is looking
-  at pauses itself: a tablet that was put down, or went to sleep.
+- **Pause** is a round button at the top of the field while anything is being played,
+  and Escape does the same. The game's clock stops, so the ball stays in the air and
+  everybody stays where they are, and a card has **Keep playing** and **Main menu**. A
+  game that is left this way isn't finished, so the arcade has it as one that was
+  abandoned. A game nobody is looking at pauses itself: a tablet that was put down, or
+  went to sleep.
+- **In a game the pause card has Swap pitcher too.** See "A game".
 - Everything on the field is timed by that one clock, in `site/js/clock.js`. The arcade's
   figures move by their own, so a pitcher caught in the middle of a wind-up finishes it
   and holds the ball there until the game goes on.
@@ -214,13 +216,13 @@ are.
   still say what came of the whole play.
 - **Those words are on a dark plate of their own**, as the count is, so they read the same
   over grass, sky or a barn roof. With nothing to say there is no plate.
-- **A ball over the fence is chased as far as the fence.** The outfielder it goes over runs
-  back for it, pulls up, and watches it go. The ball comes down behind the fence, or the
 - **Everybody in the field takes a ball over the fence their own way.** A moment after it
   is hit, and one after another: hands to their head, hands on their hips, a head hung, a
   toe in the dirt, hands on their knees, a slump, sitting down where they stand, or only
   turning to watch it. No two do the same, and which of them does which is different
   every time. The pitcher slumps when it is called, and the catcher walks out of the way.
+- **A ball over the fence is chased as far as the fence.** The outfielder it goes over runs
+  back for it, pulls up, and watches it go. The ball comes down behind the fence, or the
   barn or the house, and is gone from the picture as soon as the top of that is in front
   of it.
 - **Whoever hits one over the fence watches it go.** They stand in the box for a second,
@@ -311,8 +313,24 @@ pitches in ten and walks a batter every fourth inning.
 Off until a grown-up turns on "Players can play a whole game". Then "Play a game" is the big
 button on the card.
 
-- **Three innings.** The visitors bat first in each, so the player pitches the top and
-  bats the bottom.
+- **Three innings.** The visitors bat first in each. The player's side is at home, so the
+  player pitches the top and bats the bottom.
+- **Or the player's side is the visitors.** "In a game", on My player, is Home or
+  Visitors. Visiting, the player bats the top of each inning and pitches the bottom. It is
+  the other side then that doesn't bat again once it is ahead after the top of the last,
+  and that has won the moment it goes ahead in the bottom of it. The score has the
+  visitors first wherever it is shown, whichever side they are: over the field, on the
+  scoreboard, and in the box score. Each side keeps its own color and its own bench.
+- **The ball can be given to somebody else.** Pause, in a game, has **Swap pitcher**:
+  everybody on the player's side, whoever is pitching first, then the pitchers, the best
+  of them first, then the rest. Each has how good an arm they are and how much of it is
+  left. Picking one goes on with the game. With a lineup card the two change places in
+  the field, for this game only: the card as it was written is the one that is kept.
+  Without one the ball goes to whoever of the family was picked. It happens between
+  pitches: at once when the player's side is in the field and nothing is in the air,
+  after the play that is on, or at the start of the next half when the side is at bat.
+- **An arm tires by its own pitches.** Whoever comes in is fresh, and whoever comes back
+  has what they had thrown. The box score names everybody who pitched.
 - **The sides change over on the field, both at once.** After the third out the camera
   goes up over the infield, and the side that was in the field jogs off to its side of it
   while the other side jogs on from its own. The home side's is by third and the
@@ -701,6 +719,11 @@ reuses one and a new release reaches everyone the next time they open the game.
 | `site/js/main.js`     | The screens, the pitch, the swing and the run, and what the arcade is told |
 
 How a swing feels is a handful of numbers at the top of `site/js/contact.js`: how far out
+| `site/js/bench.js`    | The lot where sides are picked                                         |
+| `site/js/dugout.js`   | The lineup card                                                        |
+| `site/js/builder.js`  | The card where a player places their stats                             |
+| `site/js/bullpen.js`  | Who could take the ball, on a paused game's card                       |
+| `site/js/people.js`   | Somebody off the field: on a tile, as a face, and in five bars         |
 the timing can be, how far along the bat a ball can be, and how hard a ball can be hit.
 The tests check the field's scale, that every pitch is a strike, what each kind of swing
 does, where a ball goes and how it lands, what the fielders make of it, how an inning is
