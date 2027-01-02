@@ -13,6 +13,9 @@
 // it is along it, as `[share, height]` spots from one end to the other: what is drawn,
 // and what a ball has to clear just there. `tall` is its highest.
 //
+// A fence is the back of fair ground, and ends a little way past each foul line. Out past
+// its ends there is nothing to stop a ball.
+//
 // The barn and Oma's front yard are real places, drawn from photographs of them. The
 // photographs are not kept here.
 
@@ -31,6 +34,9 @@ const alongWall = (far, end, at) => (far * Math.cos((end * Math.PI) / 180)) / Ma
 const BARN = { from: -20, to: 22, far: 140, low: 12 };
 const BARN_MIDDLE = (BARN.from + BARN.to) / 2;
 
+// How far round a fence goes, each side of straight out, in degrees. The lines are at 45.
+const ENDS = 52;
+
 /** Where somebody plays until they pick somewhere else. */
 export const HOME_PARK = 'the-barn';
 
@@ -43,16 +49,16 @@ export const PARKS = [
     mound: { z: 46, tall: 0.5, wide: 9 },
     lively: 1,
     fence: [
-      { at: -100, far: 200, tall: 4, ...BLACK_CHAIN },
-      { at: 100, far: 200 },
+      { at: -ENDS, far: 200, tall: 4, ...BLACK_CHAIN },
+      { at: ENDS, far: 200 },
     ],
     look: {
       grass: TURF.green,
       dirt: TURF.red,
       mound: TURF.red,
       infield: 'skinned',
-      // The warning track, all the way round.
-      track: { from: -100, to: 100, wide: 12, fill: TURF.red },
+      // The warning track, all the way along the fence.
+      track: { from: -ENDS, to: ENDS, wide: 12, fill: TURF.red },
       // It is in a town: past the fence is a gravel walk, then a parking lot behind
       // center field with a small park either side of it, and far trees a long way back.
       beyond: {
@@ -111,14 +117,14 @@ export const PARKS = [
     mound: { z: 40, tall: 0.3, wide: 8 },
     lively: 0.94,
     fence: [
-      { at: -100, far: 160, tall: 4, ...CHAIN },
+      { at: -ENDS, far: 167, tall: 4, ...CHAIN },
       { at: -46, far: 168 },
       { at: -24, far: 146 },
       { at: BARN.from, far: BARN.far, tall: 23, eave: 9.5, roof: [[0, 13.3], [0.1, 23], [0.8, 23], [1, 15.5]], fill: '#2b211c', top: '#a4623a', straight: true, wall: 'barn' },
       { at: BARN.low, far: alongWall(BARN.far, BARN.to - BARN_MIDDLE, BARN.low - BARN_MIDDLE), tall: 15.5, eave: 9.5, roof: [[0, 15.5], [1, 9.5]], fill: '#ebe8df', top: '#a4623a', straight: true, wall: 'lean-to' },
       { at: BARN.to, far: BARN.far, tall: 3.5, ...RAILS },
       { at: 46, far: 164 },
-      { at: 100, far: 158 },
+      { at: ENDS, far: 163 },
     ],
     look: {
       grass: '#86c25c',
@@ -156,17 +162,17 @@ export const PARKS = [
     mound: { z: 34, tall: 0, wide: 5 },
     lively: 0.82,
     fence: [
-      { at: -100, far: 122, tall: 3, ...RAILS },
+      { at: -ENDS, far: 124, tall: 3, ...RAILS },
       { at: -45, far: 124 },
       { at: 0, far: 131 },
       { at: 45, far: 126 },
-      { at: 100, far: 124 },
+      { at: ENDS, far: 126 },
     ],
     look: {
       grass: '#70c65c',
       dirt: '#cfa06a',
       infield: 'patches',
-      track: { from: -100, to: 100, wide: 15, fill: '#d6cbb2' },
+      track: { from: -ENDS, to: ENDS, wide: 15, fill: '#d6cbb2' },
       beyond: { ridge: '#3d9a56', ground: '#86cc72', far: ['#d9ecd0', '#a9d893', '#86cc72'] },
     },
     things: [

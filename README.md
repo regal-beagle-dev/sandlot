@@ -65,6 +65,32 @@ it on too: see "A game".
   small map shows the bases, the runners, the fielders and where the ball went. Once a
   play has been called, a tap goes on to the next pitch.
 
+## The main menu
+
+The game opens on **"Who is playing?"**, and whoever is picked gets the main menu: the
+park behind it, them at the plate, and a row for each thing there is to do.
+
+- **The ways to play** are the rows: a game, an inning, an inning pitched and batting
+  practice, whichever of them a grown-up allows. Under each is the best the player has
+  done at it.
+- **My player** is a card of its own: which hand they bat with, their stance, whether
+  their side wears jerseys in a game, and their stats. They see themselves stand at the
+  plate as they choose.
+- **The park** is picked on the menu, with its name beside the three to pick from.
+- **Change player** goes back to "Who is playing?", as **Stop** does under the field.
+- **Everything comes back to it.** The card at the end of an inning or a game has
+  **Menu**, and so do picking sides and the lineup card, under the field.
+- **Pause** is under the field while anything is being played, and Escape does the same.
+  The game's clock stops, so the ball stays in the air and everybody stays where they
+  are, and a card has **Keep playing** and **Main menu**. A game that is left this way
+  isn't finished, so the arcade has it as one that was abandoned. A game nobody is looking
+  at pauses itself: a tablet that was put down, or went to sleep.
+- Everything on the field is timed by that one clock, in `site/js/clock.js`. The arcade's
+  figures move by their own, so a pitcher caught in the middle of a wind-up finishes it
+  and holds the ball there until the game goes on.
+
+A row for a season, once there is one, goes in the same list.
+
 ## The fielders play by themselves
 
 There are nine of them: the pitcher, who is one of the other players in the arcade, the
@@ -101,6 +127,11 @@ the moment the ball leaves the bat, in `site/js/fielding.js`:
   less than 1.8 seconds before the ball could be, the throw is home, by the cutoff when it
   is a long way. The runner was sure of beating it and does, but it is close, and they
   slide. One who will be home long before isn't thrown at.
+- **A runner going right past is tagged.** When the ball can't be got to a base ahead of a
+  runner who has to run, and they come within a few steps of whoever has it, that fielder
+  tags them on the way. Somebody down after a dive reaches out from where they lie. The
+  call is made where the tag was, and says "Tagged out!". A fielder never goes for a tag
+  when the base can be had, so a double play is still second and then first.
 - Nothing scores on a play that makes the third out with a catch or a force.
 
 A fielder who has the ball has it in the glove, moves it to the hand to throw, and lets it
@@ -475,6 +506,9 @@ A park is a size of its own, and so the game plays differently in each. They are
 | Travis field | 60 ft | 46 ft | 200 ft, 4 ft tall | A ball field, all turf: green, and red where dirt would be, with a warning track, black chain link, a scoreboard that keeps the score, lights and a dugout each side |
 | Oma's front yard | 45 ft | 34 ft | 122 to 131 ft of rails | The gravel drive is the warning track, with the farmhouse across it |
 
+- **A fence is the back of fair ground.** It ends 7 degrees past each foul line, and what
+  runs along it, a warning track or a walk, ends there too. Foul ground is open: nothing
+  stops a foul ball, which rolls on until it stops.
 - **The barn is home.** It is where somebody plays until they pick another park, and the
   first of the three to pick from. A park kept from before there was a home park doesn't
   count as picked.
@@ -555,7 +589,8 @@ At `/play/sandlot/` it loads the arcade's script, `jamma`, from `/jamma.js`, and
 the way [the arcade's contract](https://github.com/regal-beagle-dev/arcade/blob/main/docs/api.md)
 tells every game to:
 
-- It opens on **"Who is batting?"**, with each player drawn beside their name.
+- It opens on **"Who is playing?"**, with each player drawn beside their name, and then
+  its main menu.
 - **The batter is the player's own avatar, with a body that moves**, from `jamma.figure`:
   seen from behind, holding the arcade's bat, standing in the stance they picked, and
   swinging. **The pitcher is one of the other players**, a brother or a sister, who winds
@@ -575,7 +610,7 @@ tells every game to:
   of the zone pitches come to, the park they play in, their stats, their best bucket, the
   most runs they have scored in an inning, the most batters they have struck out in one and
   the games they have won.
-- **Stop** ends the session and goes back to "Who is batting?". So does half an hour with
+- **Stop** ends the session and goes back to "Who is playing?". So does half an hour with
   no key press, click or tap.
 - **It says what a grown-up can adjust**, in `arcade.json`: how fast the pitches come
   (slow, medium or fast), how many balls are in a bucket (5 to 30), and which pitches are
@@ -622,6 +657,7 @@ reuses one and a new release reaches everyone the next time they open the game.
 | `site/js/positions.js` | Who plays where and bats when, from their stats                       |
 | `site/js/sides.js`    | Two sides picked from the kids, about as good as each other            |
 | `site/js/glide.js`    | How anybody gets from one place to another: gathering speed, and slowing |
+| `site/js/clock.js`    | The game's clock, which a pause stands still                           |
 | `site/js/bucket.js`   | What a bucket counts, and the words for each pitch                     |
 | `site/js/kept.js`     | A player's choices, and the rules a grown-up set                       |
 | `site/js/scene.js`    | Everything that is drawn, through any camera: field, players, ball, map |
@@ -640,9 +676,17 @@ does, and that no name on the page means two things.
 ## Run it
 
 ```sh
-python3 -m http.server -d site 8080
+python3 -m http.server -d site 8080   # by itself, with no arcade
+node dev/serve.mjs                    # with a stand-in arcade, at /play/sandlot/
 npm test
 ```
+
+By itself the game has no players to pick from and nothing a grown-up has turned on.
+`dev/serve.mjs` serves it the way the arcade does, with `dev/jamma.js` in place of the
+arcade's script: four made-up players, saves kept in the browser, and settings from the
+address, where `?all=on` turns on everything there is. `node dev/kit.mjs` builds the
+arcade's moving figures for it out of the lobby repository checked out beside this one.
+None of `dev/` is in the image.
 
 ## Release it
 

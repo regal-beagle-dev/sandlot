@@ -64,6 +64,34 @@ test('what a screen makes for itself isn’t called what the page already calls 
   for (const key of SKILLS.map((skill) => skill.key)) assert.ok(!classes.includes(key), `.${key} is on the page already`);
 });
 
+// What is inside the card of that name, as the page has it.
+const card = (name) => page.match(new RegExp(`<section class="card ${name}"[^>]*>([\\s\\S]*?)</section>`))[1];
+
+test('it opens on who is playing, and everything there is to do is on the main menu', () => {
+  assert.match(card('whos-playing'), /<h2>Who is playing\?<\/h2>/);
+  assert.doesNotMatch(page, /Who is batting/);
+  // Every way to play is a row of the menu, with My player after them and the parks under.
+  const menu = card('menu');
+  const rows = named(menu, /<button type="button" class="([a-z-]+)/g);
+  assert.deepEqual(rows, ['new-player', 'play-game', 'play-inning', 'pitch-inning', 'play-ball', 'to-player']);
+  for (const row of rows.slice(1)) assert.match(menu, new RegExp(`class="${row}"[^>]*>\\s*<svg[\\s\\S]*?</svg>\\s*<b>[^<]+</b><small></small>`), row);
+  assert.match(menu, /class="parks"/);
+  // How a player bats, what they wear and their stats are on a card of their own, with no way to play on it.
+  const mine = card('ready');
+  for (const name of ['bats-left', 'bats-right', 'stance-name', 'in-jerseys', 'to-build', 'readied']) assert.match(mine, new RegExp(`class="${name}[" ]`), name);
+  assert.doesNotMatch(mine, /play-|pitch-inning/);
+});
+
+test('a game is paused from under the field, and a pause has the way on and the way to the menu', () => {
+  const foot = page.match(/<footer class="foot">([\s\S]*?)<\/footer>/)[1];
+  assert.deepEqual(named(foot, /<button type="button" class="([a-z-]+)/g), ['pause', 'to-menu', 'sound', 'stop']);
+  assert.deepEqual(named(card('paused'), /<button type="button" class="([a-z-]+)/g), ['keep-playing', 'leave']);
+  // The field is timed by the game's clock and by nothing else, or a pause wouldn't hold it.
+  const game = read('js/main.js');
+  assert.doesNotMatch(game, /performance\.now\(\)|Date\.now\(\)/);
+  assert.match(game, /const wait = \(ms\) => clock\.wait\(ms\);/);
+});
+
 test('the page uses relative links only, and every screen has the way back to the arcade', () => {
   const links = named(page, /(?:href|src)="([^"]+)"/g);
   // The arcade's own pages are the only addresses from the top: the shelf, and new players.

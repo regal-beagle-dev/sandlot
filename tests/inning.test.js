@@ -51,6 +51,11 @@ test('a ball in play is called by what came of it', () => {
   assert.deepEqual(calledOut({ out: 'caught', by: 'centre', outs: 1, runs: 1 }), { call: 'Caught!', says: 'A run scores' });
   assert.deepEqual(calledOut({ out: 'thrown', by: 'short', outs: 1, runs: 0 }), { call: 'Out at first', says: 'Thrown out by shortstop' });
   assert.deepEqual(calledOut({ out: 'thrown', by: 'short', outs: 2, runs: 0 }), { call: 'Double play!', says: 'Two outs' });
+  // Somebody tagged between bases is tagged out, and not out at a base: the batter, or a runner.
+  assert.deepEqual(calledOut({ out: 'tagged', by: 'first', outs: 1, runs: 0 }), { call: 'Tagged out!', says: 'On the way to first' });
+  const tagged = { by: 'third', outs: 1, runs: 0, bases: 1, runners: [{ from: 2, out: { base: 3, how: 'tagged' } }, { from: 0 }] };
+  assert.deepEqual(calledOut(tagged), { call: 'Tagged out!', says: 'You’re safe at first' });
+  assert.deepEqual(calledOut({ ...tagged, runners: [{ from: 2, out: { base: 3, how: 'forced' } }, { from: 0 }] }).call, 'Out at third');
   const forced = { bases: 1, by: 'third', outs: 1, runs: 0, runners: [{ from: 1, to: 2, out: { base: 2 } }, { from: 0, to: 1 }] };
   assert.deepEqual(calledOut(forced), { call: 'Out at second', says: 'You’re safe at first' });
   assert.deepEqual(calledOut({ bases: 2, by: 'left', outs: 0, runs: 0 }), { call: 'Double', says: 'Safe!' });

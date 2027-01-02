@@ -178,6 +178,8 @@ function momentsOf(play, knows) {
   if (play.dived && play.caught && !play.throws.some((thrown) => thrown.by === play.by)) {
     add(play.by, play.at + RISES_AFTER + LASTS['get-up'], 'fist-pump');
   }
+  // A tag is a reach toward the runner as they go by, for a figure that knows how to reach.
+  for (const tag of play.tags ?? []) add(tag.by, tag.at, knows.includes('reach') ? 'reach' : 'catch', tag.where);
   for (const thrown of play.throws) {
     add(thrown.by, thrown.leaves, 'throw', undefined, thrown.to);
     // One in the dirt is dug out.

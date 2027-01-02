@@ -10,7 +10,8 @@
 
 import { BOX, FAIR, PLATE, around, heightAlong } from './field.js';
 
-// The fence goes on round past the lines, this many degrees each side.
+// What is past the fence is drawn this many degrees each side of straight out, which is
+// further round than the fence itself goes.
 const SIDES = 100;
 const LINE = '#1d2136';
 const CHALK = '#fff';
@@ -407,11 +408,17 @@ export function drawn(field) {
   const { park, runs, around: bags } = field;
   const { look } = park;
   const feet = runs.map((run) => footOf(field, run));
-  const foot = feet.flat();
   const [leftEnd, rightEnd] = [park.fence[0], park.fence.at(-1)];
+  // The edge of the yard: the foot of the fence, and past each end of it, where there is
+  // no fence, the same distance out, as far round as anything is drawn.
+  const foot = [
+    ...sweep(-SIDES, leftEnd.at - 1, 2, (degrees) => around(leftEnd.far, degrees)),
+    ...feet.flat(),
+    ...sweep(rightEnd.at + 2, SIDES, 2, (degrees) => around(rightEnd.far, degrees)),
+  ];
   // Behind home the grass goes round at the fence's own distance, from one end to the other.
-  const behind = sweep(rightEnd.at + 4, 360 + leftEnd.at - 4, 4, (degrees) => {
-    const share = (degrees - rightEnd.at) / (360 + leftEnd.at - rightEnd.at);
+  const behind = sweep(SIDES + 4, 360 - SIDES - 4, 4, (degrees) => {
+    const share = (degrees - SIDES) / (360 - 2 * SIDES);
     return around(rightEnd.far + (leftEnd.far - rightEnd.far) * share, degrees);
   });
   // The trees are not far past the fence, but where the ground `reaches` a long way back:
@@ -430,11 +437,11 @@ export function drawn(field) {
       },
       ...sweep(reach.from + 1, reach.to, 2, (degrees) => ({ line: [around(field.fenceAt(degrees).far + 4, degrees), around(treesAt(degrees) - 2, degrees)], stroke: '#9b7647', width: 2, opacity: 0.5 })),
     ]);
-  // Past the fence: a walk all the way round the outside of it, so many feet wide, and a
+  // Past the fence: a walk all the way along the outside of it, so many feet wide, and a
   // parking lot, which is a stretch of blacktop so many degrees round, from so far out to
   // so far, with a white line for each stall along each of its rows.
   const walk = look.beyond.walk
-    ? [{ area: [...sweep(-SIDES, SIDES, 4, (degrees) => around(field.fenceAt(degrees).far, degrees)), ...sweep(SIDES, -SIDES, -4, (degrees) => around(field.fenceAt(degrees).far + look.beyond.walk.wide, degrees))], fill: look.beyond.walk.fill }]
+    ? [{ area: [...sweep(leftEnd.at, rightEnd.at, 4, (degrees) => around(field.fenceAt(degrees).far, degrees)), ...sweep(rightEnd.at, leftEnd.at, -4, (degrees) => around(field.fenceAt(degrees).far + look.beyond.walk.wide, degrees))], fill: look.beyond.walk.fill }]
     : [];
   const lots = (look.beyond.lots ?? []).flatMap((lot) => [
     { area: [...sweep(lot.from, lot.to, 2, (degrees) => around(lot.near, degrees)), ...sweep(lot.to, lot.from, -2, (degrees) => around(lot.far, degrees))], fill: '#8b9099' },

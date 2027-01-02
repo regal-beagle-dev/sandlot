@@ -57,6 +57,13 @@ const SURE_BY = 0.3;
 // A runner who didn't have to run has to be tagged, which takes this long once the ball
 // is there. One who had to is out when the ball is.
 const TAG_TAKES = 0.35;
+// Whoever has the ball can tag a runner who has to run, as they go by on the way to the
+// next base, when the ball can't be got to that base ahead of them: one who comes within
+// this many feet. They can reach that far from where they lie after a dive. To go any
+// further for it they have to be on their feet, and nobody goes more than a few steps:
+// this many feet.
+const TAGS_WITHIN = 3;
+const STEPS_TO_A_TAG = 8;
 // A throw is still made at a runner who will beat it by less than this, and from the
 // outfield at one coming home who will beat it by less than this.
 const WORTH_A_THROW = 1.1;
@@ -135,8 +142,10 @@ export function alone(flight, { speed = RUNS, field = USUAL } = {}) {
  *   and `arrives`, the `base` it is for, whether it was `low` or `wide`, and whether the
  *   play it was for was `tight`
  * - `runners`, the lead one first: the base each is `from` and goes `to`, when each `sets`
- *   off and, for one who is caught out, `stops`, for one put `out`, the `base`, `when` and
- *   `how`, whether the play on them was `tight`, and whether they `slide` in for it
+ *   off and, for one who is caught out or tagged, `stops`, for one put `out`, the `base`,
+ *   `when` and `how`, and `where` for one who was `tagged` on the way there, whether the
+ *   play on them was `tight`, and whether they `slide` in for it
+ * - `tags`, each one made on a runner between bases: `by` whom, `at` what moment and `where`
  * - `outs` made, `runs` scored, who is `on` afterward, and the `bases` the batter got
  * - `out`, how the batter was put out, and `hit`, whether they got on with nobody out
  * - `calls`, when it is plain what came of it, and `ends`, when everybody has stopped
@@ -317,13 +326,44 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
     }
     return thrown.arrives < carried.arrives ? thrown : carried;
   };
-  const having = (way) => ({ name: way.takes, where: AROUND[way.base], since: way.arrives, hold: RELAYS });
+  // A tag on a runner who has to run, as they go by: at the first spot on their way to the
+  // next base where whoever has the ball can be waiting for them, an arm's length off it.
+  const tagged = (holder, runner) => {
+    const [from, to] = [AROUND[runner.from], AROUND[runner.to]];
+    const up = holder.since + (holder.down ?? 0);
+    for (let share = 0.05; share <= 0.95; share += 0.025) {
+      const spot = part(from, to, share);
+      const passes = runner.sets + (share * BASES) / runner.speed;
+      const far = apart(holder.where, spot);
+      if (far > TAGS_WITHIN + STEPS_TO_A_TAG) continue;
+      const there = far <= TAGS_WITHIN ? holder.since : up + (far - TAGS_WITHIN) / runs(holder.name);
+      if (there > passes) continue;
+      const stands = far <= TAGS_WITHIN ? holder.where : part(holder.where, spot, (far - TAGS_WITHIN) / far);
+      return { base: runner.to, takes: holder.name, arrives: passes, throws: [], since: up, up, tag: spot, stands, there };
+    }
+    return undefined;
+  };
+  // How a runner who has to run is gone for: at the base ahead of them, when the ball can
+  // be there first. When it can't, and they are going to come right by whoever has it,
+  // they are tagged instead.
+  const toGet = (holder, runner) => {
+    const way = sent(holder, runner.to);
+    if (reaches(runner) > way.arrives) return way;
+    return tagged(holder, runner) ?? way;
+  };
+  // Whoever tagged somebody from the ground is still down for as long as they were going to be.
+  const having = (way) => ({ name: way.takes, where: way.stands ?? AROUND[way.base], since: way.arrives, hold: RELAYS, down: Math.max(0, (way.up ?? 0) - way.arrives) });
   // Whether a runner is sure of a base they don't have to go to, setting off when they do.
   const sureOf = (runner, base, holder, sets = runner.sets) =>
     sets + ((base - runner.from) * BASES) / runner.speed + SURE_BY < sent(holder, base).arrives + TAG_TAKES;
   const chanceAt = (holder, runner) => {
-    const way = sent(holder, runner.to);
+    const way = toGet(holder, runner);
     return { runner, way, by: reaches(runner) - way.arrives };
+  };
+  // Puts a runner out, the way the ball got there ahead of them. One who is tagged stops there.
+  const putOut = (runner, way) => {
+    runner.out = { base: way.base, when: way.arrives, how: way.tag ? 'tagged' : runner === batter ? 'thrown' : 'forced', ...(way.tag ? { where: way.tag } : {}) };
+    if (way.tag) runner.stops = way.arrives;
   };
   const most = (some, worth) => some.reduce((best, each) => (worth(each) > worth(best) ? each : best));
 
@@ -394,10 +434,10 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
     let gone = 0;
     let last;
     for (const { runner } of planned(first, forced, room)) {
-      const way = goes(sent(holder, runner.to));
+      const way = goes(toGet(holder, runner));
       gone += 1;
       last = runner;
-      if (reaches(runner) > way.arrives) runner.out = { base: way.base, when: way.arrives, how: runner === batter ? 'thrown' : 'forced' };
+      if (reaches(runner) > way.arrives) putOut(runner, way);
       else {
         muffed = way.throws.at(-1)?.wide ? 'wide' : 'low';
         break;
@@ -410,8 +450,8 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
       const left = forced.filter((runner) => !runner.out && (!last || runner.from < last.from));
       const closest = left.map((runner) => chanceAt(holder, runner)).sort((a, b) => b.by - a.by)[0];
       if (closest && closest.by > -WORTH_A_THROW) {
-        const way = goes(sent(holder, closest.runner.to));
-        if (reaches(closest.runner) > way.arrives) closest.runner.out = { base: way.base, when: way.arrives, how: closest.runner === batter ? 'thrown' : 'forced' };
+        const way = goes(toGet(holder, closest.runner));
+        if (reaches(closest.runner) > way.arrives) putOut(closest.runner, way);
       }
     }
 
@@ -459,7 +499,9 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
   for (const way of ways) {
     const bag = AROUND[way.base];
     const thrown = way.throws.at(-1);
-    if (!thrown) legs[way.takes].push({ to: bag, from: way.since, by: way.arrives });
+    // Whoever tags a runner goes to where the runner will come by, and is waiting there.
+    if (way.tag) legs[way.takes].push({ to: way.stands, from: way.since, by: Math.max(way.since + 0.05, way.there) });
+    else if (!thrown) legs[way.takes].push({ to: bag, from: way.since, by: way.arrives });
     // A wide one pulls whoever takes it off the base, and they come back to touch it.
     else if (thrown.wide) {
       const far = apart(thrown.from, bag) || 1;
@@ -478,6 +520,8 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
   // A play is tight when the ball and the runner are at a base about together, and then
   // the runner slides in. Nobody slides into first.
   for (const runner of runners) {
+    // One who is tagged on the way was never at the base to slide in to it.
+    if (runner.out?.how === 'tagged') continue;
     const ball = ways.findLast((way) => way.base === runner.to)?.arrives;
     runner.tight = runner.to > runner.from && ball !== undefined && Math.abs(ball - reaches(runner)) < CLOSE;
     runner.slides = runner.tight && runner.to > 1;
@@ -488,7 +532,8 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
 
   // It is plain what came of it once the ball is in, and a batter who is safe is on first.
   const calls = Math.max(got.at, ...ways.map((way) => way.arrives), batter.out ? 0 : reaches(batter, 1)) + 0.3;
-  return settled({ by: got.by, at: got.at, where: got.where, caught: got.caught, dived, stopped: Boolean(got.stopped), ...(muffed ? { muffed } : {}), covers, legs, throws, calls });
+  const tags = ways.filter((way) => way.tag).map((way) => ({ by: way.takes, at: way.arrives, where: way.tag }));
+  return settled({ by: got.by, at: got.at, where: got.where, caught: got.caught, dived, stopped: Boolean(got.stopped), ...(muffed ? { muffed } : {}), covers, legs, throws, tags, calls });
 }
 
 /**
