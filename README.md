@@ -67,15 +67,16 @@ it on too: see "A game".
 
 ## The main menu
 
-The game opens on **"Who is playing?"**, and whoever is picked gets the main menu: the
-park behind it, them at the plate, and a row for each thing there is to do.
+The game opens on **"Who is playing?"**, and whoever is picked gets the main menu, in the
+middle of the field as that is: the park behind it, and a row for each thing there is to
+do.
 
 - **The ways to play** are the rows: a game, an inning, an inning pitched and batting
   practice, whichever of them a grown-up allows. Under each is the best the player has
   done at it.
-- **My player** is a card of its own: which hand they bat with, their stance, whether
-  their side wears jerseys in a game, and their stats. They see themselves stand at the
-  plate as they choose.
+- **My player** is a card of its own, to one side: which hand they bat with, their
+  stance, whether their side wears jerseys in a game, and their stats. They see
+  themselves stand at the plate as they choose.
 - **The park** is picked on the menu, with its name beside the three to pick from.
 - **Change player** goes back to "Who is playing?", as **Stop** does under the field.
 - **Everything comes back to it.** The card at the end of an inning or a game has

@@ -130,6 +130,9 @@ main[data-mode="pitching"] .zone { z-index: 5500; }
 main:is([data-screen="ready"], [data-screen="practice"]):not([data-mode="pitching"]) .batter { pointer-events: auto; cursor: grab; }
 .batter.held { cursor: grabbing; }
 main[data-screen="loading"] :is(.pitcher, .batter, .fielders) { visibility: hidden; }
+/* Who is playing, and the main menu, are in the middle of the field, where the batter
+   and the pitcher would show round the edges of them. */
+main:is([data-screen="whos-playing"], [data-screen="menu"]) :is(.pitcher, .batter) { visibility: hidden; }
 /* The camera behind the plate is where the catcher is, and looks over them: they are only
    seen once it has gone up to follow a ball. */
 main[data-view="bat"] .fielder[data-plays="catcher"] { display: none; }
@@ -389,13 +392,13 @@ main[data-side="left"] .card { right: auto; left: 2cqw; }
 main[data-side="left"]:not([data-mode="pitching"]) .where { right: auto; left: 2cqw; }
 main[data-side="left"] .count { left: auto; right: 2cqw; }
 main[data-side="left"] .map { right: auto; left: 2cqw; }
-.card:is(.whos-playing, .build, .paused) { top: 50%; right: auto; left: 50%; transform: translate(-50%, -50%); width: min(34rem, 80cqw); max-height: 92cqh; }
+.card:is(.whos-playing, .menu, .build, .paused) { top: 50%; right: auto; left: 50%; transform: translate(-50%, -50%); width: min(34rem, 80cqw); max-height: 92cqh; }
 /* A game that is paused: the field goes dim, under a card in the middle of it. */
 .card.paused { width: min(19rem, 70cqw); z-index: 8200; }
 main[data-paused] .paused { display: grid; }
 main[data-paused] .stage::after { content: ""; position: absolute; inset: 0; z-index: 8100; background: rgb(16 19 31 / 0.55); }
 .card.build { width: min(54rem, 95cqw); max-height: 95cqh; grid-template-columns: minmax(0, 23%) minmax(0, 1fr); align-items: center; column-gap: clamp(0.6rem, 2cqw, 1.4rem); }
-main[data-side="left"] .card:is(.whos-playing, .build, .paused) { left: 50%; }
+main[data-side="left"] .card:is(.whos-playing, .menu, .build, .paused) { left: 50%; }
 main[data-screen="whos-playing"] .whos-playing,
 main[data-screen="menu"] .menu,
 main[data-screen="ready"] .ready,
@@ -484,7 +487,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--warm); outline-
 button[aria-pressed="true"] { background: var(--gold); color: #1d2136; }
 /* The main menu: a row for each thing there is to do, with a small picture of it, and under
    its name the best the player has done at it. The first way to play is the gold one. */
-.card.menu { width: min(22rem, 46cqw); gap: clamp(0.3rem, 1.6cqh, 0.6rem); }
+.card.menu { width: min(23rem, 80cqw); gap: clamp(0.3rem, 1.6cqh, 0.6rem); }
 .plays { display: grid; gap: clamp(0.25rem, 1.3cqh, 0.5rem); width: 100%; }
 .plays button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 0.7rem; padding: clamp(0.22rem, 1.2cqh, 0.5rem) 0.8rem; text-align: left; line-height: 1.15; }
 .plays svg { grid-row: 1 / span 2; width: clamp(1.5rem, 6.5cqh, 2.4rem); height: clamp(1.5rem, 6.5cqh, 2.4rem); }
