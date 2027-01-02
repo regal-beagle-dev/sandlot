@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BALLS_WALK, RUN_RULE, after, begun, calledOut, over } from '../site/js/inning.js';
+import { BALLS_WALK, RUN_RULE, after, begun, calledOut, leftOn, over } from '../site/js/inning.js';
 
 const plays = (results, from = begun()) => results.reduce(after, from);
 
@@ -115,4 +115,16 @@ test('the count starts again for the next batter, whatever ended the last one’
   assert.equal(plays([ball, ball, { what: 'missed' }, { what: 'missed' }, { what: 'taken' }]).balls, 0);
   assert.equal(plays([ball, ball, single]).balls, 0);
   assert.equal(plays([ball, { what: 'foul' }]).balls, 1);
+});
+
+test('whoever was on when an inning ended was left on, however it ended', () => {
+  const full = { ...begun(), on: [true, true, true], outs: 2 };
+  // A strikeout leaves them standing where they were.
+  assert.equal(leftOn(plays([{ what: 'missed' }, { what: 'missed' }, { what: 'missed' }], full)), 3);
+  // A ball in play that ends it has nobody on afterward, and says how many it left.
+  const caught = after(full, { what: 'play', outs: 1, runs: 0, on: [false, false, false], left: 3, hit: false, bases: 0 });
+  assert.equal(over(caught), true);
+  assert.equal(leftOn(caught), 3);
+  // A play that doesn't end it leaves nobody: they are still on.
+  assert.equal(after({ ...full, outs: 0 }, single).left, 0);
 });

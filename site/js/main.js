@@ -24,7 +24,7 @@ import { ADMIRES, FIELDER_RUNS, LOW, REACTS, THROWS, WIDE, alone, played } from 
 import { flown } from './flight.js';
 import { afterHalf, lineOf, nth, outcomeOf, pitchedIn, score, sideAtBat, started, wonAlready } from './game.js';
 import { faced } from './hitter.js';
-import { BALLS_WALK, OUTS, RUN_RULE, STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
+import { BALLS_WALK, OUTS, RUN_RULE, STRIKES_OUT, after, begun, calledOut, leftOn, over } from './inning.js';
 import { LEVELS, MIDDLE, YELLOW, goesTo, greenFor, inTheZone, markerAt, outside, stoppedAt } from './mound.js';
 import { PARKS, parkCalled } from './parks.js';
 import { doorOf } from './scenery.js';
@@ -1666,7 +1666,7 @@ async function goOn(pause) {
 // game the side in the field runs off it, and then the other side runs on.
 function changeSides() {
   const batting = pitching() ? box.them : box.us;
-  batting.left += inning.on.filter(Boolean).length;
+  batting.left += leftOn(inning);
   // Whoever is next in the order leads off the next time this side bats.
   dueUp[pitching() ? 'them' : 'us'] = (up + 1) % lineup.length;
   if (!pitching()) longest = Math.max(longest, inning.longest);
