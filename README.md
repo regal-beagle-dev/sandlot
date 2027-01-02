@@ -216,6 +216,11 @@ are.
   over grass, sky or a barn roof. With nothing to say there is no plate.
 - **A ball over the fence is chased as far as the fence.** The outfielder it goes over runs
   back for it, pulls up, and watches it go. The ball comes down behind the fence, or the
+- **Everybody in the field takes a ball over the fence their own way.** A moment after it
+  is hit, and one after another: hands to their head, hands on their hips, a head hung, a
+  toe in the dirt, hands on their knees, a slump, sitting down where they stand, or only
+  turning to watch it. No two do the same, and which of them does which is different
+  every time. The pitcher slumps when it is called, and the catcher walks out of the way.
   barn or the house, and is gone from the picture as soon as the top of that is in front
   of it.
 - **Whoever hits one over the fence watches it go.** They stand in the box for a second,

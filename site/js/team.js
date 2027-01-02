@@ -114,6 +114,48 @@ const WORTH_A_LOOK = 10;
 const HANDS_ON_KNEES = { crouch: 0.28, bow: 0.2, hipL: 8, hipR: 8, reachL: 1, handLX: 100, handLY: 246, reachR: 1, handRX: 140, handRY: 246, armLOver: 1, armROver: 1 };
 const HALF_DOWN = { crouch: 0.2, bow: 0.12, hipL: 9, hipR: 9, kneeL: -5, kneeR: -5, reachL: 1, handLX: 97, handLY: 224, reachR: 1, handRX: 143, handRY: 224, armLOver: 1, armROver: 1 };
 const SQUAT = { crouch: 0.88, bow: 0.14, hipL: 24, hipR: 24, kneeL: -18, kneeR: -18, reachL: 1, handLX: 106, handLY: 206, reachR: 1, handRX: 134, handRY: 206, armLOver: 1, armROver: 1 };
+// How a fielder takes a ball that has gone over the fence: hands to their head, hands on
+// their hips, head down, or a toe in the dirt.
+const HANDS_TO_HEAD = { reachL: 1, handLX: 80, handLY: 58, reachR: 1, handRX: 160, handRY: 58, armLOver: 2, armROver: 2, bow: 0.04 };
+const HANDS_ON_HIPS = { reachL: 1, handLX: 88, handLY: 228, reachR: 1, handRX: 152, handRY: 228, armLOver: 1, armROver: 1, head: -7 };
+const HEAD_DOWN = { head: 9, bow: 0.2, crouch: 0.06, shoulderL: -18, shoulderR: -18 };
+const TOE_IN_THE_DIRT = { hipR: 16, kneeR: -12, head: 8, bow: 0.1, turn: -2 };
+/**
+ * The ways there are to take a ball over the fence. Nobody in the field takes it the way
+ * anybody else does: each has one of these, a different one every time. `feels` shows on
+ * their face. One who `watches` only turns and looks at it go.
+ */
+export const TAKES_IT = [
+  { how: 'hands to their head', feels: 'ouch', does: (figure) => figure.pose?.(HANDS_TO_HEAD, { over: 220 }) },
+  { how: 'hands on their hips', feels: 'sad', does: (figure) => figure.pose?.(HANDS_ON_HIPS, { over: 320 }) },
+  { how: 'hangs their head', feels: 'sad', does: (figure) => figure.pose?.(HEAD_DOWN, { over: 420 }) },
+  { how: 'a toe in the dirt', feels: 'sad', does: (figure) => figure.pose?.(TOE_IN_THE_DIRT, { over: 360 }) },
+  { how: 'hands on their knees', feels: 'sad', does: (figure) => figure.pose?.(HANDS_ON_KNEES, { over: 360 }) },
+  { how: 'slumps', does: (figure) => void figure.play('slump') },
+  { how: 'sits down', feels: 'sad', does: (figure) => void figure.play('sit') },
+  { how: 'watches it go', feels: 'wow', watches: true },
+];
+// They take it from this long after it is hit, in seconds, each this long after the one
+// before, give or take.
+const TAKES_IT_AFTER = 1.1;
+const AND_THE_NEXT = 0.28;
+
+/**
+ * Who in the field takes a ball over the fence which way, and when: everybody but the
+ * pitcher, whose game it is to say, the catcher, who walks out of the way, and whoever
+ * ran back for it, who watches it go. `chance` gives a number from 0 to 1.
+ */
+export function takenBy(play, names, chance = Math.random) {
+  const ways = [...TAKES_IT];
+  const taken = new Map();
+  names
+    .filter((name) => name !== 'pitcher' && name !== 'catcher' && name !== play.watches)
+    .forEach((name, nth) => {
+      const [way] = ways.splice(Math.floor(chance() * ways.length), 1);
+      if (way) taken.set(name, { ...way, at: TAKES_IT_AFTER + nth * AND_THE_NEXT + chance() * AND_THE_NEXT });
+    });
+  return taken;
+}
 /**
  * The ways a fielder waits for a pitch. Each stands `easy` between pitches and is `ready`
  * for one: a pose, or the name of a move for where it comes to rest. Each starts to get
@@ -205,6 +247,7 @@ export class Team {
     this.newer = knows.includes('get-up');
     this.players = new Map();
     this.moments = new WeakMap();
+    this.taken = new WeakMap();
     this.dives = new WeakMap();
     this.letGo = new WeakMap();
     this.laid = USUAL;
@@ -282,6 +325,9 @@ export class Team {
     this.easySince = undefined;
     for (const player of this.players.values()) {
       player.fidgets = undefined;
+      // Whatever somebody felt about the last play is over with.
+      if (player.feels) player.figure.mood?.(null);
+      player.feels = undefined;
       const wasSet = player.doing === 'set';
       const moved = Boolean(player.doing) && !wasSet;
       player.spot = this.standingAt(player.name);
@@ -523,8 +569,11 @@ export class Team {
     if (!this.moments.has(play)) {
       this.moments.set(play, momentsOf(play, this.knows));
       this.dives.set(play, this.diveFor(play));
+      // A ball over the fence is nobody's to field, and everybody takes it their own way.
+      this.taken.set(play, !play.by && play.bases === 4 ? takenBy(play, [...this.players.keys()]) : new Map());
     }
     const dive = this.dives.get(play);
+    const taken = this.taken.get(play);
     const atEachBase = [0, 0, 0, 0];
     for (const player of this.players.values()) {
       const legs = play.legs[player.name];
@@ -561,6 +610,16 @@ export class Team {
         this.does(player, `running ${way}`, (figure) => {
           figure.facing?.(way);
           void figure.play('run');
+        });
+      } else if (taken.has(player.name) && seconds >= taken.get(player.name).at) {
+        // It is gone: they turn back from it, or stand and watch it, each in their own way.
+        const took = taken.get(player.name);
+        this.does(player, `takes it with ${took.how}`, (figure) => {
+          player.feels = took.feels;
+          figure.mood?.(took.feels ?? null);
+          figure.facing?.(took.watches ? this.looksTo(player, seconds) : 'front');
+          if (took.watches) figure.pose?.('idle', { over: TURNS_TO_LOOK_MS });
+          else took.does(figure);
         });
       } else if (now && mine[nth + 1]) {
         // Still, with something to do next: as they are, and if that is to throw the ball
