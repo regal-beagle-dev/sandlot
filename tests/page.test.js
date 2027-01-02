@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { USUAL_BALLS } from '../site/js/bucket.js';
 import { rulesFrom } from '../site/js/kept.js';
@@ -145,6 +146,16 @@ test('what the game tells the arcade about itself is what it reads back', () => 
   assert.equal(balls.key, 'balls-a-bucket');
   assert.equal(balls.default, USUAL_BALLS);
   assert.ok(balls.min >= 1 && balls.max >= balls.default);
+});
+
+test('every file of the game is one a browser can read', () => {
+  // The game itself needs a page to run, so nothing here runs it. A name said twice, or a
+  // bracket left open, would only show once it was on the arcade.
+  const files = readdirSync(new URL('../site/js/', import.meta.url)).filter((name) => name.endsWith('.js'));
+  assert.ok(files.length > 30 && files.includes('main.js'));
+  for (const name of files) {
+    assert.doesNotThrow(() => execFileSync(process.execPath, ['--check', new URL(`../site/js/${name}`, import.meta.url).pathname], { stdio: 'pipe' }), name);
+  }
 });
 
 test('the version is written the way the release reads it', () => {
