@@ -208,19 +208,30 @@ main[data-changing] .batter { display: none; }
 .pips.strikes .made { background: var(--gold); border-color: var(--gold); }
 .count b { font-size: 1.15em; }
 
+/* What came of a pitch or a play, in words: on a dark plate of its own, as the count is,
+   so that it reads over grass, sky or a barn roof alike. With nothing to say there is no
+   plate. */
 .said {
-  left: 0;
-  right: 0;
-  top: 13cqh;
+  left: 50%;
+  top: 12cqh;
+  transform: translateX(-50%);
   display: grid;
   justify-items: center;
-  gap: 0.2em;
+  gap: 0.15em;
+  width: max-content;
+  max-width: 92cqw;
+  padding: 0.3em 1.1em 0.4em;
+  border-radius: 1.1rem;
+  background: rgb(29 33 54 / 0.78);
   pointer-events: none;
   color: #fff;
-  text-shadow: 0 0.08em 0 var(--line), 0 0 0.4em rgb(29 33 54 / 0.6);
+  text-align: center;
+  text-shadow: 0 0.08em 0 var(--line);
 }
-.call { font-size: clamp(1.6rem, 11cqh, 4rem); line-height: 1; }
-.says { font-size: clamp(1rem, 5cqh, 1.6rem); min-height: 1.35em; }
+.said:not(:has(:is(.call, .says):not(:empty))) { display: none; }
+.call { font-size: clamp(1.6rem, 10cqh, 3.6rem); line-height: 1.05; }
+.says { font-size: clamp(1rem, 5cqh, 1.6rem); }
+:is(.call, .says):empty { display: none; }
 .said.shout .call { color: var(--gold); animation: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes pop { from { transform: scale(0.4); } }
 

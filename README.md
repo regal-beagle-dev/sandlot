@@ -212,6 +212,8 @@ are.
 - **A call pops up over the base**: OUT! in red wherever somebody is put out, and SAFE! in
   green where a runner gets in on a tight one. The words in the middle of the picture
   still say what came of the whole play.
+- **Those words are on a dark plate of their own**, as the count is, so they read the same
+  over grass, sky or a barn roof. With nothing to say there is no plate.
 - **A ball over the fence is chased as far as the fence.** The outfielder it goes over runs
   back for it, pulls up, and watches it go. The ball comes down behind the fence, or the
   barn or the house, and is gone from the picture as soon as the top of that is in front
