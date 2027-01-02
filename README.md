@@ -56,7 +56,7 @@ it on too: see "A game".
   a reach away from the batter, so standing closer puts it on an outside pitch and
   standing back puts it on an inside one. Too far away and the ball is out of reach.
 - **Bats left or right**, and stands in any of the arcade's stances.
-- **Three places to play**, picked on the card before the first pitch by a small picture
+- **Three places to play**, picked on the main menu by a small picture
   of each. They are three sizes: see "Three parks".
 - **A hit is followed.** The camera leaves the plate for a seat high up behind home and
   turns to keep the ball in the middle of the picture, while the batter runs at the speed
@@ -67,15 +67,16 @@ it on too: see "A game".
 
 ## The main menu
 
-The game opens on **"Who is playing?"**, and whoever is picked gets the main menu: the
-park behind it, them at the plate, and a row for each thing there is to do.
+The game opens on **"Who is playing?"**, and whoever is picked gets the main menu, in the
+middle of the field as that is: the park behind it, and a row for each thing there is to
+do.
 
 - **The ways to play** are the rows: a game, an inning, an inning pitched and batting
   practice, whichever of them a grown-up allows. Under each is the best the player has
   done at it.
-- **My player** is a card of its own: which hand they bat with, their stance, whether
-  their side wears jerseys in a game, and their stats. They see themselves stand at the
-  plate as they choose.
+- **My player** is a card of its own, to one side: which hand they bat with, their
+  stance, whether their side wears jerseys in a game, and their stats. They see
+  themselves stand at the plate as they choose.
 - **The park** is picked on the menu, with its name beside the three to pick from.
 - **Change player** goes back to "Who is playing?", as **Stop** does under the field.
 - **Everything comes back to it.** The card at the end of an inning or a game has
@@ -211,6 +212,8 @@ are.
 - **A call pops up over the base**: OUT! in red wherever somebody is put out, and SAFE! in
   green where a runner gets in on a tight one. The words in the middle of the picture
   still say what came of the whole play.
+- **Those words are on a dark plate of their own**, as the count is, so they read the same
+  over grass, sky or a barn roof. With nothing to say there is no plate.
 - **A ball over the fence is chased as far as the fence.** The outfielder it goes over runs
   back for it, pulls up, and watches it go. The ball comes down behind the fence, or the
   barn or the house, and is gone from the picture as soon as the top of that is in front
@@ -220,8 +223,9 @@ are.
   plate with them before it goes after the ball. The play gives them that second: they
   set off later than on any other hit.
 - **After a ball over the fence**, the catcher walks out in front of the plate, out of the
-  way. Whoever scores ahead of the batter waits beside the plate, clapping, and when the
-  batter gets home they slap hands and dance.
+  way. Whoever scores ahead of the batter waits close round the plate, clapping, the
+  first of them within reach of a hand, and when the batter gets home they slap hands and
+  dance.
 - **A throw on a very close play is taken at full stretch**: whoever is at the base steps
   toward the throw with the glove right out, the figure's `reach`. It, the `high-five`,
   `get-up` and `dance` are newer moves, so the game looks in `jamma.moves` first. On an
@@ -452,41 +456,67 @@ After the sides are picked, and before every game with picked sides.
 
 ## Stats
 
-Off until a grown-up turns on "Players have stats". Then the card before the first pitch
+Off until a grown-up turns on "Players have stats". Then "My player", on the main menu,
 has a row for them, which opens the card where a player places their points.
 
 - **Every stat is from 1 to 5.** A player starts with 1 of each and has 15 points to place,
   or as many as a grown-up gives them, from 5 to 30, for everyone or for one player.
-- **A stat at 3 plays the way the game does without stats.** With 15 points that is what a
-  player has until they change it: 3 all round, and a point to spare. So turning stats on
-  changes nothing until somebody moves a point.
+- **A stat at 3 plays the way the game does without stats.**
+- **Not everybody pitches.** Six stats are everybody's: hitting contact, hitting power,
+  speed, fielding, defense and an arm. Three more are a pitcher's own: control, break and
+  pitching. A build says whether it is a pitcher's, and only a pitcher's places points in
+  those three. They come out of the same points, so a pitcher is that much less of a
+  hitter or a fielder.
+- **A player isn't a pitcher until they say so.** With 15 points, what a player has until
+  they change it is 3 all round in the six, and three points to spare. On the mound they
+  are at the least, which is five eighths of the green and an arm that tires every eight
+  pitches. A pitcher who is 3 all round in all nine needs 18 points.
 - **What each one does:**
 
   | Stat | What a level above 3 does |
   | --- | --- |
   | Hitting contact | 8 hundredths more room to swing early or late |
   | Hitting power | The ball leaves the bat 5 hundredths faster |
-  | Speed | 6 hundredths faster round the bases |
+  | Speed | 6 hundredths faster round the bases, and 5 hundredths faster to a ball in the field |
+  | Fielding | A quarter fewer throws in the dirt or wide |
+  | Defense | Off after a ball 4 hundredths of a second sooner |
+  | Arm | A throw from the field is 6 hundredths faster. A pitch gets there 6 hundredths sooner, and is harder to time and missed a little more |
   | Pitching control | 15 hundredths more green on the meter |
-  | Pitching velocity | A pitch gets there 6 hundredths sooner, and is harder to time and missed a little more |
   | Pitching break | A curve or a changeup moves more and fools a batter more |
-  | Pitching | Two more pitches before the arm tires a notch, with half a level of velocity and a quarter of control and of break |
+  | Pitching | Two more pitches before the arm tires a notch, with half a level of arm and a quarter of control and of break |
 
+- **The three in the field only matter when a player is in the field**, which is when a
+  lineup card puts them there, in a game with picked sides. In any other game the kids
+  from down the road field behind the family.
 - **Pitching is how long an arm lasts.** Everybody's tires a notch every twelve pitches,
   stats or no stats. With stats, each level of pitching above 3 is two pitches more to a
   notch and each one below two fewer, so from 8 at the first level to 16 at the fifth.
-- **Bunt, fielding and defense are named and take no points yet.** There is no bunting.
-  A player of the arcade who is put in the field by a lineup card has a glove and range
-  of 3, which is the game as it plays.
+- **Who pitches for the player's side.** With picked sides, whoever the lineup card has on
+  the mound. In any other game the player, if they are a pitcher. One who isn't gives the
+  ball to the best pitcher in the family, and works the meter for them. With no pitcher
+  in the family the player has to, and isn't good at it. An inning pitched by itself is
+  always the player's own arm.
+- **Somebody who can't pitch is shown with an arm** where a pitcher is shown with
+  pitching: on a kid's card when sides are picked, and on the lineup card.
+- **Bunt is named and takes no points yet.** There is no bunting.
 - **Placing them.** The card has the points still to place as a row of coins, and a row
   for each stat: five marks, a button either side, and what that level does against the
   game without stats, in green when it is more and red when it is less. A tap on a mark
   puts the stat there, as far as the points go, and a tap on the last one filled takes it
-  off. The player stands beside it and shows what the stat is for: a swing, a run or a
-  pitch. "Start again" takes every point back, and "Even them out" is 3 all round.
+  off. Under the six is "Pitcher", No or Yes, and a pitcher's three rows come after it.
+  Saying No again gives back every point that was in them. The player stands beside it
+  and shows what the stat is for: a swing, a run, a ball picked up, one taken over their
+  head, a throw or a pitch. "Start again" takes every point back, and "Even them out"
+  spreads them as far as they go.
+- **A build from before there was fielding** keeps what it placed, and is a pitcher's if
+  it had a point in control, break or pitching. It has nothing in fielding or defense, so
+  until its player has been to their stats they field as the game plays, as they did
+  before, and the main menu says "Fielding is new: take a look". Once they have been, it
+  is what they left it as.
 - **Everybody has stats of their own.** The kids from down the road have theirs, and a
-  brother or a sister the ones they built. The fielders the game makes up, when nobody
-  has been picked, play as the game does without stats.
+  brother or a sister the ones they built. One of the family who has built nothing plays
+  as the game does at the plate and in the field, and is no pitcher. The fielders the
+  game makes up, when nobody has been picked, play as the game does without stats.
 - **A build is kept in the player's save**, and put right when it is read: whole numbers in
   range, and no more placed than there are points. One with too many, because a grown-up
   has since given fewer, loses them from its highest stats first.

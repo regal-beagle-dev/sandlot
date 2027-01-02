@@ -7,7 +7,7 @@
 
 import { FIGURE } from './field.js';
 import { bestAt, canPitch } from './positions.js';
-import { SKILLS, skillsOf } from './stats.js';
+import { SKILLS, USUAL, skillsOf } from './stats.js';
 
 // A small picture for each of the five bars, drawn in a square 24 across.
 const ICONS = {
@@ -43,14 +43,25 @@ const made = (tag, name, text) => {
 };
 
 /**
+ * The five things somebody is shown by, each with how good they are at it. Not everybody
+ * pitches: one who can't has their arm where a pitcher has pitching, which is how hard
+ * they throw from the field.
+ */
+export function shownBy(stats) {
+  const skills = skillsOf(stats);
+  return SKILLS.map((skill) =>
+    skill.key === 'mound' && !canPitch(stats) ? { key: skill.key, name: 'Arm', level: stats.velocity ?? USUAL } : { ...skill, level: skills[skill.key] },
+  );
+}
+
+/**
  * Somebody's five bars, each with its picture, its name and how full it is. With `small`
  * it is the pictures and the bars alone.
  */
 export function bars(stats, { small = false } = {}) {
-  const skills = skillsOf(stats);
   const list = made('div', small ? 'bars small' : 'bars');
-  for (const skill of SKILLS) {
-    const level = skills[skill.key];
+  for (const skill of shownBy(stats)) {
+    const { level } = skill;
     const row = made('div', `bar ${skill.key}`);
     row.style.setProperty('--fill', String(level / 5));
     const shown = Number.isInteger(level) ? String(level) : level.toFixed(1);
@@ -66,12 +77,11 @@ export function bars(stats, { small = false } = {}) {
 
 /** Somebody's five bars as five small columns, to tell them by at a glance. */
 export function columns(stats) {
-  const skills = skillsOf(stats);
   const list = made('span', 'columns');
   list.setAttribute('aria-hidden', 'true');
-  for (const skill of SKILLS) {
+  for (const skill of shownBy(stats)) {
     const column = made('i', skill.key);
-    column.style.setProperty('--fill', String(skills[skill.key] / 5));
+    column.style.setProperty('--fill', String(skill.level / 5));
     list.append(column);
   }
   return list;
