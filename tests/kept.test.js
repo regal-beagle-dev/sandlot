@@ -5,18 +5,18 @@ import { choicesFrom, keepSound, rulesFrom, soundOn } from '../site/js/kept.js';
 const STANCES = ['classic', 'squat', 'open'];
 
 test('a player with nothing kept bats right, stands the first way, sees pitches everywhere, and plays at the barn', () => {
-  assert.deepEqual(choicesFrom(null, STANCES), { hand: 'right', stance: 'classic', parts: Array(9).fill(true), throws: undefined, park: 'the-barn', parkPicked: false, best: undefined, mostRuns: 0, mostStruckOut: 0, won: 0, build: undefined, jerseys: false, team: undefined, lineup: undefined });
+  assert.deepEqual(choicesFrom(null, STANCES), { hand: 'right', stance: 'classic', parts: Array(9).fill(true), throws: undefined, park: 'the-barn', parkPicked: false, best: undefined, mostRuns: 0, mostStruckOut: 0, won: 0, build: undefined, jerseys: false, visiting: false, team: undefined, lineup: undefined });
   assert.equal(choicesFrom(undefined, []).stance, 'classic');
 });
 
 test('what a player kept is theirs again, and anything that doesn’t fit is the usual', () => {
   const parts = [true, false, true, true, true, true, true, true, false];
   const lineup = { order: ['ply_a', 'joejoe'], places: { pitcher: 'joejoe' } };
-  const mine = { hand: 'left', stance: 'open', parts, throws: ['curve'], park: 'omas-front-yard', parkPicked: true, best: { fair: 7, homers: 2, longest: 210 }, mostRuns: 6, mostStruckOut: 3, won: 4, build: { power: 5 }, jerseys: true, team: ['joejoe', 'tito'], lineup };
+  const mine = { hand: 'left', stance: 'open', parts, throws: ['curve'], park: 'omas-front-yard', parkPicked: true, best: { fair: 7, homers: 2, longest: 210 }, mostRuns: 6, mostStruckOut: 3, won: 4, build: { power: 5 }, jerseys: true, visiting: true, team: ['joejoe', 'tito'], lineup };
   assert.deepEqual(choicesFrom(mine, STANCES), mine);
 
   const odd = choicesFrom({ hand: 'both', stance: 'moonwalk', parts: 'all', throws: 'curve', park: 'the-moon', parkPicked: true, best: 3, mostRuns: 'lots', mostStruckOut: -2, won: 1.5, build: 'strong', jerseys: 'yes', team: 'everybody', lineup: 'alphabetical' }, STANCES);
-  assert.deepEqual(odd, { hand: 'right', stance: 'classic', parts: Array(9).fill(true), throws: undefined, park: 'the-barn', parkPicked: true, best: undefined, mostRuns: 0, mostStruckOut: 0, won: 0, build: undefined, jerseys: false, team: undefined, lineup: undefined });
+  assert.deepEqual(odd, { hand: 'right', stance: 'classic', parts: Array(9).fill(true), throws: undefined, park: 'the-barn', parkPicked: true, best: undefined, mostRuns: 0, mostStruckOut: 0, won: 0, build: undefined, jerseys: false, visiting: false, team: undefined, lineup: undefined });
   // A park that was kept before anybody could say they had picked it is not a pick: the barn is home.
   assert.deepEqual([choicesFrom({ park: 'travis-field' }).park, choicesFrom({ park: 'travis-field', parkPicked: 'yes' }).park], ['the-barn', 'the-barn']);
   assert.equal(choicesFrom({ park: 'travis-field', parkPicked: true }).park, 'travis-field');

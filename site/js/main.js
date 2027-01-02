@@ -21,7 +21,7 @@ import { OUT_FRONT, inTheBox, swung, usualSpot } from './contact.js';
 import { BACKSTOP, USUAL, ZONE, farFromHome, laidOut, onTheGround, sprayOf } from './field.js';
 import { ADMIRES, FIELDER_RUNS, LOW, REACTS, THROWS, WIDE, alone, played } from './fielding.js';
 import { flown } from './flight.js';
-import { afterHalf, lineOf, nth, outcomeOf, score, started, wonAlready } from './game.js';
+import { afterHalf, lineOf, nth, outcomeOf, score, sideAtBat, started, wonAlready } from './game.js';
 import { faced } from './hitter.js';
 import { BALLS_WALK, OUTS, RUN_RULE, STRIKES_OUT, after, begun, calledOut, over } from './inning.js';
 import { LEVELS, MIDDLE, YELLOW, goesTo, greenFor, inTheZone, markerAt, outside, stoppedAt } from './mound.js';
@@ -288,7 +288,8 @@ function onTheBoard(outs, runs) {
   if (!fielded()) return { words: { home: String(tally.fair) }, lamps };
   if (!game) return { words: { [pitching() ? 'guest' : 'home']: String(runs) }, lamps };
   const { them, us } = score(game, runs);
-  return { words: { guest: String(them), home: String(us), inning: String(game.inning) }, lamps };
+  const [guest, home] = game.visiting ? [us, them] : [them, us];
+  return { words: { guest: String(guest), home: String(home), inning: String(game.inning) }, lamps };
 }
 
 // While a play is on, the outs and runs it has made so far show before it is called.
@@ -304,8 +305,9 @@ function count(sofar = { outs: 0, runs: 0 }) {
       // A game has the score of both sides, the visitors first, in place of the inning's runs.
       const { them, us } = score(game, runs);
       const top = game.half === 'top';
-      board.setAttribute('aria-label', `${top ? 'Top' : 'Bottom'} of the ${nth(game.inning)}, visitors ${them}, home ${us}, ${said}`);
-      board.innerHTML = `<span class="frame">${top ? '▲' : '▼'} ${game.inning}</span><b class="side them">${them}</b><b class="side us">${us}</b>${marks}`;
+      const [away, home] = game.visiting ? [['us', us], ['them', them]] : [['them', them], ['us', us]];
+      board.setAttribute('aria-label', `${top ? 'Top' : 'Bottom'} of the ${nth(game.inning)}, visitors ${away[1]}, home ${home[1]}, ${said}`);
+      board.innerHTML = `<span class="frame">${top ? '▲' : '▼'} ${game.inning}</span>${[away, home].map(([whose, has]) => `<b class="side ${whose}">${has}</b>`).join('')}${marks}`;
       return;
     }
     board.setAttribute('aria-label', `${capital(said)}, runs ${runs}`);
@@ -449,6 +451,7 @@ function goTo(park) {
   field = laidOut(parkCalled(park));
   scene.lay(field);
   scene.stand(find('.pitcher'), onTheMound());
+    visiting: choices.visiting,
   main.dataset.park = field.park.id;
 }
 
@@ -785,6 +788,9 @@ function fillKinds() {
 function fillThrows() {
   const allowed = PICKED_WITH.filter((name) => rules.pitches.includes(name));
   if (!allowed.includes(throwing)) throwing = allowed[0];
+  find('.homes').hidden = !rules.games;
+  find('.as-home').setAttribute('aria-pressed', String(!choices.visiting));
+  find('.as-visitors').setAttribute('aria-pressed', String(choices.visiting));
   find('.throws').hidden = allowed.length < 2;
   find('.throws').replaceChildren(
     ...allowed.map((name) => {
@@ -997,7 +1003,7 @@ async function playBall(as) {
   buildUp();
   again = as;
   // A grown-up can have turned a way of playing off since it was offered.
-  game = as === 'game' && rules.games ? started() : undefined;
+  game = as === 'game' && rules.games ? started(undefined, choices.visiting) : undefined;
   pitched = { pitches: 0, struckOut: 0, walked: 0 };
   longest = 0;
   box = { them: side(), us: side() };
@@ -1006,8 +1012,9 @@ async function playBall(as) {
   else pickSides();
   run = jamma?.start({ version: VERSION });
   sounds.play('tap');
-  // A game starts with the visitors at bat, so the player pitches first.
-  half(game ? 'pitching' : as === 'pitching' && rules.pitching ? 'pitching' : as === 'practice' ? 'practice' : 'inning');
+  // A game starts with the visitors at bat, so the player pitches first unless they are the visitors.
+  const first = game ? (sideAtBat(game) === 'us' ? 'inning' : 'pitching') : undefined;
+  half(first ?? (as === 'pitching' && rules.pitching ? 'pitching' : as === 'practice' ? 'practice' : 'inning'));
 }
 
 // One go at bat or on the mound: a bucket, an inning, or half an inning of a game.
@@ -1572,7 +1579,8 @@ function changeSides() {
   // Whoever is next in the order leads off the next time this side bats.
   dueUp[pitching() ? 'them' : 'us'] = (up + 1) % lineup.length;
   if (!pitching()) longest = Math.max(longest, inning.longest);
-  const ended = inning.outs >= OUTS ? 'Three outs' : pitching() || !wonAlready(game, inning.runs) ? 'Five runs' : 'That wins it!';
+  // The side that bats last has won as soon as it is ahead, whichever side that is.
+  const ended = inning.outs >= OUTS ? 'Three outs' : !wonAlready(game, inning.runs) ? 'Five runs' : pitching() ? 'That ends it' : 'That wins it!';
   game = afterHalf(game, inning.runs);
   if (game.over) return void endGame(ended);
   // Those runs are on the board now, and not still coming in.
@@ -1580,8 +1588,8 @@ function changeSides() {
   count();
   // Both sides change over at once: the one that had the field goes off to its bench
   // while the other comes on from its own, with somebody of theirs for the mound.
-  const ours = game.half === 'top';
-  say(ended, ours ? `Now you pitch. The ${nth(game.inning)} inning` : 'Now you bat');
+  const ours = sideAtBat(game) !== 'us';
+  say(ended, `${ours ? 'Now you pitch' : 'Now you bat'}${game.half === 'top' ? `. The ${nth(game.inning)} inning` : ''}`);
   showOnBase([]);
   scene.runners([]);
   main.dataset.view = 'field';
@@ -1628,7 +1636,7 @@ function changeOver(now, seconds) {
   arriving.jog(feet, on, true);
   scene.gloves(arriving.spots);
   if (now - since < CHANGING_SIDES_MS) return;
-  half(game.half === 'top' ? 'pitching' : 'inning');
+  half(sideAtBat(game) === 'us' ? 'inning' : 'pitching');
 }
 
 // The change of sides is over, or was broken off: whoever was drawn coming on is done
@@ -1711,7 +1719,7 @@ function endGame(ended) {
   // Sandlot asks nothing, so it earns no points: a game is recorded as played, not as won.
   run?.finish({
     outcome: 'completed',
-    stats: { won: outcome === 'won' ? 1 : 0, runs: us, allowed: them, innings: game.them.length, hits: ours.hits, homers: ours.homers, longest, pitches, strikeouts: struckOut, walks: walked },
+    stats: { won: outcome === 'won' ? 1 : 0, runs: us, allowed: them, innings: Math.max(game.them.length, game.us.length), hits: ours.hits, homers: ours.homers, longest, pitches, strikeouts: struckOut, walks: walked },
   });
   run = undefined;
   if (outcome === 'won') choices.won += 1;
@@ -2131,3 +2139,5 @@ if (jamma) {
 } else {
   void enter(null);
 }
+find('.as-home').addEventListener('click', () => change({ visiting: false }));
+find('.as-visitors').addEventListener('click', () => change({ visiting: true }));
