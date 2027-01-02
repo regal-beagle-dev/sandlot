@@ -629,46 +629,65 @@ main[data-screen="bench"] .bench,
 main[data-screen="lineup"] .dugout { display: grid; }
 .screen h3 { margin: 0; font-size: clamp(0.9rem, 3.8cqh, 1.2rem); line-height: 1.2; }
 
-/* Picking sides: the lot in the middle, with a fence and the sky behind it, and a side on
-   either hand. The player's is in the home side's color and the other in the visitors'. */
+/* Picking sides: the lot, all the way across, with a fence and the sky behind it, and the
+   two sides along the bottom, each in a row. The player's is in the home side's color
+   and the other in the visitors'. */
 .bench {
-  grid-template-columns: minmax(0, 18fr) minmax(0, 64fr) minmax(0, 18fr);
-  gap: 1cqw;
-  padding: 2cqh 1cqw;
+  /* How tall somebody who has been picked stands. */
+  --picked: clamp(2.3rem, 10cqh, 4.6rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: "lot lot" "ours theirs";
+  gap: 1cqh 1cqw;
+  padding: 2cqh 1cqw 1.4cqh;
   background:
     repeating-linear-gradient(90deg, transparent 0 3.4cqw, rgb(29 33 54 / 0.22) 3.4cqw 3.65cqw) 0 7cqh / 100% 13cqh no-repeat,
     linear-gradient(#d39a5b, #b97f42) 0 7cqh / 100% 13cqh no-repeat,
     linear-gradient(#8fd0f2, #d4f0ff) 0 0 / 100% 7cqh no-repeat,
     linear-gradient(#5fb54e 0 5cqh, #e0b57d 5cqh) 0 20cqh / 100% 80cqh no-repeat;
 }
-.camp { display: grid; grid-template-rows: auto minmax(0, 1fr); border: 3px solid var(--line); border-radius: 1rem; background: var(--tile); box-shadow: 0 0.3rem 0 rgb(29 33 54 / 0.3); }
-.camp h3 { display: flex; justify-content: space-between; gap: 0.4rem; padding: 0.25rem 0.6rem; border-radius: 0.8rem 0.8rem 0 0; color: #fff; }
+.camp { display: grid; grid-template-rows: auto auto; border: 3px solid var(--line); border-radius: 0.9rem; background: var(--tile); box-shadow: 0 0.3rem 0 rgb(29 33 54 / 0.3); }
+.camp.ours { grid-area: ours; }
+.camp.theirs { grid-area: theirs; }
+.camp h3 { display: flex; justify-content: space-between; gap: 0.4rem; padding: 0.05rem 0.6rem; border-radius: 0.7rem 0.7rem 0 0; color: #fff; font-size: clamp(0.78rem, 3.1cqh, 1rem); }
 .camp.ours h3 { background: var(--home); }
 .camp.theirs h3 { background: var(--away); }
-.spots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 0.25rem; padding: 0.3rem; }
-.spots .spot { min-width: 0; min-height: 0; }
+/* Nine in a row fill a side, small, in the order they were picked. */
+.spots { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 0.15rem; padding: 0.2rem 0.3rem; }
+.spots .spot { min-width: 0; height: calc(var(--picked) + 1.25em); }
 .spots .spot:empty { border: 2px dashed var(--soft); border-radius: 0.6rem; opacity: 0.45; }
-/* Three rows of three fill a side. Each of them is as tall as a row lets them be, and no
-   wider than their neighbors leave room for. */
-.spots .kid { --tall: max(2.6rem, min(calc((100cqh - 4cqh - 4.4rem) / 3 - 1.4em), 11.6cqw)); }
+.spots .kid { --tall: var(--picked); font-size: clamp(0.62rem, 2.5cqh, 0.82rem); }
 .spots .kid .stars { display: none; }
-.spots .kid .tag { max-width: 140%; padding: 0 0.3em; font-size: 0.88em; }
+.spots .kid .tag { max-width: 125%; padding: 0 0.3em; }
 .spots .kid .name { overflow: hidden; text-overflow: ellipsis; }
 /* Whose pick it is has a gold edge that beats. */
 .bench[data-turn="us"] .camp.ours,
 .bench[data-turn="them"] .camp.theirs { animation: their-turn 0.9s ease-in-out infinite alternate; }
 @keyframes their-turn { from { box-shadow: 0 0 0 0.15rem var(--gold), 0 0.3rem 0 rgb(29 33 54 / 0.3); } to { box-shadow: 0 0 0 0.5rem var(--gold), 0 0.3rem 0 rgb(29 33 54 / 0.3); } }
 
-.lot { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 0.6cqh; justify-items: center; min-width: 0; text-align: center; }
+/* Whose pick it is is in the middle at the top, with the buttons either side of it: the
+   ways back on the left and the ways on on the right. So all the height under them is
+   the kids'. */
+.lot { grid-area: lot; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 0.6cqh 1cqw; justify-items: center; min-width: 0; text-align: center; }
+.lot > .whose-pick { grid-area: 1 / 2; }
+.lot > .news { grid-area: 2 / 2; }
+.lot > .pool { grid-area: 3 / 1 / 4 / -1; }
+.lot > .row { grid-area: 1 / 1 / 3 / -1; align-self: center; flex-wrap: nowrap; justify-content: flex-end; gap: 0.3rem 0.5rem; width: 100%; }
+.lot > .row .bench-back { order: -2; }
+.lot > .row .start-over { order: -1; margin-right: auto; }
 .whose-pick { padding: 0.05em 0.9em; border: 3px solid var(--line); border-radius: 999px; background: var(--tile); font-size: clamp(1.1rem, 5.4cqh, 1.8rem); box-shadow: 0 0.25rem 0 rgb(29 33 54 / 0.3); }
 .bench[data-turn="us"] .whose-pick { background: var(--home); color: #fff; animation: pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .bench[data-turn="them"] .whose-pick { background: var(--away); color: #fff; }
 .bench[data-turn="done"] .whose-pick { background: var(--gold); color: #1d2136; animation: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .news { min-height: 1.35em; padding: 0 0.7em; border-radius: 999px; background: rgb(29 33 54 / 0.62); color: #fff; font-size: clamp(0.75rem, 3.2cqh, 1rem); }
 .news:empty { visibility: hidden; }
-/* Everybody who is there to be picked, in three rows, each as tall as a row lets them be. Whoever has gone leaves their shadow on the ground, so nobody else moves. */
-.pool { --row: max(4.4rem, calc((100cqh - 7cqh - 7.6rem) / 3)); display: grid; grid-template-columns: repeat(var(--across, 7), minmax(0, calc(var(--row) * 0.72))); grid-auto-rows: var(--row); justify-content: center; align-content: center; column-gap: 0.3cqw; width: 100%; }
-.pool .kid { --tall: calc(var(--row) - 0.9em); cursor: pointer; }
+/* Everybody who is there to be picked, right across the lot, in two rows or three,
+   whichever bench.js finds makes them biggest. A row is as tall as what is left of the
+   height, once the two sides have theirs, lets it be. Whoever has gone leaves their
+   shadow on the ground, so nobody else moves. */
+.pool { --row: max(3.9rem, calc((100cqh - 8cqh - 7.4rem - var(--picked)) / var(--rows, 3))); display: grid; grid-template-columns: repeat(var(--across, 7), minmax(0, calc(var(--row) * 0.72))); grid-auto-rows: var(--row); justify-content: center; align-content: center; column-gap: 0.3cqw; width: 100%; }
+/* Each is as tall as their row, or as the width of their place in it lets them be. */
+.pool .kid { --tall: min(calc(var(--row) - 0.9em), calc(98cqw / var(--across, 7) / 0.76 - 0.9em)); cursor: pointer; }
 /* With more than seven to a row there is less room under each, so each says less. */
 .pool[data-crowd="big"] .kid .tag { padding: 0 0.3em; font-size: 0.9em; }
 .pool[data-crowd="big"] .stars .icon:nth-child(n + 3) { display: none; }

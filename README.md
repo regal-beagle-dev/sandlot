@@ -416,6 +416,17 @@ a game" goes to the lot first.
   the other captain's side starts empty. Under each of them is their name, and a small
   picture for each thing they are known for: the bat for contact, the burst for power, the
   bolt for speed, the glove for fielding and the ball for pitching.
+- **The lot is the whole width of the field, and the two sides are along the bottom of
+  it**, each a row of nine in the order they were picked, the player's on the left.
+  Whose pick it is is at the top in the middle, with the ways back on its left and
+  "Pick for me" and "Pick the rest" on its right, so all the height between is the kids'.
+- **Everybody is on the lot at once, however many there are.** They stand in rows, in the
+  order they came, from the top left: the family, then the kids. It is two rows or
+  three, whichever makes each of them biggest on the screen as it is: three on a tablet
+  on its side, and two on a screen that is wide for its height (`rowsFor` in
+  `site/js/bench.js`). Nobody stands in front of anybody, and nothing scrolls: a captain
+  sees everybody who is left, and who the other captain takes. Twenty-three kids and a
+  family of four are nine to a row in three rows.
 - **A tap on somebody is how to meet them.** They come up on a card of their own, doing
   what they do best, with what is said about them, the places they are best at, and five
   bars: contact, power, speed, fielding, which is the glove and range evened out, and
@@ -708,6 +719,11 @@ reuses one and a new release reaches everyone the next time they open the game.
 | `site/js/team.js`     | The fielders on the picture as a play happens, and the ball they hold  |
 | `site/js/roster.js`   | The kids from down the road: who they are, how they look and their stats |
 | `site/js/positions.js` | Who plays where and bats when, from their stats                       |
+| `site/js/bench.js`    | The lot where sides are picked                                         |
+| `site/js/dugout.js`   | The lineup card                                                        |
+| `site/js/builder.js`  | The card where a player places their stats                             |
+| `site/js/bullpen.js`  | Who could take the ball, on a paused game's card                       |
+| `site/js/people.js`   | Somebody off the field: on a tile, as a face, and in five bars         |
 | `site/js/sides.js`    | Two sides picked from the kids, about as good as each other            |
 | `site/js/glide.js`    | How anybody gets from one place to another: gathering speed, and slowing |
 | `site/js/clock.js`    | The game's clock, which a pause stands still                           |
@@ -719,11 +735,6 @@ reuses one and a new release reaches everyone the next time they open the game.
 | `site/js/main.js`     | The screens, the pitch, the swing and the run, and what the arcade is told |
 
 How a swing feels is a handful of numbers at the top of `site/js/contact.js`: how far out
-| `site/js/bench.js`    | The lot where sides are picked                                         |
-| `site/js/dugout.js`   | The lineup card                                                        |
-| `site/js/builder.js`  | The card where a player places their stats                             |
-| `site/js/bullpen.js`  | Who could take the ball, on a paused game's card                       |
-| `site/js/people.js`   | Somebody off the field: on a tile, as a face, and in five bars         |
 the timing can be, how far along the bat a ball can be, and how hard a ball can be hit.
 The tests check the field's scale, that every pitch is a strike, what each kind of swing
 does, where a ball goes and how it lands, what the fielders make of it, how an inning is
