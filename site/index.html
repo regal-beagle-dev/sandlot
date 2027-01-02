@@ -42,6 +42,7 @@
       <div class="meter" aria-hidden="true"><i></i></div>
       <div class="arm" role="img"><span>Arm</span><i></i><b class="thrown-so-far"></b></div>
       <div class="throws" role="group" aria-label="Which pitch to throw" hidden></div>
+      <button type="button" class="pause" aria-label="Pause"><i></i><i></i></button>
 
       <div class="huddle" aria-hidden="true"></div>
 
@@ -106,6 +107,11 @@
           <span>Jerseys</span>
           <button type="button" class="own-clothes" aria-pressed="true">No</button>
           <button type="button" class="in-jerseys" aria-pressed="false">Yes</button>
+        </div>
+        <div class="pick homes" role="group" aria-label="Home or visitors in a game" hidden>
+          <span>In a game</span>
+          <button type="button" class="as-home" aria-pressed="true">Home</button>
+          <button type="button" class="as-visitors" aria-pressed="false">Visitors</button>
         </div>
         <div class="pick statted" role="group" aria-label="Stats" hidden>
           <span>Stats</span>
@@ -198,7 +204,13 @@
       <section class="card paused" aria-labelledby="paused-title">
         <h2 id="paused-title">Paused</h2>
         <button type="button" class="keep-playing big">Keep playing</button>
+        <button type="button" class="swap-pitcher" hidden>Swap pitcher</button>
         <button type="button" class="leave">Main menu</button>
+        <div class="bullpen" role="group" aria-labelledby="bullpen-title" hidden>
+          <h3 id="bullpen-title">Who pitches?</h3>
+          <div class="arms"></div>
+          <button type="button" class="same-pitcher quiet">Back</button>
+        </div>
       </section>
 
       <section class="card done">
@@ -215,7 +227,6 @@
     </div>
 
     <footer class="foot">
-      <button type="button" class="pause">Pause</button>
       <button type="button" class="to-menu">Menu</button>
       <button type="button" class="sound quiet" aria-pressed="true">Sound</button>
       <button type="button" class="stop quiet" hidden>Stop</button>

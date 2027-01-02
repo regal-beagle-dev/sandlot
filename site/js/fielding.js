@@ -148,6 +148,7 @@ export function alone(flight, { speed = RUNS, field = USUAL } = {}) {
  * - `tags`, each one made on a runner between bases: `by` whom, `at` what moment and `where`
  * - `outs` made, `runs` scored, who is `on` afterward, and the `bases` the batter got
  * - `out`, how the batter was put out, and `hit`, whether they got on with nobody out
+ * - `left`, how many were left on when it ended the inning
  * - `calls`, when it is plain what came of it, and `ends`, when everybody has stopped
  *
  * A ball over the fence or foul is nobody's: it has no fielder. `chance` gives a number from
@@ -182,6 +183,8 @@ export function played(flight, { on = [false, false, false], outs = 0, field = U
       // Nothing scores on a play that ends the inning with a catch or a force.
       runs: over ? 0 : home.length,
       on: [1, 2, 3].map((base) => (!over && runners.find((runner) => !runner.out && runner.to === base)?.who) || false),
+      // Whoever wasn't out when the inning ended was left on, wherever they had got to.
+      left: over ? runners.length - put.length : 0,
       bases: batter.out ? 0 : batter.to,
       ...(batter.out ? { out: batter.out.how } : {}),
       hit: !batter.out && put.length === 0,

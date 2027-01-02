@@ -111,6 +111,9 @@ test('with two out the fielders take the one out, and nothing scores on it', () 
   assert.equal(play.runs, 0);
   assert.deepEqual(play.on, [false, false, false]);
   assert.equal(play.ends, play.calls);
+  // The three who weren't out were left on. With an out to spare nobody is left yet.
+  assert.equal(play.left, 3);
+  assert.equal(played(hit(104, -2, -14), { on: LOADED, outs: 0 }).left, 0);
 });
 
 test('with the bases loaded everybody has to go, and whoever isn’t out moves up', () => {

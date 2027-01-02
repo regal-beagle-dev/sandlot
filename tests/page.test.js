@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { USUAL_BALLS } from '../site/js/bucket.js';
 import { rulesFrom } from '../site/js/kept.js';
@@ -11,7 +12,7 @@ const read = (path) => readFileSync(new URL(`../site/${path}`, import.meta.url),
 const page = read('index.html');
 // The files that look things up on the page: the game, its picture, and the screens that
 // aren't the field.
-const SCREENS = ['js/bench.js', 'js/dugout.js', 'js/builder.js'];
+const SCREENS = ['js/bench.js', 'js/dugout.js', 'js/builder.js', 'js/bullpen.js'];
 const scripts = ['js/main.js', 'js/scene.js', ...SCREENS].map(read).join('\n');
 
 // The one-word class names in a piece of text, as a selector would name them.
@@ -82,10 +83,15 @@ test('it opens on who is playing, and everything there is to do is on the main m
   assert.doesNotMatch(mine, /play-|pitch-inning/);
 });
 
-test('a game is paused from under the field, and a pause has the way on and the way to the menu', () => {
+test('a game is paused from a button on the field, and a pause has the way on and the way to the menu', () => {
   const foot = page.match(/<footer class="foot">([\s\S]*?)<\/footer>/)[1];
-  assert.deepEqual(named(foot, /<button type="button" class="([a-z-]+)/g), ['pause', 'to-menu', 'sound', 'stop']);
-  assert.deepEqual(named(card('paused'), /<button type="button" class="([a-z-]+)/g), ['keep-playing', 'leave']);
+  assert.deepEqual(named(foot, /<button type="button" class="([a-z-]+)/g), ['to-menu', 'sound', 'stop']);
+  // Pause is on the field, where whoever is batting is looking, and says what it is to somebody who can't see it.
+  const field = page.match(/<div class="stage">([\s\S]*?)<section/)[1];
+  assert.match(field, /<button type="button" class="pause" aria-label="Pause">/);
+  // And in a game, the way to give the ball to somebody else, with its own way back.
+  assert.deepEqual(named(card('paused'), /<button type="button" class="([a-z-]+)/g), ['keep-playing', 'swap-pitcher', 'leave', 'same-pitcher']);
+  assert.match(card('paused'), /class="swap-pitcher" hidden/);
   // The field is timed by the game's clock and by nothing else, or a pause wouldn't hold it.
   const game = read('js/main.js');
   assert.doesNotMatch(game, /performance\.now\(\)|Date\.now\(\)/);
@@ -140,6 +146,16 @@ test('what the game tells the arcade about itself is what it reads back', () => 
   assert.equal(balls.key, 'balls-a-bucket');
   assert.equal(balls.default, USUAL_BALLS);
   assert.ok(balls.min >= 1 && balls.max >= balls.default);
+});
+
+test('every file of the game is one a browser can read', () => {
+  // The game itself needs a page to run, so nothing here runs it. A name said twice, or a
+  // bracket left open, would only show once it was on the arcade.
+  const files = readdirSync(new URL('../site/js/', import.meta.url)).filter((name) => name.endsWith('.js'));
+  assert.ok(files.length > 30 && files.includes('main.js'));
+  for (const name of files) {
+    assert.doesNotThrow(() => execFileSync(process.execPath, ['--check', new URL(`../site/js/${name}`, import.meta.url).pathname], { stdio: 'pipe' }), name);
+  }
 });
 
 test('the version is written the way the release reads it', () => {

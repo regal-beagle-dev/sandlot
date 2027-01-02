@@ -17,6 +17,30 @@ const HOPS = 22;
 const FIDGETS_EVERY_MS = 1300;
 const FIDGETS = ['wave', 'jump', 'clap', 'fist-pump', 'wave'];
 const SIDE_OF = 9;
+// Somebody standing is this much as wide as they are tall, with room for a name under them.
+const AS_WIDE = 0.76;
+// How much of the lot's height isn't the kids': its edges and the gap under them, as a
+// share of it, and what is over them and the two sides under them, in pixels, with how
+// tall somebody on a side stands as a share of the height, and the least and most of it.
+// The styles say the same.
+const NOT_THE_KIDS = { share: 0.08, fixed: 7.4 * 16, picked: { share: 0.1, least: 2.3 * 16, most: 4.6 * 16 } };
+
+/**
+ * How many rows so many kids stand in on a lot so `wide` and so `tall`, in pixels: as many
+ * as make each of them biggest. On a screen that is tall for its width that is three, and
+ * on a wide one two. Answers the rows, and how many are in a row.
+ */
+export function rowsFor(count, wide, tall) {
+  const picked = Math.min(NOT_THE_KIDS.picked.most, Math.max(NOT_THE_KIDS.picked.least, tall * NOT_THE_KIDS.picked.share));
+  const room = tall * (1 - NOT_THE_KIDS.share) - NOT_THE_KIDS.fixed - picked;
+  const sized = [2, 3].map((rows) => {
+    // Never fewer than seven to a row, or a few kids would be giants.
+    const across = Math.max(7, Math.ceil(count / rows));
+    return { rows, across, size: Math.min(room / rows, (wide * 0.98) / across / AS_WIDE) };
+  });
+  const best = sized.reduce((top, each) => (each.size > top.size ? each : top));
+  return { rows: best.rows, across: best.across };
+}
 
 const made = (tag, name) => {
   const element = document.createElement(tag);
@@ -39,6 +63,8 @@ export class Bench {
     this.others = [];
     const find = (selector) => root.querySelector(selector);
     this.find = find;
+    // The lot is laid out again whenever the screen changes shape.
+    new ResizeObserver(() => this.layOut()).observe(root);
     find('.coach-picks').addEventListener('click', () => this.take(this.coachWould()));
     find('.pick-rest').addEventListener('click', () => {
       this.rushing = true;
@@ -87,10 +113,8 @@ export class Bench {
       this.others.push(figure);
       this.spots.us[nth].append(tile(each, figure, { tappable: false, captain: nth === 0 }));
     });
-    // They stand in three rows, however many of them there are.
-    const across = Math.max(7, Math.ceil(kids.length / 3));
-    this.find('.pool').style.setProperty('--across', String(across));
-    this.find('.pool').dataset.crowd = across > 7 ? 'big' : 'small';
+    this.count = kids.length;
+    this.layOut();
     this.find('.pool').replaceChildren(
       ...kids.map((each) => {
         const figure = this.figureOf(each.who);
@@ -108,7 +132,20 @@ export class Bench {
   }
 
   /** Puts everything away: nobody is drawn, and nothing that was waiting happens. */
+  // Everybody on the lot stands in two rows or three, whichever makes them biggest on the
+  // screen as it is, in the order they came, from the top left.
+  layOut() {
+    const { width, height } = this.root.getBoundingClientRect();
+    if (!this.count || width === 0 || height === 0) return;
+    const { rows, across } = rowsFor(this.count, width, height);
+    const pool = this.find('.pool');
+    pool.style.setProperty('--rows', String(rows));
+    pool.style.setProperty('--across', String(across));
+    pool.dataset.crowd = across > 7 ? 'big' : 'small';
+  }
+
   shut() {
+    this.count = 0;
     this.go += 1;
     this.unmeet();
     for (const { figure } of this.people.values()) figure.stop();

@@ -14,7 +14,8 @@ const ICONS = {
   contact: '<path d="M4.5 19.5 L12 12" stroke-width="2.6"/><path d="M12 12 L18.5 5.5" stroke-width="5"/><circle cx="18.5" cy="17.5" r="2.8" fill="#fff" stroke-width="1.8"/>',
   power: '<path d="M12 1.8 L14.4 7.6 L20.4 5.2 L17.6 11 L23 14 L16.8 15.4 L17.6 21.8 L12 18.2 L6.4 21.8 L7.2 15.4 L1 14 L6.4 11 L3.6 5.2 L9.6 7.6 Z" fill="currentColor" stroke-width="1.6"/>',
   speed: '<path d="M13.5 1.8 L4.5 13.4 H10.6 L8.6 22.2 L19.5 9.8 H13.2 Z" fill="currentColor" stroke-width="1.6"/>',
-  glove: '<path d="M7 21.5 Q3.4 16.5 3.8 10.5 Q4 8 5.8 8.2 Q7.4 8.5 7.6 10.8 V5.4 Q7.6 3.6 9.3 3.6 Q11 3.6 11 5.4 V4.2 Q11 2.4 12.7 2.4 Q14.4 2.4 14.4 4.2 V5.6 Q14.4 4 16 4.1 Q17.7 4.3 17.7 6.2 V12.4 Q18.6 10.4 20.2 11 Q21.8 11.8 20.8 14.2 Q19.2 18.6 16.2 21.5 Z" fill="currentColor" stroke-width="1.6"/><path d="M7.6 10.8 V13 M11 5.4 V11.5 M14.4 5.6 V11.5" stroke-width="1.3"/>',
+  // A fielder's glove from the palm: a thumb, the web laced between it and the fingers, and a pocket.
+  glove: '<path d="M9 21.6 C7 20.4 6 18.8 5.9 17 C3.9 16 2.6 13.8 2.6 11.2 C2.6 8.8 3.6 7.2 5 7.2 C6.2 7.2 6.8 8.2 6.8 9.4 L9.6 7.4 L9.6 6.4 C9.6 4.3 12.2 4.3 12.2 6.2 C12.2 3.5 14.9 3.5 14.9 5.8 C14.9 3.8 17.6 4 17.6 6.4 C17.7 5.3 20.4 5.5 20.4 8.2 L20.4 13.4 C20.4 17.4 18.8 20.2 16.6 21.6 Z" fill="currentColor" stroke-width="1.7"/><path d="M6.8 9.4 L9.6 7.4 L9.6 12.6 L6.6 13.4 Z" fill="#1d2136" fill-opacity="0.32" stroke-width="1.1"/><path d="M6.8 11.5 L9.6 10 M8.1 8.6 L8.2 12.9" stroke-width="1"/><path d="M12.2 6.2 V9.2 M14.9 5.8 V9.2 M17.6 6.4 V9.4" stroke-width="1.3"/><ellipse cx="13.6" cy="14.6" rx="3.7" ry="3.3" fill="#1d2136" fill-opacity="0.2" stroke="none"/><path d="M8.2 19.3 C11 20.3 15 20.3 17.8 19.1" stroke-width="1.2"/>',
   mound: '<circle cx="12" cy="12" r="9.2" fill="#fff" stroke-width="1.8"/><path d="M6.2 5.2 Q10.4 12 6.2 18.8 M17.8 5.2 Q13.6 12 17.8 18.8" fill="none" stroke="#e5484d" stroke-width="1.6"/>',
 };
 

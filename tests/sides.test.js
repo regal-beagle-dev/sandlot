@@ -103,3 +103,26 @@ test('sides picked with nobody asked are whole, and each has somebody to pitch',
   const beside = pickedOut(picking(ROSTER, 1), family, chances(2)).us[0];
   assert.ok(!canPitch(beside.stats) && points(beside) === most, beside.id);
 });
+
+test('the lot stands its kids in two rows or three, whichever makes them biggest', async () => {
+  // bench.js is what is on the page, and watches it change shape, which only a browser has.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+  };
+  const { rowsFor } = await import('../site/js/bench.js');
+  // A tablet on its side is tall enough for three rows of twenty-six, nine to a row.
+  assert.deepEqual(rowsFor(26, 1160, 667), { rows: 3, across: 9 });
+  assert.deepEqual(rowsFor(23, 1160, 667), { rows: 3, across: 8 });
+  // A screen that is wide for its height has two rows, which are much the taller.
+  assert.deepEqual(rowsFor(26, 1000, 395), { rows: 2, across: 13 });
+  assert.deepEqual(rowsFor(23, 1300, 560), { rows: 2, across: 12 });
+  // However few there are, they aren't fewer than seven to a row: a few kids aren't giants.
+  assert.equal(rowsFor(9, 1160, 667).across, 7);
+  // Everybody has a place, whichever it is.
+  for (const count of [8, 20, 23, 26, 27, 30, 36]) {
+    for (const [wide, tall] of [[1160, 667], [1000, 395], [1366, 800], [900, 640], [2000, 700]]) {
+      const { rows, across } = rowsFor(count, wide, tall);
+      assert.ok([2, 3].includes(rows) && rows * across >= count, `${count} on ${wide}x${tall}: ${rows} rows of ${across}`);
+    }
+  }
+});

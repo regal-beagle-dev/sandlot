@@ -30,8 +30,8 @@ export function keepSound(on, kept = globalThis.localStorage) {
  * go and which ones come in practice, and which park they play in, with their best bucket,
  * the most runs they have scored in an inning, the most batters they have struck out in
  * one, the games they have won, the stats they have built, as they were kept, whether
- * they play a game in jerseys, and the kids they picked for their side with the lineup
- * they wrote for it, as those were kept.
+ * they play a game in jerseys and as the visitors, and the kids they picked for their side
+ * with the lineup they wrote for it, as those were kept.
  */
 export function choicesFrom(saved, stances = []) {
   const kept = saved && typeof saved === 'object' ? saved : {};
@@ -49,6 +49,7 @@ export function choicesFrom(saved, stances = []) {
     won: Number.isInteger(kept.won) && kept.won > 0 ? kept.won : 0,
     build: kept.build && typeof kept.build === 'object' ? kept.build : undefined,
     jerseys: kept.jerseys === true,
+    visiting: kept.visiting === true,
     team: Array.isArray(kept.team) ? kept.team.filter((id) => typeof id === 'string').slice(0, 8) : undefined,
     lineup: kept.lineup && typeof kept.lineup === 'object' ? kept.lineup : undefined,
   };

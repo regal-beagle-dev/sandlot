@@ -13,6 +13,12 @@ export const RUN_RULE = 5;
  */
 export const begun = (most) => ({ balls: 0, strikes: 0, outs: 0, runs: 0, on: [false, false, false], hits: 0, homers: 0, longest: 0, ...(most ? { most } : {}) });
 
+/**
+ * How many were left on base in an inning that is over: whoever is still `on`, and
+ * whoever the fielders said was `left` by the play that ended it.
+ */
+export const leftOn = (inning) => inning.on.filter(Boolean).length + (inning.left ?? 0);
+
 /** Whether an inning is over: three outs, or as many runs as its run rule lets it have. */
 export const over = (inning) => inning.outs >= OUTS || inning.runs >= (inning.most ?? Infinity);
 
@@ -37,9 +43,10 @@ function walked(inning, who) {
  * The inning after one pitch. `result` is what happened: `taken` or `missed` is a strike,
  * and a `foul` is a strike unless it would be the third. A `ball` is one, and the fourth
  * walks whoever is batting, `who`, to first. Anything else is a ball in play, as
- * the fielders made of it: the `outs` they got, the `runs` that scored, who is `on` now, and
- * whether it was a `hit`, of how many `bases` and how `far`. In an inning with a run rule the
- * runs past it don't count, unless a home run brought them in.
+ * the fielders made of it: the `outs` they got, the `runs` that scored, who is `on` now, how
+ * many it `left` on if it ended the inning, and whether it was a `hit`, of how many `bases`
+ * and how `far`. In an inning with a run rule the runs past it don't count, unless a home
+ * run brought them in.
  */
 export function after(inning, result) {
   if (over(inning)) return inning;
@@ -56,6 +63,7 @@ export function after(inning, result) {
     strikes: 0,
     outs: inning.outs + result.outs,
     on: result.on,
+    left: result.left ?? 0,
     runs: inning.runs + Math.min(result.runs, room),
     hits: inning.hits + (result.hit ? 1 : 0),
     homers: inning.homers + (result.bases === 4 ? 1 : 0),
