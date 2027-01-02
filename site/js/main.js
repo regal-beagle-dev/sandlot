@@ -29,7 +29,7 @@ import { PARKS, parkCalled } from './parks.js';
 import { doorOf } from './scenery.js';
 import { choicesFrom, keepSound, rulesFrom, soundOn } from './kept.js';
 import { PLACES, lineupFrom, statsOf } from './lineup.js';
-import { battingOrder, inTheField } from './positions.js';
+import { battingOrder, canPitch, inTheField, onTheMound as onAMound } from './positions.js';
 import { ROSTER, asPlayer, calledBy } from './roster.js';
 import { OUR_SIDE, picked, pickedOut, picking } from './sides.js';
 import { CALLED, PICKED_WITH, PARTS, PITCHES, SPEEDS, USUAL_SPEED, aimedAt, arrivesAt, partPicked, pitchPicked, pitchesPicked, thrown } from './pitch.js';
@@ -37,7 +37,7 @@ import { RUNS, pastFirst, ranTo } from './running.js';
 import { Scene } from './scene.js';
 import { Sounds } from './sounds.js';
 import { standIn } from './standin.js';
-import { BREAKS_MORE, PLAIN, POINTS, STATS, buildFrom, fieldsAs, freshness, left, leftInTheArm, playsAs } from './stats.js';
+import { BREAKS_MORE, PLAIN, POINTS, STATS, UNBUILT, buildFrom, fieldsAs, freshness, fromBefore, left, leftInTheArm, playsAs } from './stats.js';
 import { AHEAD, Glide } from './glide.js';
 import { JOGS, SHIRT, Team, numberFor, plainShirt, uniform } from './team.js';
 import { VERSION } from './version.js';
@@ -160,6 +160,10 @@ const dugout = new Dugout(find('.dugout'), { figureOf, sounds });
 const builder = new Builder(find('.build'), { figureOf, sounds, knows });
 // The stats a build can't place points in yet. They play as the game does.
 const SOON = STATS.filter((stat) => stat.soon).map((stat) => stat.key);
+// A build kept before there was fielding to place points in couldn't have any there. Until
+// whoever made it has been to their stats, they field as the game does, as they did then.
+const NEW_TO_IT = ['fielding', 'defense'];
+const asTheGameDoes = (kept) => (fromBefore(kept) ? [...SOON, ...NEW_TO_IT] : SOON);
 
 let player;
 let batter;
@@ -456,8 +460,9 @@ function cast(others, kept = []) {
   const made = (who, saved) => {
     const own = saved && typeof saved === 'object' ? choicesFrom(saved, stances) : undefined;
     // A build somebody made is taken as they made it: how many points a grown-up gave
-    // them is theirs, and isn't known here. Somebody with none plays as the game does.
-    const stats = own?.build ? statsOf(buildFrom(own.build, POINTS.max), SOON) : statsOf();
+    // them is theirs, and isn't known here. Somebody with none plays as the game does,
+    // and is no pitcher.
+    const stats = statsOf(own?.build ? buildFrom(own.build, POINTS.max) : UNBUILT, asTheGameDoes(own?.build));
     return { id: who?.id ?? 'me', name: who?.nickname ?? 'You', who, figure: figureOf(who), stats, plays: playsAs(stats), fields: fieldsAs(stats), hand: own?.hand, stance: own?.stance };
   };
   me = made(player);
@@ -575,7 +580,7 @@ function buildUp() {
   build = buildFrom(choices.build, rules.points);
   plays = rules.stats ? playsAs(build) : PLAIN;
   if (!me) return;
-  me.stats = statsOf(build, SOON);
+  me.stats = statsOf(build, asTheGameDoes(choices.build));
   Object.assign(me, { plays: playsAs(me.stats), fields: fieldsAs(me.stats), speed: RUNS * plays.legs });
 }
 
@@ -587,6 +592,15 @@ const control = () => thrower.plays.green * LEVELS[rules.level] * leftInTheArm(p
 function pitchOf(kind, bite = thrower.plays.bite) {
   const more = Math.max(0.5, 1 + BREAKS_MORE * bite);
   return { ...PITCHES[kind], down: PITCHES[kind].down * more, across: PITCHES[kind].across * more };
+}
+
+// Who pitches for the player's side when no lineup card says: the player. Not everybody
+// is a pitcher, though, so in a game a player who isn't one gives the ball to the best
+// pitcher in the family, when there is one, and works the meter for them.
+function onOurMound() {
+  if (!game || !rules.stats || canPitch(me.stats)) return me;
+  const arms = family().filter((each) => canPitch(each.stats));
+  return arms.reduce((best, each) => (onAMound(each.stats) > onAMound(best.stats) ? each : best), arms[0]) ?? me;
 }
 
 // Who throws and who bats, for the way that is being played. A player who pitches an inning
@@ -604,7 +618,7 @@ function sides() {
   for (const each of visitors ?? []) each.figure.wear?.(outfitOf(each, THEIR_SHIRT));
   // With picked sides whoever the lineup card has on the mound pitches, with their own arm,
   // and the player works the meter for them.
-  const ace = drafted() ? ofTheNine(card.places.pitcher) : me;
+  const ace = drafted() ? ofTheNine(card.places.pitcher) : onOurMound();
   thrower = { plays: ace === me ? plays : rules.stats ? ace.plays : PLAIN, hand: ace === me ? choices.hand : (ace.kid?.throws ?? ace.hand ?? 'right'), name: ace.name };
   if (game) {
     lineup = pitching() ? visitors : drafted() ? card.order.map(ofTheNine) : [me, ...family()];
@@ -693,7 +707,9 @@ function fillMenu() {
   under('.pitch-inning', choices.mostStruckOut ? `Most struck out: ${choices.mostStruckOut}` : '');
   under('.play-ball', choices.best?.fair ? `Best bucket: ${choices.best.fair} fair, ${choices.best.longest} feet` : '');
   const spare = rules.stats ? left(build, rules.points) : 0;
-  under('.to-player', spare === 0 ? '' : spare === 1 ? '1 point to place' : `${spare} points to place`);
+  // A build from before there was fielding to place points in has none in it yet.
+  const news = rules.stats && fromBefore(choices.build) ? 'Fielding is new: take a look' : '';
+  under('.to-player', news || (spare === 0 ? '' : spare === 1 ? '1 point to place' : `${spare} points to place`));
   // Somebody else can only take over in the arcade, which is where the players are.
   find('.new-player').hidden = !jamma;
 }
@@ -1567,7 +1583,7 @@ function changeSides() {
   main.dataset.step = '';
   main.dataset.changing = 'over';
   const fielding = fieldedBy(ours);
-  const ace = ours ? (drafted() ? ofTheNine(card.places.pitcher) : me) : (fielding.pitches ?? visitors[0]);
+  const ace = ours ? (drafted() ? ofTheNine(card.places.pitcher) : onOurMound()) : (fielding.pitches ?? visitors[0]);
   const shirt = ours ? SHIRT : THEIR_SHIRT;
   const onTheHill = { figure: figureOf(ace.who), element: document.createElement('div') };
   onTheHill.figure.wear?.(outfitOf(ace, shirt));
