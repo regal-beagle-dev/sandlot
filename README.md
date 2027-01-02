@@ -220,8 +220,9 @@ are.
   plate with them before it goes after the ball. The play gives them that second: they
   set off later than on any other hit.
 - **After a ball over the fence**, the catcher walks out in front of the plate, out of the
-  way. Whoever scores ahead of the batter waits beside the plate, clapping, and when the
-  batter gets home they slap hands and dance.
+  way. Whoever scores ahead of the batter waits close round the plate, clapping, the
+  first of them within reach of a hand, and when the batter gets home they slap hands and
+  dance.
 - **A throw on a very close play is taken at full stretch**: whoever is at the base steps
   toward the throw with the glove right out, the figure's `reach`. It, the `high-five`,
   `get-up` and `dance` are newer moves, so the game looks in `jamma.moves` first. On an

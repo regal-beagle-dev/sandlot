@@ -65,8 +65,10 @@ const RELEASE_MS = 980 * 0.45;
 const BETWEEN_MS = 1300;
 const AFTER_A_HOMER_MS = 2200;
 const A_STEP = 0.3;
-// Where whoever scores ahead of a ball over the fence waits for the batter, beside the plate.
-const WELCOME = [{ x: 5.5, y: 0, z: 6 }, { x: 9, y: 0, z: 2 }, { x: 10, y: 0, z: 9 }];
+// Where whoever scores ahead of a ball over the fence waits for the batter: close round
+// the plate, on the side the batter doesn't come in from, the first of them within reach
+// of a hand.
+const WELCOME = [{ x: 3.4, y: 0, z: 1.2 }, { x: 6.2, y: 0, z: 3.4 }, { x: 4.4, y: 0, z: 6.2 }];
 // How long a call at a base shows over it, in seconds, and how high over it, in feet.
 const RULING_SHOWS = 1.2;
 const RULED_OVER = 6.5;
