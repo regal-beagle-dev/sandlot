@@ -629,6 +629,9 @@ function sides() {
   }
   find('.pitcher').replaceChildren(pitcher.element);
   for (const { figure } of lineup) figure.glove?.(false);
+  // Whoever pitches faces the plate, whichever way they were left facing: the last time
+  // they were seen they may have been at bat, with their back to the camera.
+  pitcher.facing?.('front');
   pitcher.hold(null);
   pitcher.glove?.(true);
   void pitcher.play('idle');
